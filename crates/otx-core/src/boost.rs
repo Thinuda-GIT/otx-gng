@@ -135,6 +135,15 @@ pub fn clean_memory(state: &CoreState, methods: &[RamMethod], allow: &[String], 
         return Err(err(ErrorCode::Validation, "allow and skip lists must be plain exe names"));
     }
     let o = crate::ram::clean(methods, allow, skip, dry_run || state.dry_run);
+    tracing::info!(
+        dry_run = o.report.dry_run,
+        before_mb = o.report.available_before_mb,
+        after_mb = o.report.available_after_mb,
+        freed_mb = o.report.freed_mb,
+        done = o.report.done.len(),
+        skipped = o.report.skipped.len(),
+        "memory cleaned"
+    );
     if let Some(e) = o.journal {
         let mut j = state.journal.lock().unwrap_or_else(|p| p.into_inner());
         let _ = j.record(e);

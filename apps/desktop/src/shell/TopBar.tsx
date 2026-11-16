@@ -1,11 +1,12 @@
 /** Floating glass top bar: collapse, search (opens the command palette), help, local profile, bell. */
 import { AnimatePresence, motion } from "motion/react";
-import { Bell, CircleHelp, Eye, PanelLeftClose, PanelLeftOpen, Search, UserRound } from "lucide-react";
+import { Bell, CircleHelp, Eye, FlaskConical, PanelLeftClose, PanelLeftOpen, Search, UserRound } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { isPreviewData } from "../backend";
 import { Glass, GlassBadge, spring } from "../design-system";
 import { timeAgo } from "../lib/format";
+import { useSettings } from "../store/settings";
 import { useUi } from "../store/ui";
 import { WindowControls } from "./TitleBar";
 
@@ -18,6 +19,7 @@ export function TopBar({ left }: { left: number }) {
   const activity = useUi((s) => s.activity);
   const markRead = useUi((s) => s.markRead);
   const go = useUi((s) => s.go);
+  const dryRun = useSettings((s) => s.dryRun);
   const [bellOpen, setBellOpen] = useState(false);
 
   const iconBtn = "relative inline-flex h-10 w-10 items-center justify-center rounded-[12px] text-t2 transition-colors hover:bg-white/[0.08] hover:text-t1";
@@ -47,6 +49,14 @@ export function TopBar({ left }: { left: number }) {
               <Eye size={12} aria-hidden /> {t("top.preview")}
             </GlassBadge>
           </span>
+        )}
+
+        {dryRun && (
+          <button type="button" title={t("top.dryRunTitle")} onClick={() => go("boost")}>
+            <GlassBadge tone="warn">
+              <FlaskConical size={12} aria-hidden /> {t("top.dryRun")}
+            </GlassBadge>
+          </button>
         )}
 
         <button type="button" className={iconBtn} aria-label={t("top.help")} onClick={() => go("settings", "about")}>

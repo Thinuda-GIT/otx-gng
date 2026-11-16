@@ -28,6 +28,7 @@
   --space: 8px;
 
   /* Type (SIL OFL fonts, bundled locally via @fontsource) */
+  --font-display: "Orbitron", "Rajdhani", "Segoe UI", system-ui, sans-serif;
   --font-head: "Rajdhani", "Segoe UI", system-ui, sans-serif;
   --font-body: "Inter", "Segoe UI", system-ui, sans-serif;
   --font-mono: "JetBrains Mono", "Cascadia Mono", Consolas, monospace;

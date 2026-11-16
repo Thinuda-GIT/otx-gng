@@ -144,7 +144,8 @@ async fn handle_client(mut pipe: NamedPipeServer, state: Arc<CoreState>) -> anyh
                 let id = f.id;
                 // Blocking Win32 queries run off the async reactor.
                 let st = state.clone();
-                tokio::task::spawn_blocking(move || dispatch(&st, f))
+                let client_pid = identity.pid;
+                tokio::task::spawn_blocking(move || dispatch(&st, f, client_pid))
                     .await
                     .unwrap_or_else(|_| ResponseFrame::err(id, ErrorCode::Internal, "handler panicked"))
             }
@@ -162,7 +163,8 @@ async fn handle_client(mut pipe: NamedPipeServer, state: Arc<CoreState>) -> anyh
 }
 
 /// The allow-list dispatcher: one arm per permitted request.
-pub fn dispatch(state: &Arc<CoreState>, f: RequestFrame) -> ResponseFrame {
+/// `client_pid` is the kernel-reported PID of the connected app (owner of no-game sessions).
+pub fn dispatch(state: &Arc<CoreState>, f: RequestFrame, client_pid: u32) -> ResponseFrame {
     tracing::debug!(id = f.id, request = ?f.request, "request");
     match f.request {
         Request::Hello { .. } => ResponseFrame::err(f.id, ErrorCode::Validation, "already authenticated"),
@@ -179,7 +181,7 @@ pub fn dispatch(state: &Arc<CoreState>, f: RequestFrame) -> ResponseFrame {
         Request::SetTweak { id, on, dry_run } => result(f.id, crate::boost::set_tweak(state, &id, on, dry_run)),
         Request::CleanMemory { methods, allow, skip, dry_run } => result(f.id, crate::boost::clean_memory(state, &methods, &allow, &skip, dry_run)),
         Request::SetDns { servers, dry_run } => result(f.id, crate::boost::set_dns(state, &servers, dry_run)),
-        Request::StartSession { game, profile, dry_run } => result(f.id, crate::session::start(state, game, &profile, dry_run)),
+        Request::StartSession { game, profile, dry_run } => result(f.id, crate::session::start(state, game, &profile, dry_run, client_pid)),
         Request::EndSession => ResponseFrame::ok(f.id, crate::session::handle_end(state)),
         Request::GetTraffic => match crate::traffic::snapshot() {
             Ok(t) => ResponseFrame::ok(f.id, Response::Traffic(t)),

@@ -20,6 +20,14 @@ export function Splash({ onDone, reduced }: { onDone: () => void; reduced: boole
       role="presentation"
     >
       <motion.div
+        className="splash-credit mb-10"
+        initial={{ opacity: 0, letterSpacing: "1em" }}
+        animate={{ opacity: 1, letterSpacing: "0.5em" }}
+        transition={{ duration: 0.8, ease: [0.2, 0.8, 0.2, 1] }}
+      >
+        {t("brand.presents")}
+      </motion.div>
+      <motion.div
         initial={{ scale: 0.6, opacity: 0, rotate: -20 }}
         animate={{ scale: 1, opacity: 1, rotate: 0 }}
         transition={{ type: "spring", stiffness: 160, damping: 16 }}
@@ -29,14 +37,14 @@ export function Splash({ onDone, reduced }: { onDone: () => void; reduced: boole
         <img src="/logo.svg" alt="" className="relative h-28 w-28" draggable={false} />
       </motion.div>
       <motion.h1
-        className="mt-8 font-head text-5xl tracking-[0.18em] text-t1"
+        className="font-display neon-text mt-8 text-5xl"
         initial={{ opacity: 0, y: 12, letterSpacing: "0.4em" }}
-        animate={{ opacity: 1, y: 0, letterSpacing: "0.18em" }}
+        animate={{ opacity: 1, y: 0, letterSpacing: "0.14em" }}
         transition={{ delay: 0.35, duration: 0.7, ease: [0.2, 0.8, 0.2, 1] }}
       >
         OTX.GNG
       </motion.h1>
-      <motion.p className="mt-3 text-t2" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 0.8, duration: 0.6 }}>
+      <motion.p className="mt-5 text-t2" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 0.8, duration: 0.6 }}>
         {t("brand.line")}
       </motion.p>
       <motion.div

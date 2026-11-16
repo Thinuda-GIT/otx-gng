@@ -19,6 +19,7 @@ licenses on every build from Phase 10 on (`license-checker` for npm, `cargo-deny
 | Tauri (Rust crates) | 2.x | Apache-2.0 OR MIT | Desktop shell |
 | Inter (via @fontsource) | 5.3.0 | SIL OFL 1.1 | Body font |
 | Rajdhani (via @fontsource) | 5.3.0 | SIL OFL 1.1 | Heading font |
+| Orbitron (via @fontsource) | 5.3.0 | SIL OFL 1.1 | Display font (brand, page titles, Boost) |
 | JetBrains Mono (via @fontsource) | 5.3.0 | SIL OFL 1.1 | Numbers |
 | Microsoft Edge WebView2 Runtime | evergreen | Microsoft redistribution terms (free) | Installed by the bootstrapper if missing; not bundled |
 

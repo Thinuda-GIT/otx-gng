@@ -2,6 +2,7 @@ import { AnimatePresence, animate, motion, useMotionValue, useTransform } from "
 import { Check, CircleDashed, Loader2, MinusCircle, RotateCcw, Timer, XCircle, Zap } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { backend } from "../backend";
+import { isTauri } from "../lib/tauri";
 import type { BoostStep, ChangeRecord, Game } from "../backend/types";
 import { Divider, GameTile, PageHeader, Panel, Stat, ToggleRow } from "../components/ui";
 import { Glass, GlassBadge, GlassButton, GlassGauge, GlassModal, GlassSelect, GlassTooltip, Sparkline, spring } from "../design-system";
@@ -16,7 +17,7 @@ import { DEFAULT_PROFILE } from "../store/profiles";
 
 const FALLBACK_GAME: Game = { id: "", name: "", launcher: "manual", exe: "", installPath: "", sizeGB: 0, lastPlayed: null, tint: "30 242 160", antiCheat: null, engine: "other", profile: DEFAULT_PROFILE };
 
-type OrbState = "ready" | "boosting" | "boosted" | "game";
+type OrbState = "ready" | "boosting" | "boosted" | "dry" | "game";
 
 export function Home() {
   const go = useUi((s) => s.go);
@@ -26,8 +27,9 @@ export function Home() {
   const latest = useLive((s) => s.latest);
   const history = useLive((s) => s.history);
   const system = useLive((s) => s.system);
-  const simulateGameId = useSettings((s) => s.simulateGameId);
+  const simulateGameId = useSettings((s) => (isTauri() ? null : s.simulateGameId));
   const ramAutoClean = useSettings((s) => s.ramAutoClean);
+  const dryRun = useSettings((s) => s.dryRun);
   const setSetting = useSettings((s) => s.set);
 
   const [games, setGames] = useState<Game[]>([]);
@@ -56,7 +58,7 @@ export function Home() {
     return () => setGameTint(null);
   }, [running]);
 
-  const state: OrbState = orb === "boosting" ? "boosting" : running && orb !== "boosted" ? "game" : orb;
+  const state: OrbState = orb === "boosting" ? "boosting" : running && orb !== "boosted" && orb !== "dry" ? "game" : orb;
 
   const runBoost = async () => {
     if (state === "boosting") return;
@@ -65,9 +67,15 @@ export function Home() {
     const gameId = target === "none" ? null : target;
     const res = await backend.boost(gameId, setSteps);
     setFreed(res.freedMB);
-    setOrb("boosted");
     refreshChanges();
     const g = games.find((x) => x.id === gameId);
+    if (dryRun) {
+      // Dry run (PC Boost setting): the Core only reported what it would do.
+      setOrb("dry");
+      toast({ tone: "warn", title: "Dry run: nothing changed", body: "Turn off Dry run in PC Boost to apply these steps for real." });
+      return;
+    }
+    setOrb("boosted");
     toast({ tone: "ok", title: g ? `Game Mode ready for ${g.name}` : "Tune-up complete", body: `${res.freedMB} MB more memory available. Everything reverts when the session ends.` });
     logActivity(g ? `Game Mode applied for ${g.name}` : "Quick tune-up");
   };
@@ -229,13 +237,13 @@ export function Home() {
           />
           <Divider />
           <ToggleRow label="Automatic RAM cleanups" hint="Runs when a game starts or memory gets low." checked={ramAutoClean} onChange={(v) => setSetting("ramAutoClean", v)} />
-          <Divider />
-          <ToggleRow
+          {!isTauri() && <Divider />}
+          {!isTauri() && <ToggleRow
             label="Simulate a running game"
             hint="Preview only: tests the HUD and glass auto-degrade."
             checked={simulateGameId !== null}
             onChange={(v) => setSetting("simulateGameId", v ? (target !== "none" ? target : "valorant") : null)}
-          />
+          />}
         </Panel>
       </div>
 
@@ -338,6 +346,7 @@ const ORB_LABEL: Record<OrbState, { title: string; sub: string; rgb: string }> =
   ready: { title: "BOOST", sub: "Ready", rgb: "var(--rgb-green)" },
   boosting: { title: "BOOSTING", sub: "Applying steps…", rgb: "var(--rgb-red)" },
   boosted: { title: "BOOSTED", sub: "Freed", rgb: "var(--rgb-green)" },
+  dry: { title: "DRY RUN", sub: "Nothing changed", rgb: "var(--rgb-amber)" },
   game: { title: "IN GAME", sub: "Game running", rgb: "var(--rgb-cyan)" },
 };
 
@@ -354,6 +363,10 @@ function BoostOrb({ state, freed, onClick }: { state: OrbState; freed: number; o
 
   return (
     <div className="relative my-4 flex h-[260px] w-[260px] items-center justify-center">
+      {/* HUD rings */}
+      <div className="orb-ring orb-ring--dash" style={{ ["--orb" as string]: l.rgb }} aria-hidden />
+      <div className="orb-ring orb-ring--ticks" style={{ ["--orb" as string]: l.rgb }} aria-hidden />
+      <div className="orb-ring orb-ring--arc" style={{ ["--orb" as string]: l.rgb }} aria-hidden />
       {/* outer glow */}
       <div className="absolute inset-0 rounded-full" style={{ background: `radial-gradient(circle, rgb(${l.rgb} / .28), transparent 66%)` }} aria-hidden />
       {/* ring sweep while boosting */}
@@ -401,7 +414,7 @@ function BoostOrb({ state, freed, onClick }: { state: OrbState; freed: number; o
         transition={spring}
       >
         <Zap size={34} className="mb-1" aria-hidden />
-        <span className="font-head text-[30px] font-bold tracking-[0.14em]">{l.title}</span>
+        <span className="font-display text-[24px] tracking-[0.12em]">{l.title}</span>
         {state === "boosted" ? <motion.span className="num text-sm text-t1">{freedText}</motion.span> : <span className="text-sm text-t2">{l.sub}</span>}
       </motion.button>
     </div>

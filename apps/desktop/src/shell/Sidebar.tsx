@@ -1,4 +1,5 @@
-/** Floating glass sidebar, collapsible to icons. Active item = red-tinted glass capsule with glow. */
+/** Floating glass sidebar, collapsible to icons. Neon OTX.GNG wordmark, active item = red-tinted
+ *  glass capsule with a neon edge bar, and the creator player card (Thinuda) at the bottom. */
 import { motion } from "motion/react";
 import { useTranslation } from "react-i18next";
 import { Glass, GlassBadge, spring } from "../design-system";
@@ -24,11 +25,13 @@ export function Sidebar() {
       <Glass className="flex h-full flex-col overflow-hidden px-3 pb-4 pt-5" radius={24}>
         {/* Logo + wordmark (drag region so the window can be moved from here too) */}
         <div className="mb-6 flex h-10 items-center gap-3 px-1.5" data-tauri-drag-region>
-          <img src="/logo.svg" alt="" className="h-9 w-9 shrink-0" draggable={false} />
+          <img src="/logo.svg" alt="" className="brand-logo h-9 w-9 shrink-0" draggable={false} />
           {!collapsed && (
             <div className="min-w-0 leading-tight" data-tauri-drag-region>
-              <div className="font-head text-[22px] font-bold tracking-wider text-t1">OTX.GNG</div>
-              <div className="truncate text-[11px] text-t2">by Thinuda</div>
+              <div className="font-display neon-text text-[19px]">OTX.GNG</div>
+              <div className="brand-by mt-1 truncate">
+                {t("brand.builtBy")} <b>{t("brand.author")}</b>
+              </div>
             </div>
           )}
         </div>
@@ -49,6 +52,7 @@ export function Sidebar() {
                     active ? "text-white" : "text-t2 hover:bg-white/[0.06] hover:text-t1",
                   ].join(" ")}
                 >
+                  {active && <motion.span layoutId="nav-bar" transition={spring} className="nav-bar z-[2]" aria-hidden />}
                   {active && (
                     <motion.span
                       layoutId="nav-active"
@@ -71,8 +75,22 @@ export function Sidebar() {
           })}
         </ul>
 
-        <div className={`mt-4 px-2 text-[12px] text-t2 ${collapsed ? "text-center" : ""}`}>
-          <span className="num">v{APP_VERSION}</span>
+        {/* Creator player card */}
+        <div className={`player-card mt-4 flex items-center gap-3 ${collapsed ? "justify-center" : ""}`} title={collapsed ? `${t("brand.author")} · v${APP_VERSION}` : undefined}>
+          <div className="player-avatar" aria-hidden>
+            {t("brand.author").charAt(0)}
+          </div>
+          {!collapsed && (
+            <div className="relative min-w-0 flex-1 leading-tight">
+              <div className="flex items-center gap-2">
+                <span className="font-display truncate text-[13px] text-t1">{t("brand.author")}</span>
+                <span className="player-online" aria-hidden />
+              </div>
+              <div className="num mt-0.5 text-[11px] text-t2">
+                {t("brand.creator")} · v{APP_VERSION}
+              </div>
+            </div>
+          )}
         </div>
       </Glass>
     </motion.nav>

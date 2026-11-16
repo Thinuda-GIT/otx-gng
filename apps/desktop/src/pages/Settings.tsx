@@ -11,6 +11,7 @@ import { useUi } from "../store/ui";
 import { APP_VERSION } from "../shell/Sidebar";
 import { CoreBadge } from "../shell/CoreBadge";
 import type { CoreConnection, SystemSnapshot } from "../backend/types";
+import { isTauri } from "../lib/tauri";
 
 /** Builds "Shift+Ctrl+Q"-style strings. Requires at least one modifier so plain typing is never stolen. */
 export function shortcutFromEvent(e: Pick<KeyboardEvent, "key" | "ctrlKey" | "shiftKey" | "altKey" | "metaKey">): string | null {
@@ -275,12 +276,12 @@ export function Settings() {
             <p className="mt-3 text-[13px] text-t2">Open-source licenses for every bundled component are listed in THIRD_PARTY_LICENSES.md.</p>
           </Panel>
 
-          <Panel title={t("settings.dev")}>
+          {!isTauri() && <Panel title={t("settings.dev")}>
             <div id="settings-dev" className="scroll-mt-28" />
             <Row label={t("settings.simulateGame")} hint={t("settings.simulateGameHint")}>
               <GlassToggle label={t("settings.simulateGame")} checked={s.simulateGameId !== null} onChange={(v) => s.set("simulateGameId", v ? "valorant" : null)} />
             </Row>
-          </Panel>
+          </Panel>}
         </div>
       </div>
 

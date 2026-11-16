@@ -1,6 +1,8 @@
 //! Game Mode sessions. Every step is temporary and journaled; the session ends (and everything
 //! is reverted) when the UI asks, when the game process exits (Core watchdog, independent of the
-//! app), or at the next Core start after a crash or reboot (journal recovery).
+//! app), or at the next Core start after a crash or reboot (journal recovery). A session started
+//! without a game is owned by the app process that asked for it and reverts when that app exits,
+//! so background apps are never left throttled after OTX.GNG is closed.
 //!
 //! The watchdog polls the process list every 2 s instead of holding a handle to the game, so the
 //! game process is never opened just to wait on it.
@@ -28,7 +30,7 @@ fn record(state: &CoreState, e: Entry) -> Option<String> {
     state.journal.lock().unwrap_or_else(|p| p.into_inner()).record(e).ok().map(|_| id)
 }
 
-pub fn start(state: &Arc<CoreState>, game: Option<ProcessRef>, profile: &SessionProfile, dry_run: bool) -> Result<Response, ActionError> {
+pub fn start(state: &Arc<CoreState>, game: Option<ProcessRef>, profile: &SessionProfile, dry_run: bool, owner_pid: u32) -> Result<Response, ActionError> {
     if state.safe_mode {
         return Err(ActionError { code: ErrorCode::SafeMode, message: "Safe Mode is on, so the Core makes no changes.".into() });
     }
@@ -129,23 +131,34 @@ pub fn start(state: &Arc<CoreState>, game: Option<ProcessRef>, profile: &Session
     }
 
     steps.push(step("network", "Focus network on the game", StepStatus::Skipped, "Turn on Focus mode in Traffic Shaper"));
-    let watch = game.is_some() && !dry;
+    let watch = !dry;
     steps.push(step(
         "watchdog",
         "Auto-revert watchdog",
         if watch { StepStatus::Done } else { StepStatus::Skipped },
-        if game.is_some() { "Everything reverts when the game exits" } else { "End the session from Home to revert" },
+        if game.is_some() { "Everything reverts when the game exits" } else { "Everything reverts when you end the session or close OTX.GNG" },
     ));
 
     if !dry {
+        let changes = entries.len();
         let generation = {
             let mut s = state.session.lock().unwrap_or_else(|p| p.into_inner());
             let generation = s.as_ref().map(|a| a.generation + 1).unwrap_or(1);
             *s = Some(Active { entries, generation });
             generation
         };
-        if let Some(g) = game {
-            spawn_watchdog(state.clone(), g, generation);
+        match game {
+            Some(g) => {
+                tracing::info!(pid = g.pid, changes, "session started for a game");
+                spawn_watchdog(state.clone(), g, generation, "game exited");
+            }
+            None => {
+                tracing::info!(owner = owner_pid, changes, "session started without a game");
+                match otx_monitor::nt::processes().ok().and_then(|ps| ps.into_iter().find(|p| p.pid == owner_pid)) {
+                    Some(p) => spawn_watchdog(state.clone(), ProcessRef { pid: p.pid, create_time: p.create_time }, generation, "OTX.GNG app exited"),
+                    None => tracing::warn!(owner = owner_pid, "owner app not found; session ends only from Home or at the next Core start"),
+                }
+            }
         }
     }
     Ok(Response::Session(SessionReport { dry_run: dry, steps, freed_mb: freed, active: !dry }))
@@ -163,16 +176,17 @@ pub fn end(state: &CoreState) -> u32 {
     ok
 }
 
-fn spawn_watchdog(state: Arc<CoreState>, game: ProcessRef, generation: u64) {
+/// Polls (no handle) until `watched` exits, then ends the session if it is still the same one.
+fn spawn_watchdog(state: Arc<CoreState>, watched: ProcessRef, generation: u64, why: &'static str) {
     std::thread::spawn(move || loop {
         std::thread::sleep(std::time::Duration::from_secs(2));
         let current = state.session.lock().unwrap_or_else(|p| p.into_inner()).as_ref().map(|a| a.generation);
         if current != Some(generation) {
             return; // ended or replaced by a newer session
         }
-        let alive = otx_monitor::nt::processes().map(|ps| ps.iter().any(|p| p.pid == game.pid && p.create_time == game.create_time)).unwrap_or(true);
+        let alive = otx_monitor::nt::processes().map(|ps| ps.iter().any(|p| p.pid == watched.pid && p.create_time == watched.create_time)).unwrap_or(true);
         if !alive {
-            tracing::info!(pid = game.pid, "game exited; reverting the session");
+            tracing::info!(pid = watched.pid, why, "reverting the session");
             end(&state);
             return;
         }
@@ -206,7 +220,7 @@ mod tests {
         let (st, _d) = state();
         // Power plan and RAM off: the test must not change this PC's power plan or trim real apps.
         let profile = SessionProfile { game_priority: PriorityLevel::AboveNormal, background: vec![], clean_memory: false, allow: vec![], high_performance_power: false };
-        let Response::Session(r) = start(&st, Some(g), &profile, false).map_err(|e| e.message).unwrap() else { panic!() };
+        let Response::Session(r) = start(&st, Some(g), &profile, false, std::process::id()).map_err(|e| e.message).unwrap() else { panic!() };
         assert!(r.active);
         assert_eq!(r.steps.iter().find(|s| s.id == "cpu-game").unwrap().status, StepStatus::Done);
         let t = crate::process::open(g, crate::process::RIGHTS_SET).unwrap();
@@ -228,10 +242,42 @@ mod tests {
     }
 
     #[test]
+    fn no_game_session_reverts_when_the_owner_app_exits() {
+        const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+        let spawn = || std::process::Command::new("ping").args(["-n", "60", "127.0.0.1"]).stdout(std::process::Stdio::null()).creation_flags(CREATE_NO_WINDOW).spawn().unwrap();
+        // `owner` stands in for the OTX.GNG app; `bg` is a background app the session calms.
+        let mut owner = spawn();
+        let mut bg = spawn();
+        let p = otx_monitor::nt::processes().unwrap().into_iter().find(|p| p.pid == bg.id()).unwrap();
+        let b = ProcessRef { pid: p.pid, create_time: p.create_time };
+        let (st, _d) = state();
+        let profile = SessionProfile { game_priority: PriorityLevel::High, background: vec![p.name.clone()], clean_memory: false, allow: vec![], high_performance_power: false };
+        let Response::Session(r) = start(&st, None, &profile, false, owner.id()).map_err(|e| e.message).unwrap() else { panic!() };
+        assert!(r.active);
+        assert_eq!(r.steps.iter().find(|s| s.id == "watchdog").unwrap().status, StepStatus::Done);
+        let t = crate::process::open(b, crate::process::RIGHTS_SET).unwrap();
+        assert_eq!(crate::process::current_priority(&t), Some(PriorityLevel::BelowNormal));
+
+        owner.kill().unwrap();
+        let _ = owner.wait();
+        for _ in 0..30 {
+            if st.session.lock().unwrap().is_none() {
+                break;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(200));
+        }
+        assert!(st.session.lock().unwrap().is_none(), "session outlived the app that started it");
+        assert_eq!(crate::process::current_priority(&t), Some(PriorityLevel::Normal), "background app was left throttled");
+        drop(t);
+        let _ = bg.kill();
+        let _ = bg.wait();
+    }
+
+    #[test]
     fn dry_run_session_changes_nothing() {
         let (st, _d) = state();
         let profile = SessionProfile { game_priority: PriorityLevel::High, background: vec!["notepad.exe".into()], clean_memory: true, allow: vec![], high_performance_power: true };
-        let Response::Session(r) = start(&st, None, &profile, true).map_err(|e| e.message).unwrap() else { panic!() };
+        let Response::Session(r) = start(&st, None, &profile, true, std::process::id()).map_err(|e| e.message).unwrap() else { panic!() };
         assert!(r.dry_run && !r.active);
         assert!(st.journal.lock().unwrap().entries().is_empty());
         assert!(st.session.lock().unwrap().is_none());

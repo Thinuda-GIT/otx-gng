@@ -2,7 +2,11 @@
   "brand": {
     "name": "OTX.GNG",
     "line": "OTX.GNG — Built and performed by Thinuda",
-    "tagline": "Free, honest, measurable game boosting"
+    "tagline": "Free, honest, measurable game boosting",
+    "author": "Thinuda",
+    "builtBy": "Built by",
+    "creator": "Creator",
+    "presents": "Thinuda presents"
   },
   "nav": {
     "home": "Home",
@@ -26,7 +30,9 @@
     "collapse": "Collapse sidebar",
     "expand": "Expand sidebar",
     "preview": "Preview data",
-    "previewTitle": "Phase 1 runs on mock data. Nothing on your PC is read or changed.",
+    "previewTitle": "Browser preview: every value is sample data. Nothing on your PC is read or changed.",
+    "dryRun": "Dry run",
+    "dryRunTitle": "Dry run is on: actions only report what they would change. Turn it off in PC Boost.",
     "noNotifications": "No notifications yet."
   },
   "window": {

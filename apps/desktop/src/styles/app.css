@@ -2,8 +2,10 @@
 @import "./tokens.css";
 @import "./glass.css" layer(components);
 @import "./components.css" layer(components);
+@import "./gaming.css" layer(components);
 
 @theme {
+  --font-display: "Orbitron", "Rajdhani", "Segoe UI", system-ui, sans-serif;
   --font-head: "Rajdhani", "Segoe UI", system-ui, sans-serif;
   --font-body: "Inter", "Segoe UI", system-ui, sans-serif;
   --font-mono: "JetBrains Mono", "Cascadia Mono", Consolas, monospace;

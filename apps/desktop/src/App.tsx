@@ -55,7 +55,9 @@ export default function App() {
   const reduceMotion = s.reduceMotion === "on" || (s.reduceMotion === "system" && sysReduceMotion);
   const reduceTransparency = s.reduceTransparency === "on" || (s.reduceTransparency === "system" && sysReduceTransparency);
   const realGame = useLive((x) => x.runningGame !== null);
-  const gameRunning = s.simulateGameId !== null || realGame;
+  // The simulated game is a browser-preview tool only; the desktop app ignores it.
+  const simulatedGame = isTauri() ? null : s.simulateGameId;
+  const gameRunning = simulatedGame !== null || realGame;
 
   const glass = effectiveGlass({
     setting: s.glassQuality,
@@ -98,7 +100,7 @@ export default function App() {
   }, [paused]);
 
   // Mock-only: simulated foreground game
-  useEffect(() => mockBackend.simulateGame(s.simulateGameId), [s.simulateGameId]);
+  useEffect(() => mockBackend.simulateGame(simulatedGame), [simulatedGame]);
 
   // Root attributes that drive the CSS design system
   useEffect(() => {
