@@ -47,6 +47,9 @@ pub trait Platform: Send + Sync {
     fn metric_set(&self, luid: u64, automatic: bool, metric: u32) -> Result<(), String>;
     // System Restore.
     fn restore_point(&self, description: &str) -> RestorePoint;
+    // Windows 11 power mode (documented GUIDs only).
+    fn power_mode_get(&self, ac: bool) -> Option<String>;
+    fn power_mode_set(&self, ac: bool, guid: &str) -> Result<(), String>;
 }
 
 /// The real Windows implementation.
@@ -94,6 +97,12 @@ impl Platform for Windows {
     fn metric_set(&self, luid: u64, automatic: bool, metric: u32) -> Result<(), String> {
         crate::netif::set(luid, automatic, metric)
     }
+    fn power_mode_get(&self, ac: bool) -> Option<String> {
+        crate::power_mode::get(ac)
+    }
+    fn power_mode_set(&self, ac: bool, guid: &str) -> Result<(), String> {
+        crate::power_mode::set(ac, guid)
+    }
     fn restore_point(&self, description: &str) -> RestorePoint {
         crate::boost::create_restore_point(description)
     }
@@ -133,6 +142,12 @@ impl Reverter for PlatformReverter<'_> {
             RevertOp::InterfaceMetric { luid, automatic, metric } => {
                 p.metric_set(luid.parse().map_err(|_| "bad luid".to_string())?, *automatic, *metric)
             }
+            RevertOp::PowerMode { ac, guid } => {
+                if !crate::power_mode::is_documented_mode(guid) {
+                    return Err(format!("journal power mode {guid} is not a documented mode"));
+                }
+                p.power_mode_set(*ac, guid)
+            }
             RevertOp::Dns { adapter, v4, v6 } => {
                 p.dns_set(adapter, false, v4)?;
                 let _ = p.dns_set(adapter, true, v6);
@@ -159,6 +174,8 @@ pub mod fake {
         pub qos: BTreeMap<String, u32>,
         pub dns: BTreeMap<(String, bool), String>,
         pub metrics: BTreeMap<u64, (bool, u32)>,
+        /// Power mode per power source (true = AC). Missing = Balanced.
+        pub power_mode: BTreeMap<bool, String>,
         pub restore_points: Vec<String>,
         pub dns_flushes: u32,
         /// Operations whose name contains this text fail.
@@ -267,6 +284,14 @@ pub mod fake {
             }
             Ok(())
         }
+        fn power_mode_get(&self, ac: bool) -> Option<String> {
+            let s = self.state.lock().unwrap();
+            Some(s.power_mode.get(&ac).cloned().unwrap_or_else(|| crate::power_mode::BALANCED.into()))
+        }
+        fn power_mode_set(&self, ac: bool, guid: &str) -> Result<(), String> {
+            self.guard("power_mode")?.power_mode.insert(ac, guid.into());
+            Ok(())
+        }
         fn restore_point(&self, description: &str) -> RestorePoint {
             let r = self.next_restore_point.lock().unwrap().clone();
             if r == RestorePoint::Created {
@@ -284,6 +309,31 @@ mod tests {
 
     fn r(pid: u32) -> ProcessRef {
         ProcessRef { pid, create_time: 1 }
+    }
+
+    /// Power mode undo restores the documented previous mode and refuses anything else.
+    #[test]
+    fn power_mode_revert_is_limited_to_documented_modes() {
+        let p = FakePlatform::default();
+        let rev = PlatformReverter {
+            platform: &p,
+            dry_run: false,
+        };
+        p.power_mode_set(true, crate::power_mode::BEST_PERFORMANCE).unwrap();
+        rev.revert(&RevertOp::PowerMode {
+            ac: true,
+            guid: crate::power_mode::BALANCED.into(),
+        })
+        .unwrap();
+        assert_eq!(p.power_mode_get(true).as_deref(), Some(crate::power_mode::BALANCED));
+        // A tampered journal cannot make the Core write an arbitrary GUID.
+        assert!(rev
+            .revert(&RevertOp::PowerMode {
+                ac: true,
+                guid: "8c5e7fda-e8bf-4a96-9a85-a6e23a8c635c".into(),
+            })
+            .is_err());
+        assert_eq!(p.power_mode_get(true).as_deref(), Some(crate::power_mode::BALANCED));
     }
 
     /// Every RevertOp variant undoes exactly what it describes on the fake system.

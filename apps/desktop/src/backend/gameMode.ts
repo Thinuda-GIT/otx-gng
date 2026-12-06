@@ -20,6 +20,7 @@ export function sessionProfileFrom(p: GameProfile): SessionProfile {
     cleanMemory: p.ramCleanOnLaunch,
     allow: useSettings.getState().ramAllowList,
     highPerformancePower: p.tweakPreset === "high",
+    powerOnBattery: useSettings.getState().boostPowerOnBattery,
   };
 }
 

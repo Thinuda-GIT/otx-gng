@@ -26,6 +26,8 @@ export interface Settings {
   redirectionMethod: "auto" | "firewall-qos" | "wireguard" | "windivert";
   // Appearance
   glassQuality: GlassQuality;
+  /** Boost may change the power mode or plan on battery too (default: leave it as is). */
+  boostPowerOnBattery: boolean;
   reduceTransparency: "system" | "on" | "off";
   reduceMotion: "system" | "on" | "off";
   accent: Accent;
@@ -34,6 +36,10 @@ export interface Settings {
   // Privacy
   telemetry: boolean;
   crashReports: boolean;
+  /** Optional network feature: download signed community server lists from GitHub (Step 15). */
+  communityLists: boolean;
+  /** Preset chosen in the first-run wizard; PC Boost offers it (MASTER_PROMPT 5.4). Nothing is applied by choosing. */
+  preferredPreset: "onlyWhatWorks" | "default" | "high" | "custom";
   // Updates
   updateChannel: "stable" | "beta";
   // Tweaks
@@ -73,12 +79,15 @@ export const DEFAULT_SETTINGS: Settings = {
   restoreShortcut: "Shift+Ctrl+Alt+R",
   redirectionMethod: "auto",
   glassQuality: "auto",
+  boostPowerOnBattery: false,
   reduceTransparency: "system",
   reduceMotion: "system",
   accent: "green",
   uiScale: 1,
   uiSounds: false,
   telemetry: false,
+  communityLists: false,
+  preferredPreset: "onlyWhatWorks",
   crashReports: false,
   updateChannel: "stable",
   dryRun: false,

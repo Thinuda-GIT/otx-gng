@@ -22,10 +22,13 @@ const SIZES = [
 const GLASS = ["full", "lite"] as const;
 
 /** Settings are persisted by zustand under this key; first run is marked done so the wizard stays shut. */
-async function boot(page: Page, glass: (typeof GLASS)[number], query = "") {
-  await page.addInitScript((g) => {
-    localStorage.setItem("otx-gng.settings", JSON.stringify({ state: { glassQuality: g, firstRunDone: true, reduceMotion: "on" }, version: 2 }));
-  }, glass);
+async function boot(page: Page, glass: (typeof GLASS)[number], query = "", extra: Record<string, unknown> = {}) {
+  await page.addInitScript(
+    ([g, x]) => {
+      localStorage.setItem("otx-gng.settings", JSON.stringify({ state: { glassQuality: g, firstRunDone: true, reduceMotion: "on", ...x }, version: 2 }));
+    },
+    [glass, extra] as const,
+  );
   await page.goto(`/${query}`);
   await expect(page.locator("#boot-splash")).toHaveCount(0, { timeout: 5_000 });
 }
@@ -137,4 +140,61 @@ test("page switch stays within 150 ms (median of 20)", async ({ page }) => {
   const median = times[10]!;
   console.log(`page switch median ${median} ms (${times.join(", ")})`);
   expect(median).toBeLessThanOrEqual(150);
+});
+
+/** Home Boost 2.0 (Step 4): Ready → Boosting → Active → End → Ready, with a screenshot of each state. */
+test("home boost: every state", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await boot(page, "full");
+  const orb = page.getByRole("button", { name: /^(BOOST|BOOSTING|ACTIVE|REVERTING|DRY RUN)/ });
+  await expect(orb).toHaveAccessibleName(/^BOOST/);
+  await page.screenshot({ path: "test-results/shots/home-ready.png" });
+
+  await orb.click();
+  await expect(orb).toHaveAccessibleName(/^BOOSTING/);
+  await expect(page.getByRole("list", { name: /steps/i }).first()).toBeVisible();
+  await page.screenshot({ path: "test-results/shots/home-boosting.png" });
+
+  await expect(orb).toHaveAccessibleName(/^ACTIVE/, { timeout: 10_000 });
+  await expect(page.getByRole("button", { name: "End boost and revert" })).toBeVisible();
+  await expectAccessible(page, "home active");
+  await page.screenshot({ path: "test-results/shots/home-active.png" });
+
+  await page.getByRole("button", { name: "End boost and revert" }).click();
+  await expect(orb).toHaveAccessibleName(/^BOOST Ready/, { timeout: 10_000 });
+  await expect(page.getByRole("button", { name: "End boost and revert" })).toHaveCount(0);
+});
+
+test("home boost: dry run changes nothing", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await boot(page, "full", "", { dryRun: true });
+  const orb = page.getByRole("button", { name: /^(BOOST|BOOSTING|ACTIVE|REVERTING|DRY RUN)/ });
+  await orb.click();
+  await expect(orb).toHaveAccessibleName(/^DRY RUN/, { timeout: 10_000 });
+  await expect(page.getByRole("button", { name: "End boost and revert" })).toHaveCount(0);
+  await page.screenshot({ path: "test-results/shots/home-dry.png" });
+});
+
+test("first-run wizard: quick check, preset, privacy off by default", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await boot(page, "full", "", { firstRunDone: false });
+  const dlg = page.getByRole("dialog", { name: "Welcome to OTX.GNG" });
+  await expect(dlg).toBeVisible();
+  const next = dlg.getByRole("button", { name: "Next" });
+  await next.click(); // Your PC
+  await next.click(); // Quick check
+  await expect(dlg.getByText(/Nothing has been changed|Nothing stands out|first reading/)).toBeVisible();
+  await next.click(); // Safety
+  await next.click(); // Preset
+  await expect(dlg.getByRole("radio", { name: /Only what works/ })).toBeChecked();
+  await dlg.getByRole("radio", { name: /Custom/ }).check();
+  await expectAccessible(page, "wizard preset");
+  await next.click(); // Your choices
+  await expect(dlg.getByRole("switch", { name: "Download community server lists" })).not.toBeChecked();
+  await expect(dlg.getByRole("switch", { name: "Share anonymous usage statistics" })).not.toBeChecked();
+  await page.screenshot({ path: "test-results/shots/wizard-choices.png" });
+  await dlg.getByRole("button", { name: "Finish" }).click();
+  await expect(dlg).toHaveCount(0);
+  const saved = await page.evaluate(() => JSON.parse(localStorage.getItem("otx-gng.settings")!).state.preferredPreset);
+  expect(saved).toBe("custom");
 });

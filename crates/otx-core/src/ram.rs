@@ -40,6 +40,20 @@ pub fn available_mb() -> u64 {
     m.ullAvailPhys / 1_048_576
 }
 
+/// Available memory and commit charge in percent (Boost step 8 pressure rule).
+pub fn pressure() -> crate::pipeline::Memory {
+    let mut m = MEMORYSTATUSEX {
+        dwLength: std::mem::size_of::<MEMORYSTATUSEX>() as u32,
+        ..Default::default()
+    };
+    let _ = unsafe { GlobalMemoryStatusEx(&mut m) };
+    let pct = |part: u64, whole: u64| if whole == 0 { 0.0 } else { part as f64 * 100.0 / whole as f64 };
+    crate::pipeline::Memory {
+        available_pct: pct(m.ullAvailPhys, m.ullTotalPhys),
+        commit_pct: pct(m.ullTotalPageFile.saturating_sub(m.ullAvailPageFile), m.ullTotalPageFile),
+    }
+}
+
 fn enable_privilege(name: &str) -> Result<(), String> {
     unsafe {
         let mut token = HANDLE::default();

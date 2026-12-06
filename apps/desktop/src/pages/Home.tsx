@@ -1,15 +1,17 @@
 import { AnimatePresence, animate, motion, useMotionValue, useTransform } from "motion/react";
-import { Check, CircleDashed, Loader2, MinusCircle, RotateCcw, Timer, XCircle, Zap } from "lucide-react";
+import { RotateCcw, Square, Timer, Zap } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { backend } from "../backend";
 import { isTauri } from "../lib/tauri";
 import type { BoostStep, ChangeRecord, Game } from "../backend/types";
 import { Divider, GameTile, PageHeader, Panel, Stat, ToggleRow } from "../components/ui";
-import { Glass, GlassBadge, GlassButton, GlassGauge, GlassModal, GlassSelect, GlassTooltip, Sparkline, spring } from "../design-system";
+import { ConfirmDialog, Glass, GlassBadge, GlassButton, GlassGauge, GlassSelect, GlassTooltip, Sparkline, spring, StatTile, StatusBadge, Stepper } from "../design-system";
+import { nextPhase, stepState, topFindings, type BoostEvent, type BoostPhase } from "../lib/boostFlow";
+import { elapsed } from "../shell/TopBar";
 import { revertEverything, setFocus } from "../lib/actions";
 import { setGameTint } from "../lib/dom";
 import { formatGB, formatMs, timeAgo } from "../lib/format";
-import { computeHealth } from "../lib/healthScore";
+import { healthFromSample } from "../lib/healthScore";
 import { useLive } from "../store/live";
 import { useSettings } from "../store/settings";
 import { useUi } from "../store/ui";
@@ -17,7 +19,8 @@ import { DEFAULT_PROFILE } from "../store/profiles";
 
 const FALLBACK_GAME: Game = { id: "", name: "", launcher: "manual", exe: "", installPath: "", sizeGB: 0, lastPlayed: null, tint: "30 242 160", antiCheat: null, engine: "other", profile: DEFAULT_PROFILE };
 
-type OrbState = "ready" | "boosting" | "boosted" | "dry" | "game";
+/** The hero's look: the Boost phase, plus "game" for Ready while a game runs. */
+type OrbState = BoostPhase | "game";
 
 export function Home() {
   const go = useUi((s) => s.go);
@@ -35,10 +38,15 @@ export function Home() {
   const [games, setGames] = useState<Game[]>([]);
   const [target, setTarget] = useState<string>("none");
   const [steps, setSteps] = useState<BoostStep[]>([]);
-  const [orb, setOrb] = useState<OrbState>("ready");
+  const [phase, setPhase] = useState<BoostPhase>("ready");
+  const fire = (ev: BoostEvent) => setPhase((p) => nextPhase(p, ev));
+  const boostSince = useLive((s) => s.boostSince);
+  const setBoostSince = useLive((s) => s.setBoostSince);
   const [freed, setFreed] = useState(0);
   const [changes, setChanges] = useState<ChangeRecord[]>([]);
   const [confirmRevert, setConfirmRevert] = useState(false);
+  const [now, setNow] = useState(() => Date.now());
+  const paused = useLive((s) => s.paused);
   const [focusOn, setFocusOn] = useState(false);
 
   const realGame = useLive((s) => s.runningGame);
@@ -62,45 +70,67 @@ export function Home() {
     return () => setGameTint(null);
   }, [running]);
 
-  const state: OrbState = orb === "boosting" ? "boosting" : running && orb !== "boosted" && orb !== "dry" ? "game" : orb;
+  // The Core's watchdog reverts when the game closes; mirror that here.
+  useEffect(() => {
+    if (!realGame && !simulateGameId) fire("gameClosed");
+  }, [realGame, simulateGameId]);
+  // Boost timer: once a second while Active and visible.
+  useEffect(() => {
+    if (phase !== "active" || paused) return;
+    const h = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(h);
+  }, [phase, paused]);
+
+  const state: OrbState = phase === "ready" && running ? "game" : phase;
+  const sessionChanges = changes.filter((c) => c.temporary);
 
   const runBoost = async () => {
-    if (state === "boosting") return;
-    setOrb("boosting");
+    if (phase !== "ready" && phase !== "dry") return;
+    fire("start");
     setFreed(0);
     const gameId = target === "none" ? null : target;
-    const res = await backend.boost(gameId, setSteps);
-    setFreed(res.freedMB);
-    refreshChanges();
     const g = games.find((x) => x.id === gameId);
-    if (dryRun) {
-      // Dry run (PC Boost setting): the Core only reported what it would do.
-      setOrb("dry");
-      toast({ tone: "warn", title: "Dry run: nothing changed", body: "Turn off Dry run in PC Boost to apply these steps for real." });
-      return;
+    try {
+      const res = await backend.boost(gameId, setSteps);
+      setFreed(res.freedMB);
+      refreshChanges();
+      if (res.dryRun) {
+        fire("appliedDry");
+        toast({ tone: "warn", title: "Dry run: nothing changed", body: "Turn off Dry run in PC Boost to apply these steps for real." });
+        return;
+      }
+      fire("applied");
+      setBoostSince(Date.now());
+      setNow(Date.now());
+      toast({ tone: "ok", title: g ? `Boost active for ${g.name}` : "Tune-up active", body: "Everything reverts when the session ends." });
+      logActivity(g ? `Boost applied for ${g.name}` : "Quick tune-up");
+    } catch (e) {
+      fire("failed");
+      toast({ tone: "error", title: "Boost could not start", body: String(e) });
     }
-    setOrb("boosted");
-    toast({ tone: "ok", title: g ? `Game Mode ready for ${g.name}` : "Tune-up complete", body: `${res.freedMB} MB more memory available. Everything reverts when the session ends.` });
-    logActivity(g ? `Game Mode applied for ${g.name}` : "Quick tune-up");
+  };
+
+  const endBoost = async () => {
+    fire("end");
+    try {
+      await backend.endBoost();
+      logActivity("Boost ended: session changes reverted");
+    } finally {
+      setBoostSince(null);
+      fire("reverted");
+      setSteps([]);
+      refreshChanges();
+    }
   };
 
   const health = useMemo(() => {
     if (!latest || !system) return null;
-    return computeHealth({
-      ramAvailablePct: (latest.ram.availableMB / latest.ram.totalMB) * 100,
-      commitPct: (latest.ram.commitMB / latest.ram.commitLimitMB) * 100,
-      backgroundCpuPct: running ? Math.max(0, latest.cpu - 38) : latest.cpu * 0.6,
-      backgroundGpuPct: running ? 2 : latest.gpu.d3 * 0.7,
-      diskActivePct: latest.disk.activePct ?? 0,
-      pingMs: latest.ping?.ms ?? null,
-      jitterMs: latest.ping?.jitter ?? null,
-      lossPct: latest.ping?.loss ?? null,
-      powerPlan: system.info.power.plan,
-      startupApps: system.startupApps,
-    });
+    return healthFromSample(latest, system, !!running);
     // Recompute every 5 samples so the ring is calm, not jittery
     // eslint-disable-next-line react-hooks/exhaustive-deps -- deliberately keyed on every 5th sample, not on `latest`
   }, [Math.floor(history.length / 5), system, running]);
+
+  const findings = useMemo(() => topFindings(health), [health]);
 
   const scoreColor = !health ? "var(--rgb-green)" : health.score >= 75 ? "var(--rgb-green)" : health.score >= 50 ? "var(--rgb-amber)" : "var(--rgb-red)";
 
@@ -129,22 +159,47 @@ export function Home() {
               options={[{ value: "none", label: "No game: general tune-up" }, ...games.map((g) => ({ value: g.id, label: g.name }))]}
             />
           </div>
-          <BoostOrb state={state} freed={freed} onClick={() => void runBoost()} />
-          <div className="mt-6 w-full max-w-md">
+          {dryRun && (
+            <div className="mb-1">
+              <StatusBadge status="warn" title="Dry run is on: Boost only reports what it would change. Turn it off in PC Boost.">
+                DRY RUN
+              </StatusBadge>
+            </div>
+          )}
+          <BoostOrb state={state} freed={freed} onClick={() => void (phase === "active" ? endBoost() : runBoost())} />
+          {phase === "active" && (
+            <div className="mb-2 flex w-full max-w-md flex-col items-center gap-3">
+              <div className="flex flex-wrap items-center justify-center gap-2 text-sm text-t2">
+                <span className="num text-t1" aria-label="Boost active for">
+                  {elapsed(now - (boostSince ?? now))}
+                </span>
+                <span aria-hidden>·</span>
+                <span>
+                  {sessionChanges.length} {sessionChanges.length === 1 ? "change" : "changes"}
+                </span>
+                {latest && (
+                  <>
+                    <span aria-hidden>·</span>
+                    <span className="num">CPU {latest.cpu.toFixed(0)}%</span>
+                    <span className="num">GPU {latest.gpu.d3.toFixed(0)}%</span>
+                    <span className="num">RAM {formatGB(latest.ram.usedMB)}</span>
+                  </>
+                )}
+              </div>
+              <GlassButton kind="secondary" size="sm" icon={<Square size={13} aria-hidden />} onClick={() => void endBoost()}>
+                End boost and revert
+              </GlassButton>
+            </div>
+          )}
+          <div className="mt-4 w-full max-w-md">
             {steps.length === 0 ? (
               <p className="text-center text-t2">
-                Frees memory, gives the game CPU priority, switches to a high-performance power plan and focuses the network. Each step is measured and reverted automatically when the game closes.
+                Gives the game priority, calms the background apps you chose, sets the best power mode and frees memory only when it is short. Every step is measured, journaled and reverted when the session ends.
               </p>
             ) : (
-              <ul className="space-y-1.5" aria-live="polite">
-                {steps.map((s) => (
-                  <li key={s.id} className="flex items-center gap-3 text-sm">
-                    <StepIcon status={s.status} />
-                    <span className={s.status === "pending" ? "text-t2" : "text-t1"}>{s.label}</span>
-                    {s.detail && <span className="ml-auto truncate text-[13px] text-t2">{s.detail}</span>}
-                  </li>
-                ))}
-              </ul>
+              <div aria-live="polite">
+                <Stepper label="Boost steps" steps={steps.map((x) => ({ label: x.label, state: stepState(x.status), detail: x.detail }))} />
+              </div>
             )}
           </div>
         </Glass>
@@ -174,7 +229,34 @@ export function Home() {
           ) : (
             <div className="flex h-48 items-center justify-center text-t2">Measuring…</div>
           )}
+          {findings.length > 0 && (
+            <div className="mt-5">
+              <h3 className="mb-2 text-[13px] font-semibold uppercase tracking-wider text-t2">Top findings</h3>
+              <ul className="space-y-2">
+                {findings.map((f) => (
+                  <li key={f.id} className="flex items-center gap-3 text-sm">
+                    <StatusBadge status={f.score < 50 ? "error" : "warn"}>{f.score}</StatusBadge>
+                    <span className="min-w-0 flex-1 truncate text-t1">
+                      {f.label}: <span className="text-t2">{f.value}</span>
+                    </span>
+                    <button type="button" className="shrink-0 text-[13px] font-medium text-[var(--accent)] hover:underline" onClick={() => go(f.go.page, f.go.tab)}>
+                      {f.go.text}
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
         </Panel>
+      </div>
+
+      {/* Telemetry rail */}
+      <div className="mt-5 grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-5" aria-label="Live telemetry" role="group">
+        <StatTile label="CPU" value={latest ? latest.cpu.toFixed(0) : null} unit="%" spark={history.map((m) => m.cpu)} />
+        <StatTile label="GPU" value={latest ? latest.gpu.d3.toFixed(0) : null} unit="%" color="var(--accent-violet)" spark={history.map((m) => m.gpu.d3)} />
+        <StatTile label="RAM in use" value={latest ? (latest.ram.usedMB / 1024).toFixed(1) : null} unit="GB" color="var(--accent-cyan)" spark={history.map((m) => m.ram.usedMB)} />
+        <StatTile label="Disk active" value={latest?.disk.activePct != null ? latest.disk.activePct.toFixed(0) : null} unit="%" color="var(--accent-amber)" spark={history.map((m) => m.disk.activePct ?? 0)} />
+        <StatTile label="Ping" value={latest?.ping ? latest.ping.ms.toFixed(0) : null} unit="ms" color="var(--info)" hint={latest?.ping ? undefined : "No game server yet"} spark={history.map((m) => m.ping?.ms ?? 0)} />
       </div>
 
       {/* Active game HUD */}
@@ -266,33 +348,45 @@ export function Home() {
           {changes.length === 0 ? (
             <p className="text-t2">Nothing changed. Your PC is at its saved snapshot.</p>
           ) : (
-            <ul className="divide-y divide-white/[0.06]">
-              {changes.map((c) => (
-                <li key={c.id} className="flex items-center gap-3 py-2.5">
-                  <div className="min-w-0 flex-1">
-                    <div className="flex items-center gap-2 text-t1">
-                      {c.title}
-                      {c.temporary && <GlassBadge tone="info">Session</GlassBadge>}
-                    </div>
-                    <div className="truncate text-[13px] text-t2">
-                      {c.detail} · {timeAgo(c.at)}
-                    </div>
-                  </div>
-                  <GlassButton
-                    size="sm"
-                    kind="ghost"
-                    onClick={() =>
-                      void backend.revertChange(c.id).then(() => {
-                        refreshChanges();
-                        logActivity(`Reverted: ${c.title}`);
-                      })
-                    }
-                  >
-                    Revert
-                  </GlassButton>
-                </li>
-              ))}
-            </ul>
+            <div className="space-y-4">
+              {(
+                [
+                  ["This session — reverts automatically", changes.filter((c) => c.temporary)],
+                  ["Kept until you undo them", changes.filter((c) => !c.temporary)],
+                ] as const
+              )
+                .filter(([, list]) => list.length > 0)
+                .map(([heading, list]) => (
+                  <section key={heading}>
+                    <h3 className="mb-1 text-[12px] font-semibold uppercase tracking-wider text-t2">{heading}</h3>
+                    <ul className="divide-y divide-white/[0.06]">
+                      {list.map((c) => (
+                        <li key={c.id} className="flex items-center gap-3 py-2.5">
+                          <div className="min-w-0 flex-1">
+                            <div className="text-t1">{c.title}</div>
+                            <div className="truncate text-[13px] text-t2">
+                              {c.detail} · {timeAgo(c.at)}
+                            </div>
+                          </div>
+                          <GlassButton
+                            size="sm"
+                            kind="ghost"
+                            aria-label={`Undo: ${c.title}`}
+                            onClick={() =>
+                              void backend.revertChange(c.id).then(() => {
+                                refreshChanges();
+                                logActivity(`Reverted: ${c.title}`);
+                              })
+                            }
+                          >
+                            Undo
+                          </GlassButton>
+                        </li>
+                      ))}
+                    </ul>
+                  </section>
+                ))}
+            </div>
           )}
         </Panel>
 
@@ -312,47 +406,34 @@ export function Home() {
         </Panel>
       </div>
 
-      <GlassModal
+      <ConfirmDialog
         open={confirmRevert}
-        onClose={() => setConfirmRevert(false)}
         title="Revert everything?"
-        footer={
-          <>
-            <GlassButton onClick={() => setConfirmRevert(false)}>Cancel</GlassButton>
-            <GlassButton
-              kind="destructive"
-              onClick={() => {
-                setConfirmRevert(false);
-                void revertEverything().then(refreshChanges);
-                setOrb("ready");
-                setSteps([]);
-              }}
-            >
-              Revert everything
-            </GlassButton>
-          </>
-        }
-      >
-        Every OTX.GNG change ({changes.length}) is restored to the value saved before it was made. Settings that need a reboot are restored on the next restart.
-      </GlassModal>
+        intro="OTX.GNG puts back the saved previous state of each item. Settings that need a reboot are restored on the next restart."
+        changes={changes.map((c) => `${c.title} — ${c.detail}`)}
+        changesTitle="These changes will be undone:"
+        confirmLabel="Revert everything"
+        destructive
+        onCancel={() => setConfirmRevert(false)}
+        onConfirm={() => {
+          setConfirmRevert(false);
+          void revertEverything().then(refreshChanges);
+          setBoostSince(null);
+          fire("revertedAll");
+          setSteps([]);
+        }}
+      />
     </div>
   );
 }
 
-function StepIcon({ status }: { status: BoostStep["status"] }) {
-  if (status === "done") return <Check size={16} className="text-ok" aria-label="Done" />;
-  if (status === "running") return <Loader2 size={16} className="spin-slow text-live" aria-label="Running" />;
-  if (status === "skipped") return <MinusCircle size={16} className="text-t2" aria-label="Skipped" />;
-  if (status === "failed") return <XCircle size={16} className="text-live" aria-label="Failed" />;
-  return <CircleDashed size={16} className="text-t3" aria-label="Pending" />;
-}
-
 const ORB_LABEL: Record<OrbState, { title: string; sub: string; rgb: string }> = {
   ready: { title: "BOOST", sub: "Ready", rgb: "var(--rgb-green)" },
+  game: { title: "BOOST", sub: "Game running", rgb: "var(--rgb-cyan)" },
   boosting: { title: "BOOSTING", sub: "Applying steps…", rgb: "var(--rgb-red)" },
-  boosted: { title: "BOOSTED", sub: "Freed", rgb: "var(--rgb-green)" },
+  active: { title: "ACTIVE", sub: "Click to end", rgb: "var(--rgb-green)" },
+  reverting: { title: "REVERTING", sub: "Undoing changes…", rgb: "var(--rgb-amber)" },
   dry: { title: "DRY RUN", sub: "Nothing changed", rgb: "var(--rgb-amber)" },
-  game: { title: "IN GAME", sub: "Game running", rgb: "var(--rgb-cyan)" },
 };
 
 function BoostOrb({ state, freed, onClick }: { state: OrbState; freed: number; onClick: () => void }) {
@@ -360,7 +441,7 @@ function BoostOrb({ state, freed, onClick }: { state: OrbState; freed: number; o
   const mv = useMotionValue(0);
   const freedText = useTransform(mv, (v) => `${Math.round(v)} MB`);
   useEffect(() => {
-    if (state !== "boosted") return;
+    if (state !== "active") return;
     mv.set(0);
     const c = animate(mv, freed, { duration: 1.2, ease: [0.2, 0.8, 0.2, 1] });
     return () => c.stop();
@@ -376,7 +457,7 @@ function BoostOrb({ state, freed, onClick }: { state: OrbState; freed: number; o
       <div className="absolute inset-0 rounded-full" style={{ background: `radial-gradient(circle, rgb(${l.rgb} / .28), transparent 66%)` }} aria-hidden />
       {/* ring sweep while boosting */}
       <AnimatePresence>
-        {state === "boosting" && (
+        {(state === "boosting" || state === "reverting") && (
           <motion.div
             key="sweep"
             className="absolute inset-3 rounded-full"
@@ -391,7 +472,7 @@ function BoostOrb({ state, freed, onClick }: { state: OrbState; freed: number; o
       </AnimatePresence>
       {/* particle burst when done */}
       <AnimatePresence>
-        {state === "boosted" &&
+        {state === "active" &&
           Array.from({ length: 14 }, (_, i) => {
             const a = (i / 14) * Math.PI * 2;
             return (
@@ -410,8 +491,8 @@ function BoostOrb({ state, freed, onClick }: { state: OrbState; freed: number; o
       <motion.button
         type="button"
         onClick={onClick}
-        disabled={state === "boosting"}
-        aria-busy={state === "boosting"}
+        disabled={state === "boosting" || state === "reverting"}
+        aria-busy={state === "boosting" || state === "reverting"}
         className="glass glass--tinted glass--lens relative flex h-[200px] w-[200px] cursor-pointer flex-col items-center justify-center disabled:cursor-wait"
         style={{ ["--tint" as string]: l.rgb, ["--radius" as string]: "999px", boxShadow: `0 0 60px -10px rgb(${l.rgb} / .7), inset 0 1px 0 rgb(255 255 255 / .4), inset 0 -10px 30px rgb(0 0 0 / .25)` }}
         whileHover={{ scale: 1.03 }}
@@ -420,7 +501,7 @@ function BoostOrb({ state, freed, onClick }: { state: OrbState; freed: number; o
       >
         <Zap size={34} className="mb-1" aria-hidden />
         <span className="font-display text-[24px] tracking-[0.12em]">{l.title}</span>
-        {state === "boosted" ? <motion.span className="num text-sm text-t1">{freedText}</motion.span> : <span className="text-sm text-t2">{l.sub}</span>}
+        {state === "active" && freed > 0 ? <span className="text-sm text-t1"><motion.span className="num">{freedText}</motion.span> freed</span> : <span className="text-sm text-t2">{l.sub}</span>}
       </motion.button>
     </div>
   );

@@ -137,7 +137,7 @@ export function TopBar({ left }: { left: number }) {
           <button
             type="button"
             className={iconBtn}
-            aria-label={`${t("top.notifications")}${unread ? ` (${unread})` : ""}`}
+            aria-label={`${t("top.notifications")}${unread ? `, ${unread} unread` : ""}`}
             aria-expanded={bellOpen}
             onClick={() => {
               setBellOpen((o) => !o);
@@ -146,7 +146,7 @@ export function TopBar({ left }: { left: number }) {
           >
             <Bell size={19} aria-hidden />
             {unread > 0 && (
-              <span className="num absolute right-1 top-1 inline-flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-[var(--accent-red)] px-1 text-[11px] font-bold text-white shadow-[0_0_10px_rgb(var(--rgb-red)/0.8)]">
+              <span aria-hidden className="num absolute right-1 top-1 inline-flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-[var(--accent-red)] px-1 text-[11px] font-bold text-white shadow-[0_0_10px_rgb(var(--rgb-red)/0.8)]">
                 {unread > 9 ? "9+" : unread}
               </span>
             )}

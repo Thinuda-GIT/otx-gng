@@ -10,7 +10,7 @@ import type { RamCleanReport } from "./generated/RamCleanReport";
 import type { TweakStatus } from "./generated/TweakStatus";
 import { MOCK_NOT_RECOMMENDED } from "./mockData";
 import type { BoostStep, BoostSummary, Game, GameProfile } from "./types";
-import { startSession, stepsFrom, tintFor } from "./gameMode";
+import { endSession, startSession, stepsFrom, tintFor } from "./gameMode";
 import { useProfiles } from "../store/profiles";
 import type { Adapter, CommunityEntry, Connection, Hop, QualityResult, ShaperRule, TrafficApp, TuneFinding } from "./types";
 
@@ -519,7 +519,11 @@ export class TauriBackend extends MockBackend {
     const r = await startSession(target?.process ?? null, profile);
     const steps = stepsFrom(r);
     onStep(steps);
-    return { freedMB: Math.max(0, r.freedMb), steps, durationMs: Date.now() - t0 };
+    return { dryRun: r.dryRun, freedMB: Math.max(0, r.freedMb), steps, durationMs: Date.now() - t0 };
+  }
+
+  override async endBoost(): Promise<void> {
+    await endSession();
   }
 
   override async addDnsServer(name: string, v4: string[]): Promise<DnsServer> {

@@ -74,6 +74,7 @@ fn default_profile() -> SessionProfile {
         clean_memory: true,
         allow: vec![],
         high_performance_power: true,
+        power_on_battery: false,
     }
 }
 

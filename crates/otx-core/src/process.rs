@@ -183,6 +183,12 @@ pub fn set_throttling(t: &Target, control: u32, state: u32) -> Result<(), Action
     .map_err(|e| ActionError::new(ErrorCode::Internal, e.to_string()))
 }
 
+/// Opt the process out of power throttling: we control execution speed and ask for none (the
+/// documented way to keep a game at full speed, `SetProcessInformation` + `ProcessPowerThrottling`).
+pub fn opt_out_masks() -> (u32, u32) {
+    (PROCESS_POWER_THROTTLING_EXECUTION_SPEED, 0)
+}
+
 pub fn efficiency_masks(on: bool) -> (u32, u32) {
     // On: we control execution speed and ask for throttling (EcoQoS). Off: hand control back to Windows.
     if on {

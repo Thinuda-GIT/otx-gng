@@ -13,4 +13,8 @@ background: Array<string>, cleanMemory: boolean,
 /**
  * Apps the RAM cleaner must not trim (plain exe names).
  */
-allow: Array<string>, highPerformancePower: boolean, };
+allow: Array<string>, highPerformancePower: boolean, 
+/**
+ * Change the power mode or plan on battery too (default: leave it as is on battery).
+ */
+powerOnBattery: boolean, };

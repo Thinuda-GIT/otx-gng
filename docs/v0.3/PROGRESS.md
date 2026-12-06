@@ -43,10 +43,10 @@ Resume rule: re-read `CLAUDE.md`, the master prompt and this file, then continue
 - [ ] Close the remaining window memory/CPU gap (WebView2 arguments, fewer layers, 2 s visible sampling) — needs another measurement OK
 
 ## Step 4 — Home Command Center + Boost 2.0
-- [ ] Home layout (hero states, readiness + top findings, telemetry rail, last-session card, quick toggles incl. Mini HUD / Wi-Fi game mode)
-- [ ] Boost 2.0 pipeline steps 1–10 (pre-flight, power throttling opt-out, power mode API, services, network, pressure-aware memory, summary)
-- [ ] First-run wizard: quick Checkup, preset choice, privacy choices
-- [ ] Tests: dry + real (CI e2e), per-step unit tests, access-denied path, Home screenshots
+- [x] Home layout (hero states Ready/Boosting/Active/Reverting/Dry, readiness + top findings, telemetry rail, changes grouped session vs kept). Deferred: last-session card → Step 5 (needs the recorder); Mini HUD toggle → Step 13; Wi-Fi game mode toggle → Step 11
+- [x] Boost 2.0 pipeline steps 1–10 (pre-flight, power throttling opt-out, Windows 11 power mode API, pressure-aware memory, summary). Services and network steps report "skipped" with the reason until Steps 8 and 11 add them
+- [x] First-run wizard: quick Checkup (read-only top findings), preset choice ("Only what works" recommended, applied in PC Boost by Step 8), privacy choices (all off; this version fetches nothing)
+- [x] Tests: per-step unit tests on FakeEnv incl. access-denied and protected-app paths, dry-run path, owner app never calmed, Home + wizard Playwright tests with screenshots. Real-mode e2e on CI runners → Step 16 (CI work)
 
 ## Step 5 — Game detection 2.0 + Sessions
 - [ ] Detection signals (library, frame presentation + fullscreen, deny list, user marks)
@@ -149,3 +149,4 @@ Resume rule: re-read `CLAUDE.md`, the master prompt and this file, then continue
 | 2026-12-06 | Step 2 (measure) | (this commit) | Measured with Thinuda's OK: idle window 169% → 3.3% of one core (static floor, idle pause, no idle springs/transitions); 518 MB still over budget → Step 3 (D-v3-07). Autostart unchanged |
 | 2026-12-06 | Step 3 | (this commit) | Neon Glass 2.0: glass levels (only shell + dialogs blur), tokens + WCAG test, Inter for UI text (Rajdhani dropped), HTML splash removed when ready, grouped sidebar, status chips + Revert everything, 13 new components, dev gallery, Playwright + axe (8 tests), page switch median 30 ms. Pre-existing npm audit findings (vitest/tinypool, i18next) left for Step 17 |
 | 2026-12-06 | Step 3 (measure) | (this commit) | Measured with Thinuda's OK: window idle 384–425 MB (was 518), CPU 2.7–3.4% of one core, GPU-process CPU 1.0% → 0.36%. Autostart unchanged |
+| 2026-12-06 | Step 4 | (this commit) | Boost 2.0 pipeline (BoostEnv + FakeEnv, 10 steps, Win11 power mode, throttling opt-out, memory only under pressure), Home command center, wizard Quick check / Preset / Privacy. Found and fixed: the session calmed the app that started it when its exe was listed; bell label axe finding |

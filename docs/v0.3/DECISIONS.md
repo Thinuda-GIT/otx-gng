@@ -81,3 +81,19 @@ Format: date · decision · why · alternatives considered.
   rendering differ per run and runner, so pixel baselines would fail without a real regression. Tests assert no
   horizontal overflow, axe (no serious/critical), keyboard behaviour and the page-switch budget.
 - **Sidebar groups** contain only pages that exist; Sessions and PC Checkup are added by Steps 5 and 7.
+
+## 2026-12-06 — D-v3-09: Boost 2.0 design
+- **Pipeline:** each Boost step is a method on `pipeline::Run` over a `BoostEnv` trait. `CoreEnv` is the real one
+  (actions + journal); `FakeEnv` records calls so every step, the dry-run path and the access-denied path are unit
+  tested without touching this PC (2.6). A step that fails undoes its own changes and the run continues.
+- **Power mode:** the Windows 11 "Best performance" mode is set with the documented
+  `PowerSetUserConfiguredAC/DCPowerMode`, looked up at run time in System32 `powrprof.dll` so the Core still starts on
+  Windows 10 (which falls back to the performance power plan). Only the three documented GUIDs are ever written,
+  including from journal undo data. On battery it is skipped unless the profile allows it (off by default).
+- **Memory:** cleaned only under pressure (available < 25 % or commit > 85 %); otherwise the step says why it was
+  skipped. Emptying a healthy standby list costs more than it gives.
+- **Access denied** (anti-cheat-protected games) is a normal "skipped", not a failure.
+- **Owner:** the app that started a session is never calmed, even if its exe is on the background list.
+- **Other boosters** (a fixed list) are reported in pre-flight, never closed.
+- **Findings** on Home and in the wizard come from the Health Score until PC Checkup (Step 7) replaces them.
+- **Preset** chosen in the wizard is stored only; PC Boost (Step 8) offers it and asks before applying anything.

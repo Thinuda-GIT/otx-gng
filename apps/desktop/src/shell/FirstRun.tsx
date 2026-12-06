@@ -7,6 +7,8 @@ import { useState, type ReactNode } from "react";
 import { Glass, GlassBadge, GlassButton, GlassToggle, spring } from "../design-system";
 import { formatGB } from "../lib/format";
 import { recommend } from "../lib/recommend";
+import { topFindings, type Finding } from "../lib/boostFlow";
+import { healthFromSample } from "../lib/healthScore";
 import { useLive } from "../store/live";
 import { useSettings } from "../store/settings";
 import { CoreBadge } from "./CoreBadge";
@@ -14,7 +16,16 @@ import type { LinkKind } from "../backend/generated/LinkKind";
 
 const LINK_LABEL: Record<LinkKind, string> = { ethernet: "Ethernet", wifi: "Wi-Fi", mobile: "Mobile broadband", ppp: "PPP (dial-up dongle or PPPoE)", other: "Other" };
 
-const STEPS = ["Welcome", "Your PC", "Safety", "Your choices"] as const;
+const STEPS = ["Welcome", "Your PC", "Quick check", "Safety", "Preset", "Your choices"] as const;
+type StepName = (typeof STEPS)[number];
+
+type Preset = ReturnType<typeof useSettings.getState>["preferredPreset"];
+const PRESETS: { id: Preset; name: string; text: string }[] = [
+  { id: "onlyWhatWorks", name: "Only what works (recommended)", text: "Only tweaks with documented evidence, or that your own A/B tests show help on this PC." },
+  { id: "default", name: "Windows defaults", text: "Keep Windows as it is. Boost still works while a game runs, and undoes itself afterwards." },
+  { id: "high", name: "High performance", text: "Adds community-tested tweaks marked moderate risk. Each one is explained and can be undone." },
+  { id: "custom", name: "Custom", text: "Start with nothing and pick tweaks one by one in PC Boost." },
+];
 
 export function FirstRun({ open }: { open: boolean }) {
   const [step, setStep] = useState(0);
@@ -22,8 +33,12 @@ export function FirstRun({ open }: { open: boolean }) {
   const core = useLive((s) => s.core);
   const s = useSettings();
 
+  const latest = useLive((l) => l.latest);
   const finish = () => s.set("firstRunDone", true);
   const rec = system ? recommend(system.info) : null;
+  const at = (name: StepName) => STEPS[step] === name;
+  // Computed once when the step opens; a wizard does not need a live ring.
+  const [findings] = useState(() => (latest && system ? topFindings(healthFromSample(latest, system, false)) : null));
 
   return (
     <AnimatePresence>
@@ -58,7 +73,7 @@ export function FirstRun({ open }: { open: boolean }) {
             </div>
 
             <div className="min-h-0 flex-1 overflow-y-auto px-7 py-5">
-              {step === 0 && (
+              {at("Welcome") && (
                 <div className="space-y-4 text-t2">
                   <p className="text-base text-t1">Free, honest game boosting. Everything OTX.GNG changes is measured, logged and can be undone in one click.</p>
                   <div className="grid gap-4 sm:grid-cols-2">
@@ -68,7 +83,7 @@ export function FirstRun({ open }: { open: boolean }) {
                 </div>
               )}
 
-              {step === 1 && (
+              {at("Your PC") && (
                 <div>
                   {!system ? (
                     <p className="text-t2">Detecting your hardware…</p>
@@ -97,7 +112,7 @@ export function FirstRun({ open }: { open: boolean }) {
                 </div>
               )}
 
-              {step === 2 && (
+              {at("Safety") && (
                 <div className="space-y-4 text-t2">
                   <div className="flex items-center gap-2">
                     <span className="text-t1">Core service:</span> <CoreBadge core={core} />
@@ -113,10 +128,24 @@ export function FirstRun({ open }: { open: boolean }) {
                 </div>
               )}
 
-              {step === 3 && (
-                <div className="space-y-5">
-                  <Choice label="Start OTX.GNG with Windows" hint="Starts minimized to the tray so it can react when a game launches. You can change this any time." checked={s.launchOnStartup} onChange={(v) => s.set("launchOnStartup", v)} />
-                  <Choice label="Share anonymous usage statistics" hint="Off by default. This version has no statistics server, so nothing is sent either way." checked={s.telemetry} onChange={(v) => s.set("telemetry", v)} />
+              {at("Quick check") && (
+                <QuickCheck findings={findings ?? (latest && system ? topFindings(healthFromSample(latest, system, false)) : null)} />
+              )}
+
+              {at("Preset") && (
+                <div className="space-y-3">
+                  <p className="text-t2">Which tweaks should PC Boost offer you? Nothing is applied now; PC Boost shows every change and asks first.</p>
+                  <div role="radiogroup" aria-label="Tweak preset" className="grid gap-2">
+                    {PRESETS.map((p) => (
+                      <label key={p.id} className={`glass flex cursor-pointer items-start gap-3 p-3 ${s.preferredPreset === p.id ? "ring-1 ring-[var(--rgb-cyan)]" : ""}`} style={{ ["--radius" as string]: "14px" }}>
+                        <input type="radio" name="preset" className="mt-1" checked={s.preferredPreset === p.id} onChange={() => s.set("preferredPreset", p.id)} />
+                        <span>
+                          <span className="block font-medium text-t1">{p.name}</span>
+                          <span className="block text-[13px] text-t2">{p.text}</span>
+                        </span>
+                      </label>
+                    ))}
+                  </div>
                   {rec && (
                     <Glass className="p-4" variant="clear" radius={16}>
                       <div className="mb-2 font-medium text-t1">
@@ -132,9 +161,19 @@ export function FirstRun({ open }: { open: boolean }) {
                           </li>
                         ))}
                       </ul>
-                      <p className="mt-2 text-[13px] text-t2">Nothing is applied now. You choose the preset in PC Boost.</p>
+                      <p className="mt-2 text-[13px] text-t2">Based on your hardware. Nothing is applied now.</p>
                     </Glass>
                   )}
+                </div>
+              )}
+
+              {at("Your choices") && (
+                <div className="space-y-5">
+                  <Choice label="Start OTX.GNG with Windows" hint="Starts minimized to the tray so it can react when a game launches. You can change this any time." checked={s.launchOnStartup} onChange={(v) => s.set("launchOnStartup", v)} />
+                  <div className="text-[13px] font-medium uppercase tracking-wide text-t2">Privacy — everything is off until you turn it on</div>
+                  <Choice label="Share anonymous usage statistics" hint="This version has no statistics server, so nothing is sent either way." checked={s.telemetry} onChange={(v) => s.set("telemetry", v)} />
+                  <Choice label="Download community server lists" hint="Later versions can fetch signed game-server lists from GitHub for ping tests. This version downloads nothing." checked={s.communityLists} onChange={(v) => s.set("communityLists", v)} />
+                  <p className="text-[13px] text-t2">Relays are only used if you add your own in Network. OTX.GNG has no accounts, no ads and no tracking.</p>
                 </div>
               )}
             </div>
@@ -190,6 +229,27 @@ function Choice({ label, hint, checked, onChange }: { label: string; hint: strin
         <div className="text-[13px] text-t2">{hint}</div>
       </div>
       <GlassToggle label={label} checked={checked} onChange={onChange} />
+    </div>
+  );
+}
+
+function QuickCheck({ findings }: { findings: Finding[] | null }) {
+  if (!findings) return <p className="text-t2">Taking a first reading…</p>;
+  if (!findings.length) return <p className="text-t1">Nothing stands out. Your PC looks ready to play.</p>;
+  return (
+    <div className="space-y-3">
+      <p className="text-t2">A read-only look at your PC right now. Nothing has been changed.</p>
+      <ul className="space-y-2" aria-label="Top findings">
+        {findings.map((f) => (
+          <li key={f.id} className="glass flex items-center justify-between gap-4 p-3" style={{ ["--radius" as string]: "14px" }}>
+            <span>
+              <span className="block font-medium text-t1">{f.label}</span>
+              <span className="block text-[13px] text-t2">{f.value}</span>
+            </span>
+            <span className="text-[13px] text-t2">Fix later in {f.go.text}</span>
+          </li>
+        ))}
+      </ul>
     </div>
   );
 }

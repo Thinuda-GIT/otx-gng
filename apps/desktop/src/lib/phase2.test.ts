@@ -152,3 +152,42 @@ describe("Step 3 helpers", () => {
     expect(elapsed(3_725_000)).toBe("1:02:05");
   });
 });
+
+import { nextPhase, stepState, topFindings, type BoostEvent, type BoostPhase } from "./boostFlow";
+
+describe("Boost hero states (Step 4)", () => {
+  const run = (evs: BoostEvent[], from: BoostPhase = "ready") => evs.reduce(nextPhase, from);
+  it("walks Ready → Boosting → Active → Reverting → Ready", () => {
+    expect(run(["start"])).toBe("boosting");
+    expect(run(["start", "applied"])).toBe("active");
+    expect(run(["start", "applied", "end"])).toBe("reverting");
+    expect(run(["start", "applied", "end", "reverted"])).toBe("ready");
+  });
+  it("dry run never becomes active", () => {
+    expect(run(["start", "appliedDry"])).toBe("dry");
+    expect(run(["start", "appliedDry", "end"])).toBe("ready");
+    expect(run(["start", "appliedDry", "start"])).toBe("boosting");
+  });
+  it("ignores clicks while busy and recovers from failures", () => {
+    expect(run(["start", "start"])).toBe("boosting");
+    expect(run(["start", "applied", "start"])).toBe("active");
+    expect(run(["start", "failed"])).toBe("ready");
+  });
+  it("returns to Ready when the game closes or everything is reverted", () => {
+    expect(run(["start", "applied", "gameClosed"])).toBe("ready");
+    expect(run(["start", "applied", "revertedAll"])).toBe("ready");
+    expect(run(["gameClosed"])).toBe("ready");
+  });
+  it("maps step statuses for the Stepper", () => {
+    expect(stepState("running")).toBe("active");
+    expect(stepState("pending")).toBe("todo");
+  });
+  it("lists the three weakest factors below 75 with a fix", () => {
+    const f = (id: string, score: number) => ({ id, label: id, value: "x", score, weight: 10, explain: "" });
+    const h = { score: 60, factors: [f("memory", 40), f("power", 90), f("disk", 70), f("network", 20), f("startup", 50), f("bgcpu", 74)] };
+    const t = topFindings(h as never);
+    expect(t.map((x) => x.id)).toEqual(["network", "memory", "startup"]);
+    expect(t[0]!.go.page).toBe("network");
+    expect(topFindings(null)).toEqual([]);
+  });
+});

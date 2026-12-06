@@ -117,3 +117,24 @@ export function computeHealth(i: HealthInputs): HealthResult {
   const score = Math.round(factors.reduce((a, f) => a + f.score * f.weight, 0) / total);
   return { score, factors };
 }
+
+/** Health from one live sample (Home and the first-run Quick check use the same mapping).
+ *  Background CPU/GPU are estimates until the per-process attribution of Step 7. */
+export function healthFromSample(
+  m: import("../backend/types").Metrics,
+  sys: import("../backend/types").SystemSnapshot,
+  gameRunning: boolean,
+): HealthResult {
+  return computeHealth({
+    ramAvailablePct: (m.ram.availableMB / m.ram.totalMB) * 100,
+    commitPct: (m.ram.commitMB / m.ram.commitLimitMB) * 100,
+    backgroundCpuPct: gameRunning ? Math.max(0, m.cpu - 38) : m.cpu * 0.6,
+    backgroundGpuPct: gameRunning ? 2 : m.gpu.d3 * 0.7,
+    diskActivePct: m.disk.activePct ?? 0,
+    pingMs: m.ping?.ms ?? null,
+    jitterMs: m.ping?.jitter ?? null,
+    lossPct: m.ping?.loss ?? null,
+    powerPlan: sys.info.power.plan,
+    startupApps: sys.startupApps,
+  });
+}

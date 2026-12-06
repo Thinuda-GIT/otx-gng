@@ -48,6 +48,8 @@ pub enum RevertOp {
     QosPolicy { exe: String },
     /// Restore an interface metric (Multi Internet).
     InterfaceMetric { luid: String, automatic: bool, metric: u32 },
+    /// Restore the Windows 11 power mode for AC or battery (Boost step 7).
+    PowerMode { ac: bool, guid: String },
 }
 
 /// The change class of a journal entry (see the module docs).

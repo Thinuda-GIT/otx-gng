@@ -177,6 +177,8 @@ export interface BoostStep {
 }
 
 export interface BoostSummary {
+  /** True when the Core only reported what it would do. */
+  dryRun: boolean;
   freedMB: number;
   steps: BoostStep[];
   durationMs: number;
@@ -314,6 +316,8 @@ export interface Backend {
   revertChange(id: string): Promise<void>;
   revertAll(): Promise<void>;
   boost(gameId: string | null, onStep: (steps: BoostStep[]) => void): Promise<BoostSummary>;
+  /** Ends a Boost: reverts everything that session changed (the Core's journal). */
+  endBoost(): Promise<void>;
 
   getTraffic(): Promise<TrafficApp[]>;
   getConnections(): Promise<Connection[]>;

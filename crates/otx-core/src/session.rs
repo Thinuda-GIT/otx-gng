@@ -7,11 +7,9 @@
 //! The watchdog polls the process list every 2 s instead of holding a handle to the game, so the
 //! game process is never opened just to wait on it.
 
-use crate::journal::{Entry, RevertOp};
-use crate::process::{self, ActionError};
+use crate::process::ActionError;
 use crate::state::CoreState;
-use otx_protocol::{ErrorCode, PriorityLevel, ProcessRef, RamMethod, Response, SessionProfile, SessionReport, SessionStep, StepStatus};
-use otx_tweaks::{win::WinSys, Prev, Scope, Sys};
+use otx_protocol::{ErrorCode, PriorityLevel, ProcessRef, Response, SessionProfile, SessionReport, SessionStep, StepStatus};
 use std::sync::Arc;
 
 #[derive(Debug, Clone)]
@@ -28,11 +26,6 @@ fn step(id: &str, label: &str, status: StepStatus, detail: impl Into<String>) ->
         status,
         detail: (!d.is_empty()).then_some(d),
     }
-}
-
-fn record(state: &CoreState, e: Entry) -> Option<String> {
-    let id = e.id.clone();
-    state.journal.lock().unwrap_or_else(|p| p.into_inner()).record(e).ok().map(|_| id)
 }
 
 pub fn start(
@@ -58,170 +51,22 @@ pub fn start(
     if !dry {
         end(state); // one session at a time
     }
-    let mut steps = vec![step(
-        "snapshot",
-        "Snapshot current state",
-        StepStatus::Done,
-        "Every change below is journaled before it is made",
-    )];
-    let mut entries = Vec::new();
-    let mut freed = 0i64;
-
-    let game_exe = game.and_then(|g| {
-        otx_monitor::nt::processes()
-            .ok()?
-            .into_iter()
-            .find(|p| p.pid == g.pid && p.create_time == g.create_time)
-            .map(|p| p.name)
-    });
-    if game.is_some() && game_exe.is_none() {
-        return Err(ActionError {
-            code: ErrorCode::Validation,
-            message: "The game is no longer running.".into(),
-        });
-    }
-
-    // RAM
-    if profile.clean_memory {
-        let skip: Vec<String> = game_exe.iter().cloned().collect();
-        let o = crate::ram::clean(&[RamMethod::MemoryPriority, RamMethod::TrimWorkingSets], &profile.allow, &skip, dry);
-        freed = o.report.freed_mb;
-        if let Some(e) = o.journal {
-            entries.extend(record(state, e));
-        }
-        let detail = if dry {
-            o.report.done.join("; ")
-        } else {
-            format!("{} MB more available (measured)", o.report.freed_mb.max(0))
-        };
-        steps.push(step("ram", "Free memory", StepStatus::Done, detail));
-    } else {
-        steps.push(step("ram", "Free memory", StepStatus::Skipped, "Off in this profile"));
-    }
-
-    // CPU: game priority
-    match (game, &game_exe) {
-        (Some(g), Some(exe)) => match crate::actions::set_priority(state, g, profile.game_priority, dry) {
-            Ok(Response::Action(a)) => {
-                entries.extend(a.change_id);
-                steps.push(step(
-                    "cpu-game",
-                    "Prioritise the game",
-                    StepStatus::Done,
-                    format!("{exe}: {}", otx_monitor::priority_class_name(profile.game_priority)),
-                ));
-            }
-            Ok(_) => {}
-            Err(e) => steps.push(step(
-                "cpu-game",
-                "Prioritise the game",
-                StepStatus::Failed,
-                format!("{} (some anti-cheats block this; nothing else is affected)", e.message),
-            )),
-        },
-        _ => steps.push(step(
-            "cpu-game",
-            "Prioritise the game",
-            StepStatus::Skipped,
-            "No game running: general tune-up",
-        )),
-    }
-
-    // CPU: background apps
-    let wanted: Vec<String> = profile.background.iter().map(|s| s.to_ascii_lowercase()).collect();
-    let mut calmed = 0;
-    if !wanted.is_empty() {
-        for p in otx_monitor::nt::processes().unwrap_or_default() {
-            if p.session_id == 0 || !wanted.contains(&p.name.to_ascii_lowercase()) || Some(&p.name) == game_exe.as_ref() {
-                continue;
-            }
-            let r = ProcessRef {
-                pid: p.pid,
-                create_time: p.create_time,
-            };
-            if let Ok(Response::Action(a)) = crate::actions::set_priority(state, r, PriorityLevel::BelowNormal, dry) {
-                entries.extend(a.change_id);
-                if let Ok(Response::Action(b)) = crate::actions::set_efficiency(state, r, true, dry) {
-                    entries.extend(b.change_id);
-                }
-                calmed += 1;
-            }
+    if let Some(g) = game {
+        let alive = otx_monitor::nt::processes()
+            .map(|ps| ps.iter().any(|p| p.pid == g.pid && p.create_time == g.create_time))
+            .unwrap_or(false);
+        if !alive {
+            return Err(ActionError {
+                code: ErrorCode::Validation,
+                message: "The game is no longer running.".into(),
+            });
         }
     }
-    steps.push(step(
-        "cpu-bg",
-        "Calm background apps",
-        if wanted.is_empty() { StepStatus::Skipped } else { StepStatus::Done },
-        if wanted.is_empty() {
-            "No background apps listed in this profile".to_string()
-        } else {
-            format!("{calmed} processes: Below Normal + efficiency mode")
-        },
-    ));
 
-    // Power
-    if profile.high_performance_power {
-        let sys = WinSys { scope: Scope::Machine };
-        match sys.active_scheme() {
-            Ok(prev) if !dry => match sys.performance_scheme().and_then(|s| sys.set_active_scheme(&s)) {
-                Ok(()) => {
-                    entries.extend(record(
-                        state,
-                        Entry {
-                            id: crate::server::random_hex(8),
-                            created_unix: process::now_unix(),
-                            title: "Power plan: high performance (session)".into(),
-                            detail: format!("was {prev}"),
-                            scope: crate::journal::ChangeScope::Session,
-                            revert: RevertOp::Tweak {
-                                id: "session-power".into(),
-                                prev: vec![Prev::Scheme { scheme: prev }],
-                            },
-                        },
-                    ));
-                    steps.push(step(
-                        "power",
-                        "High-performance power plan",
-                        StepStatus::Done,
-                        "Restored when the session ends",
-                    ));
-                }
-                Err(e) => steps.push(step("power", "High-performance power plan", StepStatus::Failed, e)),
-            },
-            Ok(_) => steps.push(step(
-                "power",
-                "High-performance power plan",
-                StepStatus::Done,
-                "Would switch the power plan (dry run)",
-            )),
-            Err(e) => steps.push(step("power", "High-performance power plan", StepStatus::Failed, e)),
-        }
-    } else {
-        steps.push(step(
-            "power",
-            "High-performance power plan",
-            StepStatus::Skipped,
-            "Off in this profile",
-        ));
-    }
-
-    steps.push(step(
-        "network",
-        "Focus network on the game",
-        StepStatus::Skipped,
-        "Turn on Focus mode in Traffic Shaper",
-    ));
-    let watch = !dry;
-    steps.push(step(
-        "watchdog",
-        "Auto-revert watchdog",
-        if watch { StepStatus::Done } else { StepStatus::Skipped },
-        if game.is_some() {
-            "Everything reverts when the game exits"
-        } else {
-            "Everything reverts when you end the session or close OTX.GNG"
-        },
-    ));
+    // Boost 2.0: the ten journaled steps (pipeline.rs).
+    let env = crate::pipeline::CoreEnv { state: state.as_ref() };
+    let out = crate::pipeline::Run::new(&env, profile, game, dry).owner(owner_pid).all();
+    let (steps, entries, freed) = (out.steps, out.entries, out.freed_mb);
 
     if !dry {
         let changes = entries.len();
@@ -372,6 +217,7 @@ mod tests {
             clean_memory: false,
             allow: vec![],
             high_performance_power: false,
+            power_on_battery: false,
         };
         let Response::Session(r) = start(&st, Some(g), &profile, false, std::process::id())
             .map_err(|e| e.message)
@@ -383,7 +229,8 @@ mod tests {
         assert_eq!(r.steps.iter().find(|s| s.id == "cpu-game").unwrap().status, StepStatus::Done);
         let t = crate::process::open(g, crate::process::RIGHTS_SET).unwrap();
         assert_eq!(crate::process::current_priority(&t), Some(PriorityLevel::AboveNormal));
-        assert_eq!(st.journal.lock().unwrap().entries().len(), 1);
+        // Priority and the power-throttling opt-out.
+        assert_eq!(st.journal.lock().unwrap().entries().len(), 2);
 
         game.kill().unwrap();
         let _ = game.wait();
@@ -429,6 +276,7 @@ mod tests {
             clean_memory: false,
             allow: vec![],
             high_performance_power: false,
+            power_on_battery: false,
         };
         let Response::Session(r) = start(&st, None, &profile, false, owner.id()).map_err(|e| e.message).unwrap() else {
             panic!()
@@ -440,8 +288,9 @@ mod tests {
 
         owner.kill().unwrap();
         let _ = owner.wait();
+        // `end` clears the session first and then reverts, so wait for the revert itself.
         for _ in 0..30 {
-            if st.session.lock().unwrap().is_none() {
+            if st.session.lock().unwrap().is_none() && crate::process::current_priority(&t) == Some(PriorityLevel::Normal) {
                 break;
             }
             std::thread::sleep(std::time::Duration::from_millis(200));
@@ -466,6 +315,7 @@ mod tests {
             clean_memory: true,
             allow: vec![],
             high_performance_power: true,
+            power_on_battery: false,
         };
         let Response::Session(r) = start(&st, None, &profile, true, std::process::id()).map_err(|e| e.message).unwrap() else {
             panic!()

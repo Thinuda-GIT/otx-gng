@@ -254,6 +254,9 @@ pub struct SessionProfile {
     /// Apps the RAM cleaner must not trim (plain exe names).
     pub allow: Vec<String>,
     pub high_performance_power: bool,
+    /// Change the power mode or plan on battery too (default: leave it as is on battery).
+    #[serde(default)]
+    pub power_on_battery: bool,
 }
 
 #[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq, TS)]

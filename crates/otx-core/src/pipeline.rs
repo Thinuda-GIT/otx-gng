@@ -1,0 +1,1020 @@
+//! Boost 2.0 pipeline (MASTER_PROMPT Step 4). Ten steps, each journaled through the Core's
+//! actions, each honouring dry run, each reporting its measured result or why it was skipped.
+//! A failing step rolls back only itself (an action that fails forgets its own journal entry);
+//! the other steps continue.
+//!
+//! Every OS effect goes through `BoostEnv`, so each step is unit-tested against `FakeEnv`.
+//! `CoreEnv` is the real implementation on top of `CoreState`.
+
+use crate::process::ActionError;
+use crate::state::CoreState;
+use otx_protocol::{ErrorCode, PriorityLevel, ProcessRef, RamMethod, Response, SessionProfile, SessionStep, StepStatus};
+
+/// Other optimizers that may fight over the same settings (warning only; OTX never touches them).
+pub const OTHER_BOOSTERS: &[(&str, &str)] = &[
+    ("razercortex.exe", "Razer Cortex"),
+    ("processlasso.exe", "Process Lasso"),
+    ("processgovernor.exe", "Process Lasso"),
+    ("wisegamebooster.exe", "Wise Game Booster"),
+    ("asc.exe", "Advanced SystemCare"),
+    ("gamefire.exe", "GameFire"),
+    ("msiafterburner.exe", "MSI Afterburner"),
+];
+
+#[derive(Debug, Clone)]
+pub struct Proc {
+    pub r: ProcessRef,
+    pub name: String,
+    pub session_id: u32,
+    pub cpu_100ns: u64,
+}
+
+#[derive(Debug, Clone, Copy)]
+pub struct Memory {
+    pub available_pct: f64,
+    pub commit_pct: f64,
+}
+
+impl Memory {
+    /// The RAM Cleaner's pressure rule (Step 8; same thresholds as the UI's `ramStatusFrom`).
+    pub fn under_pressure(&self) -> bool {
+        self.available_pct < 25.0 || self.commit_pct > 85.0
+    }
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub enum Fail {
+    /// Windows refused access: normal for games protected by an anti-cheat.
+    Denied,
+    Other(String),
+}
+
+impl From<ActionError> for Fail {
+    fn from(e: ActionError) -> Self {
+        match e.code {
+            ErrorCode::ProtectedProcess | ErrorCode::AntiCheatActive => Fail::Denied,
+            _ if e.message.to_ascii_lowercase().contains("access is denied") => Fail::Denied,
+            _ => Fail::Other(e.message),
+        }
+    }
+}
+
+/// Journal ids of what an action changed (empty in dry run).
+pub type Ids = Vec<String>;
+
+pub trait BoostEnv {
+    fn processes(&self) -> Vec<Proc>;
+    fn on_battery(&self) -> bool;
+    fn logical_cpus(&self) -> usize;
+    fn memory(&self) -> Memory;
+    /// Waits between two CPU samples (a no-op in tests).
+    fn pause(&self, ms: u64);
+    fn set_priority(&self, p: ProcessRef, level: PriorityLevel, dry: bool) -> Result<Ids, Fail>;
+    fn opt_out_throttling(&self, p: ProcessRef, dry: bool) -> Result<Ids, Fail>;
+    /// Below Normal + efficiency mode (EcoQoS).
+    fn calm(&self, p: ProcessRef, dry: bool) -> Result<Ids, Fail>;
+    /// Windows 11 user-configured power mode; `None` on Windows 10.
+    fn power_mode(&self, ac: bool) -> Option<String>;
+    fn set_power_mode(&self, ac: bool, guid: &str, dry: bool) -> Result<Ids, String>;
+    fn set_performance_plan(&self, dry: bool) -> Result<Ids, String>;
+    /// Returns the ids and the measured MB of extra available memory.
+    fn clean_memory(&self, allow: &[String], skip: &[String], dry: bool) -> Result<(Ids, i64), String>;
+}
+
+#[derive(Debug, Default)]
+pub struct Outcome {
+    pub steps: Vec<SessionStep>,
+    pub entries: Vec<String>,
+    pub freed_mb: i64,
+    /// Kernel-level anti-cheat detected: strict policy (3.4).
+    pub strict: bool,
+}
+
+fn step(id: &str, label: &str, status: StepStatus, detail: impl Into<String>) -> SessionStep {
+    let d: String = detail.into();
+    SessionStep {
+        id: id.into(),
+        label: label.into(),
+        status,
+        detail: (!d.is_empty()).then_some(d),
+    }
+}
+
+/// Background CPU of `pids` in % of the whole CPU, sampled over `ms`.
+fn cpu_of(env: &dyn BoostEnv, pids: &[u32], ms: u64) -> f32 {
+    let sum = |ps: &[Proc]| ps.iter().filter(|p| pids.contains(&p.r.pid)).map(|p| p.cpu_100ns).sum::<u64>();
+    let a = sum(&env.processes());
+    env.pause(ms);
+    let b = sum(&env.processes());
+    otx_monitor::calc::cpu_percent(b.saturating_sub(a), ms * 10_000, env.logical_cpus())
+}
+
+pub struct Run<'a> {
+    pub env: &'a dyn BoostEnv,
+    pub profile: &'a SessionProfile,
+    pub game: Option<ProcessRef>,
+    pub dry: bool,
+    /// The app that asked for the session (OTX.GNG itself): never calmed, even if listed.
+    pub owner_pid: Option<u32>,
+    pub out: Outcome,
+}
+
+impl<'a> Run<'a> {
+    pub fn new(env: &'a dyn BoostEnv, profile: &'a SessionProfile, game: Option<ProcessRef>, dry: bool) -> Self {
+        Self {
+            env,
+            profile,
+            game,
+            dry,
+            owner_pid: None,
+            out: Outcome::default(),
+        }
+    }
+
+    pub fn owner(mut self, pid: u32) -> Self {
+        self.owner_pid = Some(pid);
+        self
+    }
+
+    fn push(&mut self, s: SessionStep) {
+        self.out.steps.push(s);
+    }
+
+    fn game_exe(&self, ps: &[Proc]) -> Option<String> {
+        let g = self.game?;
+        ps.iter().find(|p| p.r == g).map(|p| p.name.clone())
+    }
+
+    /// Runs all ten steps in order.
+    pub fn all(mut self) -> Outcome {
+        let ps = self.env.processes();
+        let exe = self.game_exe(&ps);
+        self.snapshot();
+        self.preflight(&ps);
+        self.prioritize(exe.as_deref());
+        self.calm_background(&ps, exe.as_deref());
+        self.services();
+        self.network();
+        self.power();
+        self.memory(exe.as_deref());
+        self.watchdog();
+        self.summary();
+        self.out
+    }
+
+    /// 1. A journal checkpoint: every change below is recorded before it is made.
+    pub fn snapshot(&mut self) {
+        let detail = if self.dry {
+            "Dry run: nothing below is changed"
+        } else {
+            "Every change below is journaled before it is made"
+        };
+        self.push(step("snapshot", "Snapshot current state", StepStatus::Done, detail));
+    }
+
+    /// 2. Anti-cheat policy, power source, other boosters.
+    pub fn preflight(&mut self, ps: &[Proc]) {
+        let mut notes = Vec::new();
+        let running: Vec<String> = ps.iter().map(|p| p.name.to_ascii_lowercase()).collect();
+        let ac = otx_monitor::policy::anticheat_products()
+            .iter()
+            .find(|a| a.processes.iter().any(|n| running.contains(&n.to_ascii_lowercase())));
+        match ac {
+            Some(a) if a.kernel_level => {
+                self.out.strict = true;
+                notes.push(format!("{} running: strict policy (no affinity changes, Mini HUD off)", a.name));
+            }
+            Some(a) => notes.push(format!("{} running: normal policy", a.name)),
+            None => notes.push("No anti-cheat detected".into()),
+        }
+        notes.push(if self.env.on_battery() {
+            "on battery".into()
+        } else {
+            "plugged in".to_string()
+        });
+        let mut others: Vec<&str> = OTHER_BOOSTERS
+            .iter()
+            .filter(|(exe, _)| running.iter().any(|r| r == exe))
+            .map(|(_, name)| *name)
+            .collect();
+        others.dedup();
+        let status = if others.is_empty() {
+            StepStatus::Done
+        } else {
+            notes.push(format!("{} is also running and may change the same settings", others.join(", ")));
+            StepStatus::Done
+        };
+        self.push(step("preflight", "Pre-flight checks", status, notes.join("; ")));
+    }
+
+    /// 3. Game priority (Above Normal; High only if the profile says so) and throttling opt-out.
+    pub fn prioritize(&mut self, exe: Option<&str>) {
+        let (Some(g), Some(exe)) = (self.game, exe) else {
+            return self.push(step(
+                "cpu-game",
+                "Prioritize the game",
+                StepStatus::Skipped,
+                "No game running: general tune-up",
+            ));
+        };
+        let level = match self.profile.game_priority {
+            PriorityLevel::High => PriorityLevel::High,
+            _ => PriorityLevel::AboveNormal,
+        };
+        let mut done = Vec::new();
+        match self.env.set_priority(g, level, self.dry) {
+            Ok(ids) => {
+                self.out.entries.extend(ids);
+                done.push(format!("priority {}", otx_monitor::priority_class_name(level)));
+            }
+            Err(Fail::Denied) => {
+                return self.push(step(
+                    "cpu-game",
+                    "Prioritize the game",
+                    StepStatus::Skipped,
+                    "Protected by anti-cheat — skipped (this is normal)",
+                ));
+            }
+            Err(Fail::Other(e)) => {
+                return self.push(step("cpu-game", "Prioritize the game", StepStatus::Failed, e));
+            }
+        }
+        match self.env.opt_out_throttling(g, self.dry) {
+            Ok(ids) => {
+                self.out.entries.extend(ids);
+                done.push("power throttling off".into());
+            }
+            Err(_) => done.push("power throttling unchanged (Windows refused)".into()),
+        }
+        let prefix = if self.dry { "Would set " } else { "" };
+        self.push(step(
+            "cpu-game",
+            "Prioritize the game",
+            StepStatus::Done,
+            format!("{prefix}{exe}: {}", done.join(", ")),
+        ));
+    }
+
+    /// 4. Efficiency mode + Below Normal for the profile's background apps.
+    ///
+    /// Never a protected process, a service (session 0) or the game. Their CPU is measured
+    /// before and after.
+    pub fn calm_background(&mut self, ps: &[Proc], exe: Option<&str>) {
+        let wanted: Vec<String> = self.profile.background.iter().map(|s| s.to_ascii_lowercase()).collect();
+        if wanted.is_empty() {
+            return self.push(step(
+                "cpu-bg",
+                "Calm background apps",
+                StepStatus::Skipped,
+                "No background apps listed in this profile",
+            ));
+        }
+        let targets: Vec<&Proc> = ps
+            .iter()
+            .filter(|p| p.session_id != 0)
+            .filter(|p| wanted.contains(&p.name.to_ascii_lowercase()))
+            .filter(|p| Some(p.name.as_str()) != exe && Some(p.r) != self.game)
+            .filter(|p| Some(p.r.pid) != self.owner_pid)
+            .filter(|p| !otx_monitor::policy::is_protected(&p.name))
+            .collect();
+        if targets.is_empty() {
+            return self.push(step(
+                "cpu-bg",
+                "Calm background apps",
+                StepStatus::Skipped,
+                "None of the listed apps is running",
+            ));
+        }
+        let pids: Vec<u32> = targets.iter().map(|p| p.r.pid).collect();
+        let before = (!self.dry).then(|| cpu_of(self.env, &pids, 500));
+        let mut calmed = 0;
+        let mut refused = 0;
+        for p in &targets {
+            match self.env.calm(p.r, self.dry) {
+                Ok(ids) => {
+                    self.out.entries.extend(ids);
+                    calmed += 1;
+                }
+                Err(_) => refused += 1,
+            }
+        }
+        let mut detail = if self.dry {
+            format!("Would calm {calmed} apps (Below Normal + efficiency mode)")
+        } else {
+            format!("{calmed} apps calmed (Below Normal + efficiency mode)")
+        };
+        if refused > 0 {
+            detail.push_str(&format!("; {refused} refused by Windows"));
+        }
+        if let Some(b) = before {
+            let after = cpu_of(self.env, &pids, 500);
+            detail.push_str(&format!("; their CPU {b:.1}% → {after:.1}% (measured)"));
+        }
+        let status = if calmed > 0 { StepStatus::Done } else { StepStatus::Failed };
+        self.push(step("cpu-bg", "Calm background apps", status, detail));
+    }
+
+    /// 5. Services and updaters the user opted into (PC Boost → Services, Step 8).
+    pub fn services(&mut self) {
+        self.push(step(
+            "services",
+            "Pause services and updaters",
+            StepStatus::Skipped,
+            "None chosen (you pick them in PC Boost → Services)",
+        ));
+    }
+
+    /// 6. Network: Focus mode and Wi-Fi game mode are separate switches with their own undo.
+    pub fn network(&mut self) {
+        self.push(step(
+            "network",
+            "Focus network on the game",
+            StepStatus::Skipped,
+            "Focus mode is a separate switch in Traffic Shaper",
+        ));
+    }
+
+    /// 7. Windows 11: power mode Best performance. Windows 10 (no power modes): the performance plan.
+    pub fn power(&mut self) {
+        const L: &str = "Power";
+        if !self.profile.high_performance_power {
+            return self.push(step("power", L, StepStatus::Skipped, "Off in this profile"));
+        }
+        let battery = self.env.on_battery();
+        if battery && !self.profile.power_on_battery {
+            return self.push(step("power", L, StepStatus::Skipped, "On battery: left as is (your setting)"));
+        }
+        let ac = !battery;
+        match self.env.power_mode(ac) {
+            Some(cur) if cur == crate::power_mode::BEST_PERFORMANCE => {
+                self.push(step("power", L, StepStatus::Skipped, "Already on Best performance"));
+            }
+            Some(cur) => match self.env.set_power_mode(ac, crate::power_mode::BEST_PERFORMANCE, self.dry) {
+                Ok(ids) => {
+                    self.out.entries.extend(ids);
+                    let verb = if self.dry { "Would switch" } else { "Switched" };
+                    self.push(step(
+                        "power",
+                        L,
+                        StepStatus::Done,
+                        format!(
+                            "{verb} power mode {} → Best performance; restored when the session ends",
+                            crate::power_mode::name(&cur)
+                        ),
+                    ));
+                }
+                Err(e) => self.push(step("power", L, StepStatus::Failed, e)),
+            },
+            None => match self.env.set_performance_plan(self.dry) {
+                Ok(ids) => {
+                    self.out.entries.extend(ids);
+                    let verb = if self.dry { "Would switch" } else { "Switched" };
+                    self.push(step(
+                        "power",
+                        L,
+                        StepStatus::Done,
+                        format!("{verb} to the High performance plan; restored when the session ends"),
+                    ));
+                }
+                Err(e) => self.push(step("power", L, StepStatus::Failed, e)),
+            },
+        }
+    }
+
+    /// 8. Memory: only under real pressure (Step 8 rules).
+    pub fn memory(&mut self, exe: Option<&str>) {
+        const L: &str = "Free memory";
+        if !self.profile.clean_memory {
+            return self.push(step("ram", L, StepStatus::Skipped, "Off in this profile"));
+        }
+        let m = self.env.memory();
+        if !m.under_pressure() {
+            return self.push(step(
+                "ram",
+                L,
+                StepStatus::Skipped,
+                format!(
+                    "Skipped — memory is healthy ({:.0}% available, commit {:.0}%; Windows' cache is helping you)",
+                    m.available_pct, m.commit_pct
+                ),
+            ));
+        }
+        let skip: Vec<String> = exe.iter().map(|s| s.to_string()).collect();
+        match self.env.clean_memory(&self.profile.allow, &skip, self.dry) {
+            Ok((ids, freed)) => {
+                self.out.entries.extend(ids);
+                self.out.freed_mb = freed;
+                let detail = if self.dry {
+                    "Would lower background memory priority and trim idle apps".to_string()
+                } else {
+                    format!("{} MB more available (measured)", freed.max(0))
+                };
+                self.push(step("ram", L, StepStatus::Done, detail));
+            }
+            Err(e) => self.push(step("ram", L, StepStatus::Failed, e)),
+        }
+    }
+
+    /// 9. Watchdog (auto-revert). The session recorder joins with Sessions (Step 5).
+    pub fn watchdog(&mut self) {
+        let (status, detail) = match (self.dry, self.game.is_some()) {
+            (true, _) => (StepStatus::Skipped, "Dry run: nothing to revert"),
+            (false, true) => (StepStatus::Done, "Everything reverts when the game exits"),
+            (false, false) => (StepStatus::Done, "Everything reverts when you end the session or close OTX.GNG"),
+        };
+        self.push(step("watchdog", "Auto-revert watchdog", status, detail));
+    }
+
+    /// 10. What changed, what was skipped, and what failed.
+    pub fn summary(&mut self) {
+        let count = |st: StepStatus| self.out.steps.iter().filter(|s| s.status == st).count();
+        let (done, skipped, failed) = (count(StepStatus::Done), count(StepStatus::Skipped), count(StepStatus::Failed));
+        let changes = self.out.entries.len();
+        let mut d = if self.dry {
+            format!("Dry run: {done} steps would act, {skipped} skipped")
+        } else {
+            format!("{changes} changes made in {done} steps, {skipped} skipped")
+        };
+        if failed > 0 {
+            d.push_str(&format!(", {failed} failed (each undid itself)"));
+        }
+        self.push(step(
+            "summary",
+            "Summary",
+            if failed > 0 { StepStatus::Failed } else { StepStatus::Done },
+            d,
+        ));
+    }
+}
+
+/* ---------- Real environment ---------- */
+
+pub struct CoreEnv<'a> {
+    pub state: &'a CoreState,
+}
+
+fn ids_of(r: Result<Response, ActionError>) -> Result<Ids, Fail> {
+    match r {
+        Ok(Response::Action(a)) => Ok(a.change_id.into_iter().collect()),
+        Ok(_) => Ok(vec![]),
+        Err(e) => Err(e.into()),
+    }
+}
+
+impl CoreEnv<'_> {
+    fn record(&self, e: crate::journal::Entry) -> Result<Ids, String> {
+        let id = e.id.clone();
+        self.state
+            .journal
+            .lock()
+            .unwrap_or_else(|p| p.into_inner())
+            .record(e)
+            .map(|_| vec![id])
+            .map_err(|e| format!("could not write the change journal: {e}"))
+    }
+
+    fn forget(&self, ids: &[String]) {
+        let mut j = self.state.journal.lock().unwrap_or_else(|p| p.into_inner());
+        for id in ids {
+            let _ = j.forget(id);
+        }
+    }
+
+    fn entry(title: String, detail: String, revert: crate::journal::RevertOp) -> crate::journal::Entry {
+        crate::journal::Entry {
+            id: crate::server::random_hex(8),
+            created_unix: crate::process::now_unix(),
+            title,
+            detail,
+            scope: crate::journal::ChangeScope::Session,
+            revert,
+        }
+    }
+}
+
+impl BoostEnv for CoreEnv<'_> {
+    fn processes(&self) -> Vec<Proc> {
+        otx_monitor::nt::processes()
+            .unwrap_or_default()
+            .into_iter()
+            .map(|p| Proc {
+                r: ProcessRef {
+                    pid: p.pid,
+                    create_time: p.create_time,
+                },
+                name: p.name,
+                session_id: p.session_id,
+                cpu_100ns: p.cpu_time_100ns,
+            })
+            .collect()
+    }
+    fn on_battery(&self) -> bool {
+        otx_sysinfo::power_info().map(|p| p.on_battery).unwrap_or(false)
+    }
+    fn logical_cpus(&self) -> usize {
+        std::thread::available_parallelism().map(|n| n.get()).unwrap_or(1)
+    }
+    fn memory(&self) -> Memory {
+        crate::ram::pressure()
+    }
+    fn pause(&self, ms: u64) {
+        std::thread::sleep(std::time::Duration::from_millis(ms));
+    }
+    fn set_priority(&self, p: ProcessRef, level: PriorityLevel, dry: bool) -> Result<Ids, Fail> {
+        ids_of(crate::actions::set_priority(self.state, p, level, dry))
+    }
+    fn opt_out_throttling(&self, p: ProcessRef, dry: bool) -> Result<Ids, Fail> {
+        ids_of(crate::actions::opt_out_throttling(self.state, p, dry))
+    }
+    fn calm(&self, p: ProcessRef, dry: bool) -> Result<Ids, Fail> {
+        let mut ids = ids_of(crate::actions::set_priority(self.state, p, PriorityLevel::BelowNormal, dry))?;
+        match ids_of(crate::actions::set_efficiency(self.state, p, true, dry)) {
+            Ok(more) => ids.extend(more),
+            Err(e) => {
+                // Roll back only this app's half-done change.
+                let mut j = self.state.journal.lock().unwrap_or_else(|p| p.into_inner());
+                let _ = j.revert_where(&self.state.reverter(), |e| ids.contains(&e.id));
+                return Err(e);
+            }
+        }
+        Ok(ids)
+    }
+    fn power_mode(&self, ac: bool) -> Option<String> {
+        self.state.platform.power_mode_get(ac)
+    }
+    fn set_power_mode(&self, ac: bool, guid: &str, dry: bool) -> Result<Ids, String> {
+        let prev = self.power_mode(ac).ok_or("power modes need Windows 11")?;
+        if dry || self.state.dry_run {
+            return Ok(vec![]);
+        }
+        let ids = self.record(Self::entry(
+            format!("Power mode: {} (session)", crate::power_mode::name(guid)),
+            format!("was {}", crate::power_mode::name(&prev)),
+            crate::journal::RevertOp::PowerMode { ac, guid: prev },
+        ))?;
+        if let Err(e) = self.state.platform.power_mode_set(ac, guid) {
+            self.forget(&ids);
+            return Err(e);
+        }
+        Ok(ids)
+    }
+    fn set_performance_plan(&self, dry: bool) -> Result<Ids, String> {
+        use otx_tweaks::{win::WinSys, Prev, Scope, Sys};
+        let sys = WinSys { scope: Scope::Machine };
+        let prev = sys.active_scheme()?;
+        if dry || self.state.dry_run {
+            return Ok(vec![]);
+        }
+        let ids = self.record(Self::entry(
+            "Power plan: high performance (session)".into(),
+            format!("was {prev}"),
+            crate::journal::RevertOp::Tweak {
+                id: "session-power".into(),
+                prev: vec![Prev::Scheme { scheme: prev }],
+            },
+        ))?;
+        if let Err(e) = sys.performance_scheme().and_then(|s| sys.set_active_scheme(&s)) {
+            self.forget(&ids);
+            return Err(e);
+        }
+        Ok(ids)
+    }
+    fn clean_memory(&self, allow: &[String], skip: &[String], dry: bool) -> Result<(Ids, i64), String> {
+        let o = crate::ram::clean(
+            &[RamMethod::MemoryPriority, RamMethod::TrimWorkingSets],
+            allow,
+            skip,
+            dry || self.state.dry_run,
+        );
+        let ids = match o.journal {
+            Some(e) => self.record(e)?,
+            None => vec![],
+        };
+        Ok((ids, o.report.freed_mb))
+    }
+}
+
+/* ---------- Tests (fake environment; nothing touches Windows) ---------- */
+
+#[cfg(test)]
+pub mod fake {
+    use super::*;
+    use std::cell::RefCell;
+
+    #[derive(Default)]
+    pub struct FakeEnv {
+        pub procs: Vec<Proc>,
+        pub battery: bool,
+        pub mem: Option<Memory>,
+        pub mode: Option<String>,
+        pub deny: Vec<u32>,
+        pub fail_power: bool,
+        pub calls: RefCell<Vec<String>>,
+        pub next: RefCell<u32>,
+    }
+
+    impl FakeEnv {
+        fn id(&self, what: String, dry: bool) -> Ids {
+            self.calls.borrow_mut().push(if dry { format!("dry {what}") } else { what });
+            if dry {
+                return vec![];
+            }
+            *self.next.borrow_mut() += 1;
+            vec![format!("c{}", self.next.borrow())]
+        }
+    }
+
+    impl BoostEnv for FakeEnv {
+        fn processes(&self) -> Vec<Proc> {
+            self.procs.clone()
+        }
+        fn on_battery(&self) -> bool {
+            self.battery
+        }
+        fn logical_cpus(&self) -> usize {
+            4
+        }
+        fn memory(&self) -> Memory {
+            self.mem.unwrap_or(Memory {
+                available_pct: 60.0,
+                commit_pct: 40.0,
+            })
+        }
+        fn pause(&self, _ms: u64) {}
+        fn set_priority(&self, p: ProcessRef, level: PriorityLevel, dry: bool) -> Result<Ids, Fail> {
+            if self.deny.contains(&p.pid) {
+                return Err(Fail::Denied);
+            }
+            Ok(self.id(format!("priority {} {level:?}", p.pid), dry))
+        }
+        fn opt_out_throttling(&self, p: ProcessRef, dry: bool) -> Result<Ids, Fail> {
+            Ok(self.id(format!("no-throttle {}", p.pid), dry))
+        }
+        fn calm(&self, p: ProcessRef, dry: bool) -> Result<Ids, Fail> {
+            if self.deny.contains(&p.pid) {
+                return Err(Fail::Denied);
+            }
+            Ok(self.id(format!("calm {}", p.pid), dry))
+        }
+        fn power_mode(&self, _ac: bool) -> Option<String> {
+            self.mode.clone()
+        }
+        fn set_power_mode(&self, ac: bool, guid: &str, dry: bool) -> Result<Ids, String> {
+            if self.fail_power {
+                return Err("injected".into());
+            }
+            Ok(self.id(format!("mode {ac} {guid}"), dry))
+        }
+        fn set_performance_plan(&self, dry: bool) -> Result<Ids, String> {
+            if self.fail_power {
+                return Err("injected".into());
+            }
+            Ok(self.id("plan".into(), dry))
+        }
+        fn clean_memory(&self, _a: &[String], skip: &[String], dry: bool) -> Result<(Ids, i64), String> {
+            Ok((self.id(format!("ram skip={skip:?}"), dry), 512))
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::fake::FakeEnv;
+    use super::*;
+
+    fn proc(pid: u32, name: &str) -> Proc {
+        Proc {
+            r: ProcessRef { pid, create_time: 1 },
+            name: name.into(),
+            session_id: 1,
+            cpu_100ns: 0,
+        }
+    }
+    fn game() -> Option<ProcessRef> {
+        Some(ProcessRef { pid: 100, create_time: 1 })
+    }
+    fn profile() -> SessionProfile {
+        SessionProfile {
+            game_priority: PriorityLevel::AboveNormal,
+            background: vec!["Helper.exe".into(), "MsMpEng.exe".into()],
+            clean_memory: true,
+            allow: vec![],
+            high_performance_power: true,
+            power_on_battery: false,
+        }
+    }
+    fn env() -> FakeEnv {
+        FakeEnv {
+            procs: vec![proc(100, "game.exe"), proc(200, "helper.exe"), proc(300, "MsMpEng.exe")],
+            mode: Some(crate::power_mode::BALANCED.into()),
+            ..Default::default()
+        }
+    }
+    fn get<'a>(o: &'a Outcome, id: &str) -> &'a SessionStep {
+        o.steps.iter().find(|s| s.id == id).unwrap_or_else(|| panic!("no step {id}"))
+    }
+
+    #[test]
+    fn all_ten_steps_run_in_order() {
+        let e = env();
+        let p = profile();
+        let o = Run::new(&e, &p, game(), false).all();
+        let ids: Vec<&str> = o.steps.iter().map(|s| s.id.as_str()).collect();
+        assert_eq!(
+            ids,
+            [
+                "snapshot",
+                "preflight",
+                "cpu-game",
+                "cpu-bg",
+                "services",
+                "network",
+                "power",
+                "ram",
+                "watchdog",
+                "summary"
+            ]
+        );
+        assert_eq!(get(&o, "summary").status, StepStatus::Done);
+    }
+
+    #[test]
+    fn dry_run_changes_nothing_and_journals_nothing() {
+        let e = FakeEnv {
+            mem: Some(Memory {
+                available_pct: 10.0,
+                commit_pct: 50.0,
+            }),
+            ..env()
+        };
+        let p = profile();
+        let o = Run::new(&e, &p, game(), true).all();
+        assert!(o.entries.is_empty());
+        assert!(e.calls.borrow().iter().all(|c| c.starts_with("dry ")), "{:?}", e.calls.borrow());
+        assert!(get(&o, "summary").detail.as_ref().unwrap().starts_with("Dry run"));
+        assert_eq!(get(&o, "watchdog").status, StepStatus::Skipped);
+    }
+
+    #[test]
+    fn game_gets_above_normal_and_no_throttling() {
+        let e = env();
+        let p = profile();
+        let o = Run::new(&e, &p, game(), false).all();
+        assert_eq!(get(&o, "cpu-game").status, StepStatus::Done);
+        let calls = e.calls.borrow();
+        assert!(calls.contains(&"priority 100 AboveNormal".to_string()));
+        assert!(calls.contains(&"no-throttle 100".to_string()));
+    }
+
+    #[test]
+    fn high_only_when_the_profile_says_so_and_never_realtime() {
+        for (asked, got) in [
+            (PriorityLevel::High, "High"),
+            (PriorityLevel::Normal, "AboveNormal"),
+            (PriorityLevel::BelowNormal, "AboveNormal"),
+        ] {
+            let e = env();
+            let p = SessionProfile {
+                game_priority: asked,
+                ..profile()
+            };
+            Run::new(&e, &p, game(), false).prioritize(Some("game.exe"));
+            assert!(e.calls.borrow().contains(&format!("priority 100 {got}")), "{asked:?}");
+        }
+    }
+
+    /// The "access denied" path: anti-cheat-protected games are skipped, not failed.
+    #[test]
+    fn access_denied_is_a_normal_skip() {
+        let e = FakeEnv { deny: vec![100], ..env() };
+        let p = profile();
+        let o = Run::new(&e, &p, game(), false).all();
+        let s = get(&o, "cpu-game");
+        assert_eq!(s.status, StepStatus::Skipped);
+        assert_eq!(s.detail.as_deref(), Some("Protected by anti-cheat — skipped (this is normal)"));
+        // The other steps still ran.
+        assert_eq!(get(&o, "cpu-bg").status, StepStatus::Done);
+        assert_eq!(get(&o, "summary").status, StepStatus::Done);
+    }
+
+    #[test]
+    fn denied_error_codes_map_to_denied() {
+        let e = ActionError {
+            code: ErrorCode::ProtectedProcess,
+            message: "x".into(),
+        };
+        assert_eq!(Fail::from(e), Fail::Denied);
+        let e = ActionError {
+            code: ErrorCode::Internal,
+            message: "Access is denied. (0x80070005)".into(),
+        };
+        assert_eq!(Fail::from(e), Fail::Denied);
+    }
+
+    #[test]
+    fn no_game_is_a_general_tune_up() {
+        let e = env();
+        let p = profile();
+        let o = Run::new(&e, &p, None, false).all();
+        assert_eq!(get(&o, "cpu-game").status, StepStatus::Skipped);
+        assert!(get(&o, "watchdog").detail.as_ref().unwrap().contains("end the session"));
+    }
+
+    /// Voice chat (Discord) is in a protected category: never calmed even when listed.
+    #[test]
+    fn listed_but_protected_apps_are_left_alone() {
+        let e = FakeEnv {
+            procs: vec![proc(100, "game.exe"), proc(600, "Discord.exe")],
+            ..env()
+        };
+        let p = SessionProfile {
+            background: vec!["discord.exe".into()],
+            ..profile()
+        };
+        let mut r = Run::new(&e, &p, game(), false);
+        r.calm_background(&e.processes(), Some("game.exe"));
+        assert_eq!(r.out.steps[0].status, StepStatus::Skipped);
+        assert!(e.calls.borrow().is_empty());
+    }
+
+    /// The app that started the session is never calmed, even when its exe is on the list.
+    #[test]
+    fn the_owner_app_is_never_calmed() {
+        let e = FakeEnv {
+            procs: vec![proc(100, "game.exe"), proc(700, "Helper.exe"), proc(701, "Helper.exe")],
+            ..env()
+        };
+        let p = SessionProfile {
+            background: vec!["helper.exe".into()],
+            ..profile()
+        };
+        let mut r = Run::new(&e, &p, game(), false).owner(700);
+        r.calm_background(&e.processes(), Some("game.exe"));
+        let calls = e.calls.borrow();
+        assert!(calls.iter().any(|c| c.contains("701")), "{calls:?}");
+        assert!(!calls.iter().any(|c| c.contains("700")), "{calls:?}");
+    }
+
+    #[test]
+    fn background_never_touches_protected_services_or_the_game() {
+        let mut e = env();
+        e.procs.push(Proc {
+            session_id: 0,
+            ..proc(400, "helper.exe")
+        });
+        e.procs.push(proc(500, "game.exe"));
+        let p = SessionProfile {
+            background: vec!["helper.exe".into(), "msmpeng.exe".into(), "game.exe".into()],
+            ..profile()
+        };
+        let mut r = Run::new(&e, &p, game(), false);
+        let ps = e.processes();
+        r.calm_background(&ps, Some("game.exe"));
+        let calls = e.calls.borrow();
+        assert_eq!(
+            calls.iter().filter(|c| c.starts_with("calm")).cloned().collect::<Vec<_>>(),
+            ["calm 200"]
+        );
+        assert!(r.out.steps[0].detail.as_ref().unwrap().contains("1 apps calmed"));
+        assert!(r.out.steps[0].detail.as_ref().unwrap().contains("(measured)"));
+    }
+
+    #[test]
+    fn background_reports_refusals_and_missing_apps() {
+        let e = FakeEnv { deny: vec![200], ..env() };
+        let p = SessionProfile {
+            background: vec!["helper.exe".into()],
+            ..profile()
+        };
+        let mut r = Run::new(&e, &p, game(), false);
+        r.calm_background(&e.processes(), Some("game.exe"));
+        assert_eq!(r.out.steps[0].status, StepStatus::Failed);
+        assert!(r.out.steps[0].detail.as_ref().unwrap().contains("1 refused"));
+
+        let p = SessionProfile {
+            background: vec!["notrunning.exe".into()],
+            ..profile()
+        };
+        let mut r = Run::new(&e, &p, game(), false);
+        r.calm_background(&e.processes(), None);
+        assert_eq!(r.out.steps[0].status, StepStatus::Skipped);
+    }
+
+    #[test]
+    fn services_and_network_explain_why_they_skip() {
+        let e = env();
+        let p = profile();
+        let mut r = Run::new(&e, &p, game(), false);
+        r.services();
+        r.network();
+        assert!(r.out.steps.iter().all(|s| s.status == StepStatus::Skipped && s.detail.is_some()));
+    }
+
+    #[test]
+    fn power_uses_the_windows_11_mode_and_falls_back_to_the_plan() {
+        let p = profile();
+        let e = env();
+        let mut r = Run::new(&e, &p, game(), false);
+        r.power();
+        assert!(e.calls.borrow()[0].starts_with(&format!("mode true {}", crate::power_mode::BEST_PERFORMANCE)));
+        assert!(r.out.steps[0].detail.as_ref().unwrap().contains("Balanced → Best performance"));
+
+        let e = FakeEnv { mode: None, ..env() };
+        let mut r = Run::new(&e, &p, game(), false);
+        r.power();
+        assert_eq!(e.calls.borrow().as_slice(), ["plan"]);
+
+        let e = FakeEnv {
+            mode: Some(crate::power_mode::BEST_PERFORMANCE.into()),
+            ..env()
+        };
+        let mut r = Run::new(&e, &p, game(), false);
+        r.power();
+        assert_eq!(r.out.steps[0].status, StepStatus::Skipped);
+        assert!(e.calls.borrow().is_empty());
+    }
+
+    #[test]
+    fn power_on_battery_follows_the_user_setting() {
+        let e = FakeEnv { battery: true, ..env() };
+        let p = profile();
+        let mut r = Run::new(&e, &p, game(), false);
+        r.power();
+        assert_eq!(r.out.steps[0].status, StepStatus::Skipped);
+        assert!(e.calls.borrow().is_empty());
+
+        let p = SessionProfile {
+            power_on_battery: true,
+            ..profile()
+        };
+        let mut r = Run::new(&e, &p, game(), false);
+        r.power();
+        assert!(e.calls.borrow()[0].starts_with("mode false "), "battery uses the DC mode");
+    }
+
+    /// A failing step rolls back only itself; the rest continue and the summary says so.
+    #[test]
+    fn a_failing_step_does_not_stop_the_others() {
+        let e = FakeEnv { fail_power: true, ..env() };
+        let p = profile();
+        let o = Run::new(&e, &p, game(), false).all();
+        assert_eq!(get(&o, "power").status, StepStatus::Failed);
+        assert_eq!(get(&o, "cpu-bg").status, StepStatus::Done);
+        assert_eq!(get(&o, "watchdog").status, StepStatus::Done);
+        let s = get(&o, "summary");
+        assert_eq!(s.status, StepStatus::Failed);
+        assert!(s.detail.as_ref().unwrap().contains("1 failed (each undid itself)"));
+    }
+
+    #[test]
+    fn memory_is_cleaned_only_under_pressure() {
+        let p = profile();
+        let e = env();
+        let mut r = Run::new(&e, &p, game(), false);
+        r.memory(Some("game.exe"));
+        assert_eq!(r.out.steps[0].status, StepStatus::Skipped);
+        assert!(r.out.steps[0].detail.as_ref().unwrap().contains("memory is healthy"));
+        assert!(e.calls.borrow().is_empty());
+
+        let e = FakeEnv {
+            mem: Some(Memory {
+                available_pct: 50.0,
+                commit_pct: 90.0,
+            }),
+            ..env()
+        };
+        let mut r = Run::new(&e, &p, game(), false);
+        r.memory(Some("game.exe"));
+        assert_eq!(r.out.steps[0].status, StepStatus::Done);
+        assert_eq!(r.out.freed_mb, 512);
+        assert!(e.calls.borrow()[0].contains("game.exe"), "the game is never trimmed");
+    }
+
+    #[test]
+    fn preflight_detects_kernel_anticheat_and_other_boosters() {
+        let e = FakeEnv {
+            procs: vec![proc(1, "vgc.exe"), proc(2, "RazerCortex.exe")],
+            ..env()
+        };
+        let p = profile();
+        let mut r = Run::new(&e, &p, None, false);
+        r.preflight(&e.processes());
+        let d = r.out.steps[0].detail.clone().unwrap();
+        assert!(r.out.strict, "{d}");
+        assert!(d.contains("strict policy"), "{d}");
+        assert!(d.contains("Razer Cortex"), "{d}");
+        assert!(d.contains("plugged in"), "{d}");
+    }
+
+    #[test]
+    fn every_step_explains_itself() {
+        let e = env();
+        let p = profile();
+        for dry in [false, true] {
+            let o = Run::new(&e, &p, game(), dry).all();
+            for s in &o.steps {
+                assert!(s.detail.as_deref().is_some_and(|d| !d.is_empty()), "{} has no detail", s.id);
+            }
+        }
+    }
+}

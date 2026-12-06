@@ -56,10 +56,26 @@ pub fn set_priority(state: &CoreState, target: ProcessRef, level: PriorityLevel,
 }
 
 pub fn set_efficiency(state: &CoreState, target: ProcessRef, on: bool, dry_run: bool) -> Result<Response, ActionError> {
+    let masks = process::efficiency_masks(on);
+    set_throttling(
+        state,
+        target,
+        masks,
+        &format!("efficiency mode {}", if on { "on" } else { "off" }),
+        dry_run,
+    )
+}
+
+/// Boost step 3: keep the game at full speed even when Windows would throttle it.
+pub fn opt_out_throttling(state: &CoreState, target: ProcessRef, dry_run: bool) -> Result<Response, ActionError> {
+    set_throttling(state, target, process::opt_out_masks(), "power throttling off", dry_run)
+}
+
+fn set_throttling(state: &CoreState, target: ProcessRef, masks: (u32, u32), what: &str, dry_run: bool) -> Result<Response, ActionError> {
     guard(state)?;
     let t = process::open(target, process::RIGHTS_SET)?;
     let previous = process::throttling(&t).unwrap_or((0, 0));
-    let desc = format!("{}: efficiency mode {}", t.exe, if on { "on" } else { "off" });
+    let desc = format!("{}: {what}", t.exe);
     if dry_run || state.dry_run {
         return Ok(Response::Action(ActionResult {
             dry_run: true,
@@ -69,10 +85,10 @@ pub fn set_efficiency(state: &CoreState, target: ProcessRef, on: bool, dry_run: 
     }
     let id = random_hex(8);
     let mut j = state.journal.lock().unwrap_or_else(|p| p.into_inner());
-    j.record(process::efficiency_entry(id.clone(), target, &t.exe, on, previous))
-        .map_err(journal_err)?;
-    let (c, s) = process::efficiency_masks(on);
-    if let Err(e) = process::set_throttling(&t, c, s) {
+    let mut entry = process::efficiency_entry(id.clone(), target, &t.exe, masks.1 != 0, previous);
+    entry.title = desc.clone();
+    j.record(entry).map_err(journal_err)?;
+    if let Err(e) = process::set_throttling(&t, masks.0, masks.1) {
         let _ = j.forget(&id);
         return Err(e);
     }

@@ -1,7 +1,7 @@
 /** Neon Glass 2.0 components (Step 3). Built once, used everywhere; every state is shown in the
  *  development gallery (src/shell/Gallery.tsx). */
 import { AnimatePresence, motion } from "motion/react";
-import { AlertTriangle, Check, CheckCircle2, CircleDashed, Copy, Loader2, RotateCcw, X } from "lucide-react";
+import { AlertTriangle, Check, CheckCircle2, CircleDashed, Copy, Loader2, Minus, RotateCcw, X } from "lucide-react";
 import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import type { Evidence, Risk } from "../backend/types";
 import { GlassBadge, type BadgeTone } from "./controls";
@@ -178,7 +178,7 @@ export function Stepper({ steps, label }: { steps: { label: string; state: StepS
             style={{ boxShadow: `inset 0 0 0 1.5px ${color[s.state]}`, color: color[s.state] }}
             aria-hidden
           >
-            {s.state === "done" ? <Check size={13} strokeWidth={3} /> : s.state === "failed" ? <X size={13} strokeWidth={3} /> : s.state === "active" ? <Loader2 size={13} className="spin-slow" /> : i + 1}
+            {s.state === "done" ? <Check size={13} strokeWidth={3} /> : s.state === "failed" ? <X size={13} strokeWidth={3} /> : s.state === "skipped" ? <Minus size={13} strokeWidth={3} /> : s.state === "active" ? <Loader2 size={13} className="spin-slow" /> : i + 1}
           </span>
           <div className="min-w-0">
             <div className={s.state === "todo" ? "text-t2" : "text-t1"}>

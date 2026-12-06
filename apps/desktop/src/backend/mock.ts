@@ -27,6 +27,7 @@ import type {
   Tweak,
   TweakApplyResult,
 } from "./types";
+import { useSettings } from "../store/settings";
 import {
   MOCK_ADAPTERS,
   MOCK_CHANGES,
@@ -401,40 +402,65 @@ export class MockBackend implements Backend {
     this.eco.clear();
   }
 
+  /** Mirrors the Core's ten Boost 2.0 steps (crates/otx-core/src/pipeline.rs) with sample data. */
   async boost(gameId: string | null, onStep: (steps: BoostStep[]) => void): Promise<BoostSummary> {
     const t0 = Date.now();
-    const steps: BoostStep[] = [
-      { id: "snapshot", label: "Snapshot current state", status: "pending" },
-      { id: "ram", label: "Free memory", status: "pending" },
-      { id: "cpu", label: gameId ? "Prioritise the game, calm background apps" : "Calm background apps", status: "pending" },
-      { id: "power", label: "High performance power plan", status: "pending" },
-      { id: "network", label: "Focus network on the game", status: "pending" },
-      { id: "overlay", label: "External overlay", status: "pending" },
-      { id: "watchdog", label: "Arm the auto-revert watchdog", status: "pending" },
+    const dry = useSettings.getState().dryRun;
+    const ram = await this.getRamStatus();
+    const pressure = ram.status === "needs-cleaning";
+    const protectedGame = gameId === "valorant"; // Vanguard: shows the normal "access denied" skip
+    type Plan = Omit<BoostStep, "status"> & { result: BoostStep["status"] };
+    const plan: Plan[] = [
+      { id: "snapshot", label: "Snapshot current state", result: "done", detail: dry ? "Dry run: nothing below is changed" : "Every change below is journaled before it is made" },
+      { id: "preflight", label: "Pre-flight checks", result: "done", detail: `${protectedGame ? "Riot Vanguard running: strict policy (no affinity changes, Mini HUD off)" : "No anti-cheat detected"}; plugged in` },
+      gameId === null
+        ? { id: "cpu-game", label: "Prioritize the game", result: "skipped", detail: "No game running: general tune-up" }
+        : protectedGame
+          ? { id: "cpu-game", label: "Prioritize the game", result: "skipped", detail: "Protected by anti-cheat — skipped (this is normal)" }
+          : { id: "cpu-game", label: "Prioritize the game", result: "done", detail: `${dry ? "Would set " : ""}game: priority Above Normal, power throttling off` },
+      { id: "cpu-bg", label: "Calm background apps", result: "done", detail: dry ? "Would calm 5 apps (Below Normal + efficiency mode)" : "5 apps calmed (Below Normal + efficiency mode); their CPU 6.2% → 1.4% (measured)" },
+      { id: "services", label: "Pause services and updaters", result: "skipped", detail: "None chosen (you pick them in PC Boost → Services)" },
+      { id: "network", label: "Focus network on the game", result: "skipped", detail: "Focus mode is a separate switch in Traffic Shaper" },
+      { id: "power", label: "Power", result: "done", detail: `${dry ? "Would switch" : "Switched"} power mode Balanced → Best performance; restored when the session ends` },
+      pressure
+        ? { id: "ram", label: "Free memory", result: "done", detail: "" }
+        : { id: "ram", label: "Free memory", result: "skipped", detail: `Skipped — memory is healthy (${Math.round((ram.availableMB / ram.totalMB) * 100)}% available; Windows' cache is helping you)` },
+      { id: "watchdog", label: "Auto-revert watchdog", result: dry ? "skipped" : "done", detail: dry ? "Dry run: nothing to revert" : gameId ? "Everything reverts when the game exits" : "Everything reverts when you end the session or close OTX.GNG" },
+      { id: "summary", label: "Summary", result: "done", detail: "" },
     ];
+    const steps: BoostStep[] = plan.map(({ result: _r, ...p }) => ({ ...p, status: "pending" }));
     let freed = 0;
-    for (const s of steps) {
+    for (const [i, p] of plan.entries()) {
+      const s = steps[i]!;
       s.status = "running";
       onStep(structuredClone(steps));
-      await sleep(380 + Math.random() * 300);
-      if (s.id === "ram") {
-        const r = await this.cleanRam(["memoryPriority", "trimWorkingSets"], "boost");
-        freed = r.freedMB;
-        s.detail = `${r.freedMB} MB more available`;
+      await sleep(160 + Math.random() * 160);
+      if (p.id === "ram" && pressure) {
+        if (dry) s.detail = "Would lower background memory priority and trim idle apps";
+        else {
+          const r = await this.cleanRam(["memoryPriority", "trimWorkingSets"], "boost");
+          freed = r.freedMB;
+          s.detail = `${r.freedMB} MB more available (measured)`;
+        }
       }
-      if (s.id === "cpu") s.detail = "7 background apps set to Below Normal + efficiency mode";
-      if (s.id === "power") s.detail = "Balanced → High performance (temporary)";
-      if (s.id === "network") s.detail = gameId ? "2 apps paused, 2 limited" : "Skipped: no game selected";
-      if (s.id === "overlay") {
-        s.status = "skipped";
-        s.detail = "Off in settings";
-      } else if (s.id === "network" && !gameId) {
-        s.status = "skipped";
-      } else s.status = "done";
+      if (p.id === "summary") {
+        const done = steps.filter((x) => x.status === "done").length;
+        const skipped = steps.filter((x) => x.status === "skipped").length;
+        s.detail = dry ? `Dry run: ${done} steps would act, ${skipped} skipped` : `${done + 4} changes made in ${done} steps, ${skipped} skipped`;
+      }
+      s.status = p.result;
       onStep(structuredClone(steps));
     }
-    this.log({ title: gameId ? "Game Mode session started" : "Quick tune-up", detail: `${freed} MB freed`, kind: "power", temporary: true });
-    return { freedMB: freed, steps, durationMs: Date.now() - t0 };
+    if (!dry) {
+      this.log({ title: gameId ? "Game priority: Above Normal (session)" : "Background apps calmed (session)", detail: "Restored when the session ends", kind: "priority", temporary: true });
+      this.log({ title: "Power mode: Best performance (session)", detail: "was Balanced", kind: "power", temporary: true });
+    }
+    return { dryRun: dry, freedMB: freed, steps, durationMs: Date.now() - t0 };
+  }
+
+  async endBoost(): Promise<void> {
+    await sleep(400);
+    this.changes = this.changes.filter((c) => !c.temporary);
   }
 
   async getTraffic(): Promise<TrafficApp[]> {
