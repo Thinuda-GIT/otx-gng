@@ -24,7 +24,7 @@ use winreg::{RegKey, RegValue as WinRegValue};
 
 const ULTIMATE: &str = "e9a42b02-d5df-448d-aa00-03f14749eb61";
 const HIGH: &str = "8c5e7fda-e8bf-4a96-9a85-a6e23a8c635c";
-const NET_CLASS: &str = r"SYSTEM\CurrentControlSet\Control\Class\{4d36e972-e325-11ce-bfc1-08002be10318}";
+pub(crate) const NET_CLASS: &str = r"SYSTEM\CurrentControlSet\Control\Class\{4d36e972-e325-11ce-bfc1-08002be10318}";
 const OTX_KEY: &str = r"SOFTWARE\OTX.GNG";
 
 pub struct WinSys {

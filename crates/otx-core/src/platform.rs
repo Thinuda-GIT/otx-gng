@@ -120,7 +120,11 @@ impl Reverter for PlatformReverter<'_> {
             RevertOp::ProcessPriority { target, level } => p.set_priority(*target, *level),
             RevertOp::ProcessEfficiency { target, control, state } => p.set_throttling(*target, *control, *state),
             RevertOp::MemoryPriority { targets } => p.set_memory_priorities(targets),
-            RevertOp::Tweak { prev, .. } => p.with_tweaks(&mut |sys| otx_tweaks::revert(sys, prev)),
+            RevertOp::Tweak { id, prev } => {
+                // The journal is a file: only undo data that matches the tweak is written back.
+                otx_tweaks::engine::prev_matches_manifest(id, prev)?;
+                p.with_tweaks(&mut |sys| otx_tweaks::revert(sys, prev))
+            }
             RevertOp::FirewallRule { name } => p.firewall_remove(name),
             RevertOp::QosPolicy { exe } => p.qos_remove(exe),
             RevertOp::InterfaceMetric { luid, automatic, metric } => {

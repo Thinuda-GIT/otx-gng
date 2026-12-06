@@ -1,13 +1,14 @@
 {
   "$schema": "./schemas/anticheat.schema.json",
   "version": 1,
-  "note": "Starting list from MASTER_PROMPT Appendix C. OTX.GNG never opens a handle to, changes, or blocks anything listed here. 'verified' turns true once names and signers were confirmed on a real installation or in the vendor's documentation.",
+  "note": "Starting list from MASTER_PROMPT Appendix C. OTX.GNG never opens a handle to, changes, or blocks anything listed here. 'verified' turns true once names and signers were confirmed on a real installation or in the vendor's documentation. `signers` are vendor-only certificates: anything they sign is anti-cheat. `publisherSigners` also sign the games and launchers themselves, so they identify an anti-cheat only together with one of its process names and never on their own.",
   "products": [
     {
       "id": "vanguard",
       "name": "Riot Vanguard",
       "publisher": "Riot Games, Inc.",
-      "signers": [
+      "signers": [],
+      "publisherSigners": [
         "Riot Games, Inc."
       ],
       "processes": [
@@ -37,8 +38,10 @@
       "name": "Easy Anti-Cheat",
       "publisher": "Epic Games, Inc.",
       "signers": [
-        "Epic Games, Inc.",
         "Kamu Oy"
+      ],
+      "publisherSigners": [
+        "Epic Games, Inc."
       ],
       "processes": [
         "easyanticheat.exe",
@@ -72,6 +75,7 @@
       "signers": [
         "BattlEye Innovations e.K."
       ],
+      "publisherSigners": [],
       "processes": [
         "beservice.exe",
         "beservice_x64.exe"
@@ -102,6 +106,7 @@
       "signers": [
         "FACEIT Limited"
       ],
+      "publisherSigners": [],
       "processes": [
         "faceit.exe",
         "faceitservice.exe"
@@ -126,7 +131,8 @@
       "id": "javelin",
       "name": "EA Javelin Anti-Cheat",
       "publisher": "Electronic Arts",
-      "signers": [
+      "signers": [],
+      "publisherSigners": [
         "Electronic Arts, Inc."
       ],
       "processes": [
@@ -152,7 +158,8 @@
       "id": "ricochet",
       "name": "Activision Ricochet",
       "publisher": "Activision Publishing Inc.",
-      "signers": [
+      "signers": [],
+      "publisherSigners": [
         "Activision Publishing Inc."
       ],
       "processes": [],
@@ -175,6 +182,7 @@
       "signers": [
         "INCA Internet Co., Ltd."
       ],
+      "publisherSigners": [],
       "processes": [
         "gamemon.des",
         "gameguard.exe"
@@ -196,6 +204,7 @@
       "signers": [
         "Wellbia.com Co., Ltd."
       ],
+      "publisherSigners": [],
       "processes": [
         "xigncode.exe"
       ],
@@ -215,7 +224,8 @@
       "id": "ace",
       "name": "Tencent ACE",
       "publisher": "Tencent Technology (Shenzhen) Company Limited",
-      "signers": [
+      "signers": [],
+      "publisherSigners": [
         "Tencent Technology (Shenzhen) Company Limited"
       ],
       "processes": [
@@ -243,6 +253,7 @@
       "signers": [
         "Denuvo GmbH"
       ],
+      "publisherSigners": [],
       "processes": [],
       "services": [
         "Denuvo Anti-Cheat"
@@ -265,6 +276,7 @@
       "signers": [
         "Even Balance, Inc."
       ],
+      "publisherSigners": [],
       "processes": [
         "pnkbstra.exe",
         "pnkbstrb.exe"
@@ -286,7 +298,8 @@
       "id": "vac",
       "name": "Valve Anti-Cheat",
       "publisher": "Valve Corp.",
-      "signers": [
+      "signers": [],
+      "publisherSigners": [
         "Valve Corp."
       ],
       "processes": [],
@@ -308,7 +321,8 @@
       "id": "hyperion",
       "name": "Byfron Hyperion",
       "publisher": "Roblox Corporation",
-      "signers": [
+      "signers": [],
+      "publisherSigners": [
         "Roblox Corporation"
       ],
       "processes": [],

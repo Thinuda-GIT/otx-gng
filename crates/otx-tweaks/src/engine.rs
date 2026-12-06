@@ -250,6 +250,67 @@ pub fn apply(m: &Manifest, sys: &dyn Sys, dry_run: bool) -> Result<Applied, Stri
     Ok(Applied { prev, changes })
 }
 
+/// Undo data comes from the journal file. Before the Core (SYSTEM) writes it back, every snapshot
+/// must name a setting the tweak's own manifest touches, so an edited journal cannot turn
+/// "revert" into an arbitrary registry, service or power write (Step 1 review; rule 3.1.11).
+pub fn prev_matches_manifest(id: &str, prev: &[Prev]) -> Result<(), String> {
+    let all = crate::model::manifests();
+    let m = all.iter().find(|m| m.id == id).ok_or_else(|| format!("unknown tweak {id}"))?;
+    for p in prev {
+        let ok = m.ops.iter().any(|op| match (op, p) {
+            (
+                Op::Reg { root, key, name, .. },
+                Prev::Reg {
+                    root: r2,
+                    key: k2,
+                    name: n2,
+                    ..
+                },
+            ) => root == r2 && name.eq_ignore_ascii_case(n2) && key_matches(key, k2),
+            (Op::Service { name, .. }, Prev::Service { name: n2, .. }) => name.eq_ignore_ascii_case(n2),
+            (
+                Op::PowerAc { subgroup, setting, .. },
+                Prev::PowerAc {
+                    subgroup: s2, setting: t2, ..
+                },
+            ) => subgroup.eq_ignore_ascii_case(s2) && setting.eq_ignore_ascii_case(t2),
+            (Op::PerformanceScheme, Prev::Scheme { scheme }) => is_guid(scheme),
+            (Op::Spi { setting, .. }, Prev::Spi { setting: s2, .. }) => setting == s2,
+            _ => false,
+        });
+        if !ok {
+            return Err(format!(
+                "the journal's undo data for {id} does not match the tweak, so it was not reverted"
+            ));
+        }
+    }
+    Ok(())
+}
+
+fn is_guid(s: &str) -> bool {
+    let t = s.strip_prefix('{').and_then(|t| t.strip_suffix('}')).unwrap_or(s);
+    t.len() == 36 && t.chars().all(|c| c.is_ascii_hexdigit() || c == '-')
+}
+
+/// Manifest key (may end in a placeholder) against a resolved key from the journal.
+fn key_matches(pattern: &str, key: &str) -> bool {
+    if let Some(prefix) = pattern.strip_suffix("$adapterGuid") {
+        return key.len() > prefix.len()
+            && key.is_char_boundary(prefix.len())
+            && key[..prefix.len()].eq_ignore_ascii_case(prefix)
+            && is_guid(&key[prefix.len()..]);
+    }
+    if pattern == "$adapterClassKey" {
+        let class = crate::win::NET_CLASS;
+        return key.len() == class.len() + 5
+            && key.is_char_boundary(class.len())
+            && key[..class.len()].eq_ignore_ascii_case(class)
+            && key[class.len()..].starts_with('\\')
+            && key[class.len() + 1..].chars().all(|c| c.is_ascii_digit());
+    }
+    pattern.eq_ignore_ascii_case(key)
+}
+
 /// Reverts from a snapshot, newest first. Returns the first error after trying every step.
 pub fn revert(sys: &dyn Sys, prev: &[Prev]) -> Result<(), String> {
     let mut first_err = None;
@@ -259,4 +320,50 @@ pub fn revert(sys: &dyn Sys, prev: &[Prev]) -> Result<(), String> {
         }
     }
     first_err.map_or(Ok(()), Err)
+}
+
+#[cfg(test)]
+mod prev_tests {
+    use super::*;
+    use crate::model::{RegValue, Root, StartType};
+
+    fn reg(key: &str, name: &str) -> Prev {
+        Prev::Reg {
+            root: Root::Hklm,
+            key: key.into(),
+            name: name.into(),
+            value: Some(RegValue::Dword(1)),
+        }
+    }
+
+    #[test]
+    fn edited_undo_data_is_refused() {
+        let iface = r"SYSTEM\CurrentControlSet\Services\Tcpip\Parameters\Interfaces\";
+        let guid = format!("{iface}{{0b6a3c1e-1111-2222-3333-444455556666}}");
+        assert!(prev_matches_manifest("nagle", &[reg(&guid, "TcpAckFrequency"), reg(&guid, "TCPNoDelay")]).is_ok());
+        let class = format!(r"{}\0007", crate::win::NET_CLASS);
+        assert!(prev_matches_manifest("nic-power", &[reg(&class, "PnPCapabilities")]).is_ok());
+        // An IFEO write smuggled into a tweak entry is refused.
+        let ifeo = r"SOFTWARE\Microsoft\Windows NT\CurrentVersion\Image File Execution Options\x.exe";
+        assert!(prev_matches_manifest("nagle", &[reg(ifeo, "Debugger")]).is_err());
+        assert!(prev_matches_manifest("nagle", &[reg(&format!(r"{iface}..\..\x"), "TCPNoDelay")]).is_err());
+        assert!(prev_matches_manifest("nic-power", &[reg(&format!(r"{}\..\x", crate::win::NET_CLASS), "PnPCapabilities")]).is_err());
+        assert!(prev_matches_manifest("no-such-tweak", &[]).is_err());
+        let svc = Prev::Service {
+            name: "WinDefend".into(),
+            start: StartType::Disabled,
+        };
+        assert!(prev_matches_manifest("sysmain", &[svc]).is_err());
+    }
+
+    /// Every snapshot `apply` produces for every manifest passes the check (no false refusals).
+    #[test]
+    fn genuine_undo_data_always_passes() {
+        for m in crate::model::manifests().iter().filter(|m| m.unsupported.is_none()) {
+            let sys = crate::fake::FakeSys::new(m.scope);
+            if let Ok(a) = apply(m, &sys, false) {
+                prev_matches_manifest(&m.id, &a.prev).unwrap_or_else(|e| panic!("{}: {e}", m.id));
+            }
+        }
+    }
 }

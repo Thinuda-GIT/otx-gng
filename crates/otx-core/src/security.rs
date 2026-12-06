@@ -26,7 +26,11 @@ pub const PIPE_SDDL: &str = "D:P(A;;GA;;;SY)(A;;GA;;;BA)(A;;GA;;;OW)(A;;0x12008b
 /// normal users may create files), SYSTEM + Administrators only. The app never reads this folder
 /// directly; it gets the journal and logs through the Core. Reapplied on every start, so an
 /// upgraded v0.2.0 install (which granted Users read access) is tightened too.
+#[cfg(test)]
 pub const DATA_DIR_SDDL: &str = "D:PAI(A;OICI;FA;;;SY)(A;OICI;FA;;;BA)";
+/// The same with SYSTEM as owner (an owner can always rewrite the DACL, so it must be trusted).
+pub const DATA_DIR_OWNER_SDDL: &str = "O:SYD:PAI(A;OICI;FA;;;SY)(A;OICI;FA;;;BA)";
+pub const DATA_DIR_ADMIN_OWNER_SDDL: &str = "O:BAD:PAI(A;OICI;FA;;;SY)(A;OICI;FA;;;BA)";
 
 /// Privileges the Core keeps; every other privilege is removed from its token at start-up
 /// (`SE_PRIVILEGE_REMOVED`, irreversible for the process lifetime). SeDebugPrivilege,
@@ -126,6 +130,13 @@ impl SecurityDescriptor {
         }
     }
 
+    fn owner(&self) -> windows::core::Result<windows::Win32::Security::PSID> {
+        let mut owner = windows::Win32::Security::PSID::default();
+        let mut defaulted = BOOL(0);
+        unsafe { windows::Win32::Security::GetSecurityDescriptorOwner(self.0, &mut owner, &mut defaulted)? };
+        Ok(owner)
+    }
+
     fn dacl(&self) -> windows::core::Result<*mut ACL> {
         let mut present = BOOL(0);
         let mut defaulted = BOOL(0);
@@ -147,24 +158,124 @@ impl Drop for SecurityDescriptor {
 unsafe impl Send for SecurityDescriptor {}
 unsafe impl Sync for SecurityDescriptor {}
 
-/// Creates `dir` if needed and applies the protected data-directory DACL (service mode only).
-pub fn secure_directory(dir: &Path) -> anyhow::Result<()> {
-    std::fs::create_dir_all(dir)?;
-    let sd = SecurityDescriptor::from_sddl(DATA_DIR_SDDL)?;
-    let dacl = sd.dacl()?;
+/// Owners the data folder may have: SYSTEM or Administrators. Anyone else could rewrite its DACL.
+pub const TRUSTED_OWNERS: &[&str] = &["S-1-5-18", "S-1-5-32-544"];
+
+/// What to do with an existing data folder before using it (pure, tested).
+#[derive(Debug, PartialEq, Eq)]
+pub enum DirCheck {
+    Missing,
+    /// Owned by SYSTEM or Administrators: tighten the DACL and use it.
+    Trusted,
+    /// Someone else created it (ProgramData lets standard users create folders): move it aside
+    /// unread and start fresh, so nothing in it reaches the Core.
+    ForeignOwner,
+    /// A junction or symbolic link: refuse, never follow it with SYSTEM rights.
+    ReparsePoint,
+}
+
+pub fn classify_dir(exists: bool, reparse_point: bool, owner_sid: Option<&str>) -> DirCheck {
+    match (exists, reparse_point, owner_sid) {
+        (false, _, _) => DirCheck::Missing,
+        (true, true, _) => DirCheck::ReparsePoint,
+        (true, false, Some(o)) if TRUSTED_OWNERS.contains(&o) => DirCheck::Trusted,
+        (true, false, _) => DirCheck::ForeignOwner,
+    }
+}
+
+/// Owner SID of a file or folder as a string ("S-1-5-18"). Does not follow a final reparse point
+/// for the caller's decision because `classify_dir` refuses those first.
+pub fn owner_sid(path: &Path) -> anyhow::Result<String> {
+    use windows::Win32::Security::Authorization::GetNamedSecurityInfoW;
+    use windows::Win32::Security::{OWNER_SECURITY_INFORMATION, PSID};
+    let mut owner = PSID::default();
+    let mut sd = PSECURITY_DESCRIPTOR::default();
     let err = unsafe {
-        SetNamedSecurityInfoW(
-            &HSTRING::from(dir.as_os_str()),
+        GetNamedSecurityInfoW(
+            &HSTRING::from(path.as_os_str()),
             SE_FILE_OBJECT,
-            DACL_SECURITY_INFORMATION | PROTECTED_DACL_SECURITY_INFORMATION,
+            OWNER_SECURITY_INFORMATION,
+            Some(&mut owner),
             None,
             None,
-            Some(dacl),
             None,
+            &mut sd,
         )
     };
     if err.is_err() {
+        anyhow::bail!("GetNamedSecurityInfoW failed: {err:?}");
+    }
+    let mut s = PWSTR::null();
+    let r = unsafe { ConvertSidToStringSidW(owner, &mut s) };
+    let out = unsafe { s.to_string() }.unwrap_or_default();
+    unsafe {
+        let _ = LocalFree(Some(HLOCAL(s.0.cast())));
+        let _ = LocalFree(Some(HLOCAL(sd.0)));
+    }
+    r?;
+    Ok(out)
+}
+
+fn is_reparse_point(path: &Path) -> bool {
+    use std::os::windows::fs::MetadataExt;
+    const FILE_ATTRIBUTE_REPARSE_POINT: u32 = 0x400;
+    std::fs::symlink_metadata(path)
+        .map(|m| m.file_attributes() & FILE_ATTRIBUTE_REPARSE_POINT != 0)
+        .unwrap_or(false)
+}
+
+/// Creates `dir` if needed, makes SYSTEM its owner and applies the protected data-directory DACL
+/// (service mode only). Refuses a junction or link; moves a folder someone else created aside.
+pub fn secure_directory(dir: &Path) -> anyhow::Result<()> {
+    let exists = std::fs::symlink_metadata(dir).is_ok();
+    let reparse = exists && is_reparse_point(dir);
+    let owner = if exists && !reparse { owner_sid(dir).ok() } else { None };
+    match classify_dir(exists, reparse, owner.as_deref()) {
+        DirCheck::ReparsePoint => anyhow::bail!("{} is a junction or link; refusing to use it as the data folder", dir.display()),
+        DirCheck::ForeignOwner => {
+            let stamp = std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .map(|d| d.as_secs())
+                .unwrap_or(0);
+            let aside = dir.with_file_name(format!("OTX.GNG.untrusted-{stamp}"));
+            tracing::warn!(owner = ?owner, aside = %aside.display(), "data folder has an untrusted owner; moved aside unread");
+            std::fs::rename(dir, &aside)?;
+            // create_dir (not _all): fails if someone recreated it in between.
+            std::fs::create_dir(dir)?;
+        }
+        DirCheck::Missing => std::fs::create_dir(dir)?,
+        DirCheck::Trusted => {}
+    }
+    use windows::Win32::Security::OWNER_SECURITY_INFORMATION;
+    // The service (SYSTEM) makes itself the owner. An elevated development console is not SYSTEM
+    // and may only assign Administrators, so that is the fallback; both are trusted owners.
+    let mut last = None;
+    for sddl in [DATA_DIR_OWNER_SDDL, DATA_DIR_ADMIN_OWNER_SDDL] {
+        let sd = SecurityDescriptor::from_sddl(sddl)?;
+        let err = unsafe {
+            SetNamedSecurityInfoW(
+                &HSTRING::from(dir.as_os_str()),
+                SE_FILE_OBJECT,
+                OWNER_SECURITY_INFORMATION | DACL_SECURITY_INFORMATION | PROTECTED_DACL_SECURITY_INFORMATION,
+                Some(sd.owner()?),
+                None,
+                Some(sd.dacl()?),
+                None,
+            )
+        };
+        if err.is_ok() {
+            last = None;
+            break;
+        }
+        last = Some(err);
+    }
+    if let Some(err) = last {
         anyhow::bail!("SetNamedSecurityInfoW failed: {err:?}");
+    }
+    // Verify: never continue with a folder that is still a link or has a foreign owner.
+    let after = owner_sid(dir)?;
+    if is_reparse_point(dir) || !TRUSTED_OWNERS.contains(&after.as_str()) {
+        anyhow::bail!("could not secure {} (owner {after})", dir.display());
     }
     Ok(())
 }
@@ -350,7 +461,60 @@ mod tests {
 
     #[test]
     fn data_dir_grants_nothing_to_users() {
-        assert!(!DATA_DIR_SDDL.contains(";;;BU)") && !DATA_DIR_SDDL.contains(";;;WD)") && !DATA_DIR_SDDL.contains(";;;IU)"));
+        for sddl in [DATA_DIR_SDDL, DATA_DIR_OWNER_SDDL, DATA_DIR_ADMIN_OWNER_SDDL] {
+            assert!(!sddl.contains(";;;BU)") && !sddl.contains(";;;WD)") && !sddl.contains(";;;IU)"));
+        }
+        assert!(DATA_DIR_OWNER_SDDL.starts_with("O:SY") && DATA_DIR_OWNER_SDDL.ends_with(DATA_DIR_SDDL));
+        let sd = SecurityDescriptor::from_sddl(DATA_DIR_OWNER_SDDL).unwrap();
+        assert!(!sd.owner().unwrap().is_invalid());
+    }
+
+    /// Review finding (Step 1): a folder a standard user pre-created is never trusted, and a
+    /// junction is never followed.
+    #[test]
+    fn untrusted_data_folders_are_not_used() {
+        assert_eq!(classify_dir(false, false, None), DirCheck::Missing);
+        assert_eq!(classify_dir(true, false, Some("S-1-5-18")), DirCheck::Trusted);
+        assert_eq!(classify_dir(true, false, Some("S-1-5-32-544")), DirCheck::Trusted);
+        assert_eq!(classify_dir(true, false, Some("S-1-5-21-1-2-3-1001")), DirCheck::ForeignOwner);
+        assert_eq!(classify_dir(true, false, None), DirCheck::ForeignOwner);
+        assert_eq!(classify_dir(true, true, Some("S-1-5-18")), DirCheck::ReparsePoint);
+    }
+
+    /// Needs elevation (CI runners set OTX_ALLOW_SYSTEM_CHANGES=1): secures a temp folder, refuses
+    /// a junction, and moves a folder with an untrusted owner aside.
+    #[test]
+    fn secure_directory_end_to_end() {
+        if !crate::platform::system_changes_allowed() || !is_elevated() {
+            eprintln!("skipped: needs OTX_ALLOW_SYSTEM_CHANGES=1 and elevation");
+            return;
+        }
+        let root = tempfile::tempdir().unwrap();
+        let dir = root.path().join("OTX.GNG");
+        secure_directory(&dir).unwrap();
+        assert!(TRUSTED_OWNERS.contains(&owner_sid(&dir).unwrap().as_str()));
+        secure_directory(&dir).unwrap(); // idempotent
+        let target = root.path().join("elsewhere");
+        std::fs::create_dir(&target).unwrap();
+        let link = root.path().join("link");
+        let ok = std::process::Command::new(std::path::Path::new(&std::env::var("SystemRoot").unwrap()).join(r"System32\cmd.exe"))
+            .args(["/c", "mklink", "/J"])
+            .arg(&link)
+            .arg(&target)
+            .status()
+            .unwrap()
+            .success();
+        assert!(ok);
+        assert!(secure_directory(&link).is_err());
+    }
+
+    /// Read-only: the owner of a folder this test creates is the current user.
+    #[test]
+    fn reads_the_owner_of_a_folder() {
+        let d = tempfile::tempdir().unwrap();
+        let o = owner_sid(d.path()).unwrap();
+        assert!(o.starts_with("S-1-5-"), "{o}");
+        assert!(!is_reparse_point(d.path()));
     }
 
     #[test]

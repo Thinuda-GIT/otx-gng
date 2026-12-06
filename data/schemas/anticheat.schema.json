@@ -35,7 +35,14 @@
               "type": "string",
               "minLength": 1
             },
-            "minItems": 1
+            "minItems": 0
+          },
+          "publisherSigners": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
           },
           "processes": {
             "type": "array",
@@ -88,6 +95,7 @@
           "name",
           "publisher",
           "signers",
+          "publisherSigners",
           "processes",
           "services",
           "drivers",

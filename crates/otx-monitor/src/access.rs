@@ -59,6 +59,9 @@ pub enum OpenError {
     Denied,
     /// The process has exited or the PID is invalid.
     Gone,
+    /// The kernel did not report the image path, so anti-cheat could not be ruled out. Fails
+    /// closed: no handle was opened.
+    Unidentified,
     Other(String),
 }
 
@@ -69,6 +72,7 @@ impl OpenError {
             OpenError::ProtectedSigner(s) => format!("Signed by {s}, which is on OTX.GNG's never-touch list."),
             OpenError::Denied => "Protected by anti-cheat — skipped (this is normal).".into(),
             OpenError::Gone => "That process is no longer running.".into(),
+            OpenError::Unidentified => "OTX.GNG could not identify this process, so it left it alone.".into(),
             OpenError::Other(e) => format!("Windows did not allow access to this process ({e})."),
         }
     }
@@ -123,7 +127,12 @@ pub fn open(pid: u32, purpose: Purpose) -> Result<ProcessHandle, OpenError> {
         return Err(OpenError::Gone);
     }
     // Anti-cheat gets no handle at all. The kernel name lookup needs no handle.
-    if let Some(nt) = crate::nt::image_nt_path(pid) {
+    let nt = crate::nt::image_nt_path(pid);
+    if nt.is_none() && purpose != Purpose::Identify {
+        // Fail closed: without the image path anti-cheat cannot be ruled out.
+        return Err(OpenError::Unidentified);
+    }
+    if let Some(nt) = nt {
         let exe = nt.rsplit('\\').next().unwrap_or(&nt).to_string();
         if crate::policy::is_anticheat(&exe) {
             return Err(OpenError::AntiCheat(exe));
@@ -227,6 +236,36 @@ mod tests {
         assert!(!is_protected("notepad.exe") && !is_protected("chrome.exe"));
         assert!(is_protected_signer("Bitdefender SRL") && is_anticheat_signer("BattlEye Innovations e.K."));
         assert!(!is_protected_signer("Google LLC"));
+    }
+
+    /// Review finding (Step 1): game publishers also sign their games and launchers, so their
+    /// certificates must never make a game look like anti-cheat. Only vendor-only signers do.
+    #[test]
+    fn publisher_signed_games_are_not_anticheat() {
+        use crate::policy::{is_anticheat, is_anticheat_signer, is_protected, is_protected_signer};
+        for signer in [
+            "Valve Corp.",
+            "Riot Games, Inc.",
+            "Epic Games, Inc.",
+            "Electronic Arts, Inc.",
+            "Activision Publishing Inc.",
+            "Roblox Corporation",
+            "Tencent Technology (Shenzhen) Company Limited",
+        ] {
+            assert!(!is_anticheat_signer(signer), "{signer} signs games, not only anti-cheat");
+            assert!(!is_protected_signer(signer), "{signer}");
+        }
+        for game in [
+            "cs2.exe",
+            "valorant-win64-shipping.exe",
+            "fortniteclient-win64-shipping.exe",
+            "steam.exe",
+        ] {
+            assert!(!is_anticheat(game) && !is_protected(game), "{game} must stay tunable");
+        }
+        // Their anti-cheat processes are still recognised by name.
+        assert!(is_anticheat("vgc.exe") && is_anticheat("EasyAntiCheat_EOS.exe"));
+        assert!(is_anticheat_signer("Kamu Oy") && is_anticheat_signer("BattlEye Innovations e.K."));
     }
 
     #[test]

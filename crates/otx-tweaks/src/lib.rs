@@ -111,8 +111,8 @@ pub mod fake {
         }
         fn resolve(&self, p: &str) -> Result<String, String> {
             match p {
-                "$adapterGuid" => Ok("{abc}".into()),
-                "$adapterClassKey" => Ok(r"SYSTEM\Class\0007".into()),
+                "$adapterGuid" => Ok("{0b6a3c1e-1111-2222-3333-444455556666}".into()),
+                "$adapterClassKey" => Ok(format!(r"{}\0007", crate::win::NET_CLASS)),
                 _ => Err("unknown".into()),
             }
         }
