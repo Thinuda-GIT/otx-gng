@@ -13,10 +13,10 @@ use windows::core::PWSTR;
 use windows::Win32::Foundation::{CloseHandle, FILETIME, HANDLE};
 use windows::Win32::System::RemoteDesktop::ProcessIdToSessionId;
 use windows::Win32::System::Threading::{
-    GetExitCodeProcess, GetPriorityClass, GetProcessInformation, GetProcessTimes, OpenProcess, ProcessPowerThrottling, QueryFullProcessImageNameW,
-    SetPriorityClass, SetProcessInformation, TerminateProcess, ABOVE_NORMAL_PRIORITY_CLASS, BELOW_NORMAL_PRIORITY_CLASS,
-    HIGH_PRIORITY_CLASS, IDLE_PRIORITY_CLASS, NORMAL_PRIORITY_CLASS, PROCESS_ACCESS_RIGHTS, PROCESS_CREATION_FLAGS,
-    PROCESS_NAME_WIN32, PROCESS_POWER_THROTTLING_CURRENT_VERSION, PROCESS_POWER_THROTTLING_EXECUTION_SPEED,
+    GetExitCodeProcess, GetPriorityClass, GetProcessInformation, GetProcessTimes, OpenProcess, ProcessPowerThrottling,
+    QueryFullProcessImageNameW, SetPriorityClass, SetProcessInformation, TerminateProcess, ABOVE_NORMAL_PRIORITY_CLASS,
+    BELOW_NORMAL_PRIORITY_CLASS, HIGH_PRIORITY_CLASS, IDLE_PRIORITY_CLASS, NORMAL_PRIORITY_CLASS, PROCESS_ACCESS_RIGHTS,
+    PROCESS_CREATION_FLAGS, PROCESS_NAME_WIN32, PROCESS_POWER_THROTTLING_CURRENT_VERSION, PROCESS_POWER_THROTTLING_EXECUTION_SPEED,
     PROCESS_POWER_THROTTLING_STATE, PROCESS_QUERY_INFORMATION, PROCESS_QUERY_LIMITED_INFORMATION, PROCESS_SET_INFORMATION,
     PROCESS_TERMINATE,
 };
@@ -29,7 +29,10 @@ pub struct ActionError {
 
 impl ActionError {
     fn new(code: ErrorCode, message: impl Into<String>) -> Self {
-        Self { code, message: message.into() }
+        Self {
+            code,
+            message: message.into(),
+        }
     }
 }
 
@@ -66,13 +69,22 @@ pub fn open(target: ProcessRef, rights: PROCESS_ACCESS_RIGHTS) -> Result<Target,
         return Err(ActionError::new(ErrorCode::Validation, "That process is no longer running."));
     }
     if session == 0 {
-        return Err(ActionError::new(ErrorCode::ProtectedProcess, "Windows services are not changed from the Usage Monitor."));
+        return Err(ActionError::new(
+            ErrorCode::ProtectedProcess,
+            "Windows services are not changed from the Usage Monitor.",
+        ));
     }
     let handle = unsafe { OpenProcess(rights | PROCESS_QUERY_LIMITED_INFORMATION, false, target.pid) }.map_err(|e| {
-        ActionError::new(ErrorCode::ProtectedProcess, format!("Windows did not allow access to this process ({e})."))
+        ActionError::new(
+            ErrorCode::ProtectedProcess,
+            format!("Windows did not allow access to this process ({e})."),
+        )
     })?;
     // Owns the handle from here on; every early return closes it exactly once.
-    let mut t = Target { handle, exe: String::new() };
+    let mut t = Target {
+        handle,
+        exe: String::new(),
+    };
 
     // A process that has exited can still be openable while another program holds a handle
     // to it. Treat it as gone.
@@ -86,7 +98,10 @@ pub fn open(target: ProcessRef, rights: PROCESS_ACCESS_RIGHTS) -> Result<Target,
     unsafe { GetProcessTimes(t.handle, &mut c, &mut x, &mut k, &mut u) }
         .map_err(|e| ActionError::new(ErrorCode::Internal, e.to_string()))?;
     if filetime_u64(c) != target.create_time {
-        return Err(ActionError::new(ErrorCode::Validation, "That process has exited and its ID was reused. Nothing was changed."));
+        return Err(ActionError::new(
+            ErrorCode::Validation,
+            "That process has exited and its ID was reused. Nothing was changed.",
+        ));
     }
 
     let mut buf = vec![0u16; 1024];
@@ -96,7 +111,10 @@ pub fn open(target: ProcessRef, rights: PROCESS_ACCESS_RIGHTS) -> Result<Target,
     let path = String::from_utf16_lossy(&buf[..len as usize]);
     let exe = path.rsplit('\\').next().unwrap_or(&path).to_string();
     if otx_monitor::policy::is_protected(&exe) {
-        return Err(ActionError::new(ErrorCode::ProtectedProcess, format!("{exe} is protected and is never changed.")));
+        return Err(ActionError::new(
+            ErrorCode::ProtectedProcess,
+            format!("{exe} is protected and is never changed."),
+        ));
     }
     // Update in place: `Target { exe, ..t }` would copy the handle and then close it when `t` drops.
     t.exe = exe;
@@ -114,9 +132,15 @@ pub fn class_of(level: PriorityLevel) -> PROCESS_CREATION_FLAGS {
 }
 
 pub fn level_of(class: u32) -> Option<PriorityLevel> {
-    [PriorityLevel::Idle, PriorityLevel::BelowNormal, PriorityLevel::Normal, PriorityLevel::AboveNormal, PriorityLevel::High]
-        .into_iter()
-        .find(|l| class_of(*l).0 == class)
+    [
+        PriorityLevel::Idle,
+        PriorityLevel::BelowNormal,
+        PriorityLevel::Normal,
+        PriorityLevel::AboveNormal,
+        PriorityLevel::High,
+    ]
+    .into_iter()
+    .find(|l| class_of(*l).0 == class)
 }
 
 pub fn current_priority(t: &Target) -> Option<PriorityLevel> {
@@ -134,18 +158,35 @@ pub fn set_priority(t: &Target, level: PriorityLevel) -> Result<(), ActionError>
 
 /// (control mask, state mask) of the process's power throttling, if readable.
 pub fn throttling(t: &Target) -> Option<(u32, u32)> {
-    let mut s = PROCESS_POWER_THROTTLING_STATE { Version: PROCESS_POWER_THROTTLING_CURRENT_VERSION, ..Default::default() };
+    let mut s = PROCESS_POWER_THROTTLING_STATE {
+        Version: PROCESS_POWER_THROTTLING_CURRENT_VERSION,
+        ..Default::default()
+    };
     unsafe {
-        GetProcessInformation(t.handle, ProcessPowerThrottling, (&mut s as *mut PROCESS_POWER_THROTTLING_STATE).cast(), std::mem::size_of::<PROCESS_POWER_THROTTLING_STATE>() as u32)
+        GetProcessInformation(
+            t.handle,
+            ProcessPowerThrottling,
+            (&mut s as *mut PROCESS_POWER_THROTTLING_STATE).cast(),
+            std::mem::size_of::<PROCESS_POWER_THROTTLING_STATE>() as u32,
+        )
     }
     .ok()?;
     Some((s.ControlMask, s.StateMask))
 }
 
 pub fn set_throttling(t: &Target, control: u32, state: u32) -> Result<(), ActionError> {
-    let s = PROCESS_POWER_THROTTLING_STATE { Version: PROCESS_POWER_THROTTLING_CURRENT_VERSION, ControlMask: control, StateMask: state };
+    let s = PROCESS_POWER_THROTTLING_STATE {
+        Version: PROCESS_POWER_THROTTLING_CURRENT_VERSION,
+        ControlMask: control,
+        StateMask: state,
+    };
     unsafe {
-        SetProcessInformation(t.handle, ProcessPowerThrottling, (&s as *const PROCESS_POWER_THROTTLING_STATE).cast(), std::mem::size_of::<PROCESS_POWER_THROTTLING_STATE>() as u32)
+        SetProcessInformation(
+            t.handle,
+            ProcessPowerThrottling,
+            (&s as *const PROCESS_POWER_THROTTLING_STATE).cast(),
+            std::mem::size_of::<PROCESS_POWER_THROTTLING_STATE>() as u32,
+        )
     }
     .map_err(|e| ActionError::new(ErrorCode::Internal, e.to_string()))
 }
@@ -167,7 +208,10 @@ pub const RIGHTS_SET: PROCESS_ACCESS_RIGHTS = PROCESS_ACCESS_RIGHTS(PROCESS_SET_
 pub const RIGHTS_END: PROCESS_ACCESS_RIGHTS = PROCESS_TERMINATE;
 
 pub fn now_unix() -> u64 {
-    std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0)
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_secs())
+        .unwrap_or(0)
 }
 
 pub fn priority_entry(id: String, target: ProcessRef, exe: &str, previous: PriorityLevel, new: PriorityLevel) -> Entry {
@@ -188,7 +232,11 @@ pub fn efficiency_entry(id: String, target: ProcessRef, exe: &str, on: bool, pre
         title: format!("{exe}: efficiency mode {}", if on { "on" } else { "off" }),
         detail: format!("PID {}", target.pid),
         temporary: true,
-        revert: RevertOp::ProcessEfficiency { target, control: previous.0, state: previous.1 },
+        revert: RevertOp::ProcessEfficiency {
+            target,
+            control: previous.0,
+            state: previous.1,
+        },
     }
 }
 
@@ -238,7 +286,10 @@ mod tests {
     #[test]
     fn priority_efficiency_and_end_on_a_throwaway_process() {
         let mut child = spawn_dummy();
-        let r = ProcessRef { pid: child.id(), create_time: create_time_of(child.id()) };
+        let r = ProcessRef {
+            pid: child.id(),
+            create_time: create_time_of(child.id()),
+        };
 
         let t = open(r, RIGHTS_SET).unwrap();
         assert_eq!(t.exe.to_ascii_lowercase(), "ping.exe");
@@ -256,7 +307,10 @@ mod tests {
         drop(t);
 
         // Wrong creation time = recycled PID: refused.
-        let stale = ProcessRef { pid: r.pid, create_time: r.create_time - 1 };
+        let stale = ProcessRef {
+            pid: r.pid,
+            create_time: r.create_time - 1,
+        };
         assert_eq!(open(stale, RIGHTS_SET).err().unwrap().code, ErrorCode::Validation);
 
         let t = open(r, RIGHTS_END).unwrap();
@@ -269,17 +323,32 @@ mod tests {
 
     #[test]
     fn protected_and_system_processes_are_refused() {
-        assert_eq!(open(ProcessRef { pid: 4, create_time: 0 }, RIGHTS_SET).err().unwrap().code, ErrorCode::ProtectedProcess);
+        assert_eq!(
+            open(ProcessRef { pid: 4, create_time: 0 }, RIGHTS_SET).err().unwrap().code,
+            ErrorCode::ProtectedProcess
+        );
         // Find a session-0 service process (lsass/services) via the monitor and try it.
         let procs = otx_monitor::nt::processes().unwrap();
-        let svc = procs.iter().find(|p| p.name.eq_ignore_ascii_case("services.exe")).expect("services.exe exists");
-        let r = ProcessRef { pid: svc.pid, create_time: svc.create_time };
+        let svc = procs
+            .iter()
+            .find(|p| p.name.eq_ignore_ascii_case("services.exe"))
+            .expect("services.exe exists");
+        let r = ProcessRef {
+            pid: svc.pid,
+            create_time: svc.create_time,
+        };
         assert_eq!(open(r, RIGHTS_SET).err().unwrap().code, ErrorCode::ProtectedProcess);
     }
 
     #[test]
     fn priority_class_mapping_round_trips_and_has_no_realtime() {
-        for l in [PriorityLevel::Idle, PriorityLevel::BelowNormal, PriorityLevel::Normal, PriorityLevel::AboveNormal, PriorityLevel::High] {
+        for l in [
+            PriorityLevel::Idle,
+            PriorityLevel::BelowNormal,
+            PriorityLevel::Normal,
+            PriorityLevel::AboveNormal,
+            PriorityLevel::High,
+        ] {
             assert_eq!(level_of(class_of(l).0), Some(l));
         }
         assert_eq!(level_of(0x100), None); // REALTIME_PRIORITY_CLASS is not representable

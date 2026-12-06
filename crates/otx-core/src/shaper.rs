@@ -4,6 +4,7 @@
 //! * Limit: Policy-based QoS throttle (outbound only), written as local QoS policy values and
 //!   applied with a Group Policy refresh. UNVERIFIED on every Windows edition: if Windows ignores
 //!   the policy, nothing breaks, the limit simply has no effect (the UI labels limits Experimental).
+//!
 //! Everything is journaled as temporary: "Restore normal internet", the end of a session, a crash
 //! or a reboot removes it.
 
@@ -12,7 +13,7 @@ use crate::process::ActionError;
 use crate::state::CoreState;
 use otx_protocol::{ActionResult, ErrorCode, Response, ShaperAction, ShaperRuleSpec};
 use windows::core::BSTR;
-use windows::Win32::Foundation::{VARIANT_FALSE, VARIANT_TRUE};
+use windows::Win32::Foundation::VARIANT_TRUE;
 use windows::Win32::NetworkManagement::WindowsFirewall::{
     INetFwPolicy2, INetFwRule, NetFwPolicy2, NetFwRule, NET_FW_ACTION_BLOCK, NET_FW_PROFILE2_ALL, NET_FW_RULE_DIR_IN, NET_FW_RULE_DIR_OUT,
 };
@@ -29,7 +30,17 @@ const QOS_KEY: &str = r"SOFTWARE\Policies\Microsoft\Windows\QoS";
 pub fn may_shape(exe: &str) -> bool {
     let e = exe.to_ascii_lowercase();
     !otx_monitor::policy::is_protected(&e)
-        && !["svchost.exe", "system", "lsass.exe", "services.exe", "wininit.exe", "dnscache", "otx-gng.exe", "otx.gng.exe"].contains(&e.as_str())
+        && ![
+            "svchost.exe",
+            "system",
+            "lsass.exe",
+            "services.exe",
+            "wininit.exe",
+            "dnscache",
+            "otx-gng.exe",
+            "otx.gng.exe",
+        ]
+        .contains(&e.as_str())
         && e.ends_with(".exe")
         && !e.contains(['\\', '/', ':', '"'])
         && e.len() < 128
@@ -55,10 +66,14 @@ fn add_block(name: &str, path: &str, inbound: bool) -> Result<(), String> {
     let rule: INetFwRule = unsafe { CoCreateInstance(&NetFwRule, None, CLSCTX_INPROC_SERVER) }.map_err(|e| e.to_string())?;
     unsafe {
         rule.SetName(&BSTR::from(name)).map_err(|e| e.to_string())?;
-        rule.SetDescription(&BSTR::from("Temporary rule from OTX.GNG Focus mode. Removed by \"Restore normal internet\", after a crash or at reboot.")).map_err(|e| e.to_string())?;
+        rule.SetDescription(&BSTR::from(
+            "Temporary rule from OTX.GNG Focus mode. Removed by \"Restore normal internet\", after a crash or at reboot.",
+        ))
+        .map_err(|e| e.to_string())?;
         rule.SetApplicationName(&BSTR::from(path)).map_err(|e| e.to_string())?;
         rule.SetAction(NET_FW_ACTION_BLOCK).map_err(|e| e.to_string())?;
-        rule.SetDirection(if inbound { NET_FW_RULE_DIR_IN } else { NET_FW_RULE_DIR_OUT }).map_err(|e| e.to_string())?;
+        rule.SetDirection(if inbound { NET_FW_RULE_DIR_IN } else { NET_FW_RULE_DIR_OUT })
+            .map_err(|e| e.to_string())?;
         rule.SetProfiles(NET_FW_PROFILE2_ALL.0).map_err(|e| e.to_string())?;
         rule.SetGrouping(&BSTR::from(GROUP)).map_err(|e| e.to_string())?;
         rule.SetEnabled(VARIANT_TRUE).map_err(|e| e.to_string())?;
@@ -80,8 +95,12 @@ pub fn remove_rule(name: &str) -> Result<(), String> {
     Ok(())
 }
 
+#[cfg(test)]
 pub fn rule_exists(name: &str) -> bool {
-    policy().ok().and_then(|p| unsafe { p.Rules() }.ok()).is_some_and(|r| unsafe { r.Item(&BSTR::from(name)) }.is_ok_and(|rule| unsafe { rule.Enabled() }.is_ok_and(|e| e != VARIANT_FALSE)))
+    policy().ok().and_then(|p| unsafe { p.Rules() }.ok()).is_some_and(|r| {
+        unsafe { r.Item(&BSTR::from(name)) }
+            .is_ok_and(|rule| unsafe { rule.Enabled() }.is_ok_and(|e| e != windows::Win32::Foundation::VARIANT_FALSE))
+    })
 }
 
 pub fn qos_name(exe: &str) -> String {
@@ -94,7 +113,9 @@ fn refresh_policy() {
 }
 
 pub fn add_qos(exe: &str, up_kbps: u32) -> Result<(), String> {
-    let (k, _) = RegKey::predef(HKEY_LOCAL_MACHINE).create_subkey(format!(r"{QOS_KEY}\{}", qos_name(exe))).map_err(|e| e.to_string())?;
+    let (k, _) = RegKey::predef(HKEY_LOCAL_MACHINE)
+        .create_subkey(format!(r"{QOS_KEY}\{}", qos_name(exe)))
+        .map_err(|e| e.to_string())?;
     let set = |n: &str, v: &str| k.set_value(n, &v.to_string()).map_err(|e| e.to_string());
     set("Version", "1.0")?;
     set("Application Name", exe)?;
@@ -155,7 +176,10 @@ pub fn apply(state: &CoreState, rules: &[ShaperRuleSpec], dry_run: bool) -> Resu
     }
     for r in rules {
         if !may_shape(&r.exe) {
-            return Err(err(ErrorCode::ProtectedProcess, format!("{} is essential to Windows or protected and is never blocked or limited.", r.exe)));
+            return Err(err(
+                ErrorCode::ProtectedProcess,
+                format!("{} is essential to Windows or protected and is never blocked or limited.", r.exe),
+            ));
         }
     }
     let dry = dry_run || state.dry_run;
@@ -169,7 +193,10 @@ pub fn apply(state: &CoreState, rules: &[ShaperRuleSpec], dry_run: bool) -> Resu
             ShaperAction::Block => {
                 let paths = paths_of(&r.exe);
                 if paths.is_empty() {
-                    changes.push(format!("{}: not running, nothing to block now (rules use the app's full path)", r.exe));
+                    changes.push(format!(
+                        "{}: not running, nothing to block now (rules use the app's full path)",
+                        r.exe
+                    ));
                     continue;
                 }
                 for (i, path) in paths.iter().enumerate() {
@@ -225,14 +252,20 @@ pub fn apply(state: &CoreState, rules: &[ShaperRuleSpec], dry_run: bool) -> Resu
             }
         }
     }
-    Ok(Response::Action(ActionResult { dry_run: dry, changes, change_id: None }))
+    Ok(Response::Action(ActionResult {
+        dry_run: dry,
+        changes,
+        change_id: None,
+    }))
 }
 
 /// Removes every shaper rule OTX.GNG added (the "Restore normal internet" button).
 pub fn restore(state: &CoreState) -> u32 {
     let mut j = state.journal.lock().unwrap_or_else(|p| p.into_inner());
     let (ok, _) = j
-        .revert_where(&crate::journal::SystemReverter { dry_run: false }, |e| matches!(e.revert, RevertOp::FirewallRule { .. } | RevertOp::QosPolicy { .. }))
+        .revert_where(&crate::journal::SystemReverter { dry_run: false }, |e| {
+            matches!(e.revert, RevertOp::FirewallRule { .. } | RevertOp::QosPolicy { .. })
+        })
         .unwrap_or((0, 0));
     ok
 }
@@ -243,7 +276,16 @@ mod tests {
 
     #[test]
     fn essential_apps_are_never_shaped() {
-        for e in ["svchost.exe", "lsass.exe", "vgc.exe", "EasyAntiCheat.exe", "otx-core.exe", "System", "C:\\x\\a.exe", "a\"b.exe"] {
+        for e in [
+            "svchost.exe",
+            "lsass.exe",
+            "vgc.exe",
+            "EasyAntiCheat.exe",
+            "otx-core.exe",
+            "System",
+            "C:\\x\\a.exe",
+            "a\"b.exe",
+        ] {
             assert!(!may_shape(e), "{e}");
         }
         for e in ["OneDrive.exe", "steam.exe", "chrome.exe"] {

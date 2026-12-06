@@ -4,8 +4,8 @@
 
 use windows::core::{HSTRING, PCWSTR};
 use windows::Win32::System::Performance::{
-    PdhAddEnglishCounterW, PdhCloseQuery, PdhCollectQueryData, PdhGetFormattedCounterArrayW, PdhGetFormattedCounterValue,
-    PdhOpenQueryW, PDH_FMT_COUNTERVALUE, PDH_FMT_COUNTERVALUE_ITEM_W, PDH_FMT_DOUBLE, PDH_HCOUNTER, PDH_HQUERY, PDH_MORE_DATA,
+    PdhAddEnglishCounterW, PdhCloseQuery, PdhCollectQueryData, PdhGetFormattedCounterArrayW, PdhGetFormattedCounterValue, PdhOpenQueryW,
+    PDH_FMT_COUNTERVALUE, PDH_FMT_COUNTERVALUE_ITEM_W, PDH_FMT_DOUBLE, PDH_HCOUNTER, PDH_HQUERY, PDH_MORE_DATA,
 };
 
 pub struct Pdh {
@@ -27,10 +27,19 @@ impl Pdh {
         if unsafe { PdhOpenQueryW(PCWSTR::null(), 0, &mut query) } != 0 {
             return None;
         }
-        let mut p = Pdh { query, gpu: None, disk_idle: None, disk_read: None, disk_write: None, standby: Vec::new(), notes: Vec::new() };
+        let mut p = Pdh {
+            query,
+            gpu: None,
+            disk_idle: None,
+            disk_read: None,
+            disk_write: None,
+            standby: Vec::new(),
+            notes: Vec::new(),
+        };
         p.gpu = p.add(r"\GPU Engine(*)\Utilization Percentage");
         if p.gpu.is_none() {
-            p.notes.push("GPU counters are unavailable on this PC (driver or Windows version), so GPU columns are hidden.".into());
+            p.notes
+                .push("GPU counters are unavailable on this PC (driver or Windows version), so GPU columns are hidden.".into());
         }
         p.disk_idle = p.add(r"\PhysicalDisk(_Total)\% Idle Time");
         p.disk_read = p.add(r"\PhysicalDisk(_Total)\Disk Read Bytes/sec");
@@ -66,7 +75,8 @@ impl Pdh {
         let h = h?;
         let mut v = PDH_FMT_COUNTERVALUE::default();
         let st = unsafe { PdhGetFormattedCounterValue(h, PDH_FMT_DOUBLE, None, &mut v) };
-        (st == 0 && v.CStatus == 0).then(|| unsafe { v.Anonymous.doubleValue })
+        // Any bit pattern is a valid f64, so reading the union eagerly is sound.
+        (st == 0 && v.CStatus == 0).then_some(unsafe { v.Anonymous.doubleValue })
     }
 
     /// (instance name, value) for every GPU engine instance.
@@ -81,7 +91,13 @@ impl Pdh {
         // u64-aligned buffer; the items are followed by their name strings inside it.
         let mut buf = vec![0u64; (bytes as usize).div_ceil(8)];
         let st = unsafe {
-            PdhGetFormattedCounterArrayW(h, PDH_FMT_DOUBLE, &mut bytes, &mut count, Some(buf.as_mut_ptr() as *mut PDH_FMT_COUNTERVALUE_ITEM_W))
+            PdhGetFormattedCounterArrayW(
+                h,
+                PDH_FMT_DOUBLE,
+                &mut bytes,
+                &mut count,
+                Some(buf.as_mut_ptr() as *mut PDH_FMT_COUNTERVALUE_ITEM_W),
+            )
         };
         if st != 0 {
             return None;
@@ -91,7 +107,11 @@ impl Pdh {
             items
                 .iter()
                 .filter(|i| i.FmtValue.CStatus == 0)
-                .map(|i| (unsafe { i.szName.to_string() }.unwrap_or_default(), unsafe { i.FmtValue.Anonymous.doubleValue }))
+                .map(|i| {
+                    (unsafe { i.szName.to_string() }.unwrap_or_default(), unsafe {
+                        i.FmtValue.Anonymous.doubleValue
+                    })
+                })
                 .collect(),
         )
     }

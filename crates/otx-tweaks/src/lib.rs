@@ -55,17 +55,25 @@ pub mod fake {
             self.scope
         }
         fn reg_get(&self, root: Root, key: &str, name: &str) -> Result<Option<RegValue>, String> {
-            Ok(self.reg.borrow().get(&(root, key.to_ascii_lowercase(), name.to_ascii_lowercase())).cloned())
+            Ok(self
+                .reg
+                .borrow()
+                .get(&(root, key.to_ascii_lowercase(), name.to_ascii_lowercase()))
+                .cloned())
         }
         fn reg_set(&self, root: Root, key: &str, name: &str, value: &RegValue) -> Result<(), String> {
             if self.fail_on.as_deref().is_some_and(|f| key.contains(f)) {
                 return Err("access denied".into());
             }
-            self.reg.borrow_mut().insert((root, key.to_ascii_lowercase(), name.to_ascii_lowercase()), value.clone());
+            self.reg
+                .borrow_mut()
+                .insert((root, key.to_ascii_lowercase(), name.to_ascii_lowercase()), value.clone());
             Ok(())
         }
         fn reg_delete(&self, root: Root, key: &str, name: &str) -> Result<(), String> {
-            self.reg.borrow_mut().remove(&(root, key.to_ascii_lowercase(), name.to_ascii_lowercase()));
+            self.reg
+                .borrow_mut()
+                .remove(&(root, key.to_ascii_lowercase(), name.to_ascii_lowercase()));
             Ok(())
         }
         fn service_start(&self, name: &str) -> Result<Option<StartType>, String> {
@@ -136,7 +144,14 @@ mod tests {
         }
         // The safety rule from the brief: none of these may ever appear.
         let text = include_str!("../data/manifests.json").to_ascii_lowercase();
-        for banned in ["windefend", "mpssvc", "enablelua", "hypervisorenforcedcodeintegrity", "wuauserv", "secureboot"] {
+        for banned in [
+            "windefend",
+            "mpssvc",
+            "enablelua",
+            "hypervisorenforcedcodeintegrity",
+            "wuauserv",
+            "secureboot",
+        ] {
             assert!(!text.contains(banned), "forbidden tweak target {banned}");
         }
     }
@@ -161,18 +176,37 @@ mod tests {
     fn revert_restores_previous_values_not_defaults() {
         let sys = FakeSys::new(Scope::Machine);
         let m = find("fg-boost").unwrap();
-        sys.reg_set(Root::Hklm, r"SYSTEM\CurrentControlSet\Control\PriorityControl", "Win32PrioritySeparation", &RegValue::Dword(0x18)).unwrap();
+        sys.reg_set(
+            Root::Hklm,
+            r"SYSTEM\CurrentControlSet\Control\PriorityControl",
+            "Win32PrioritySeparation",
+            &RegValue::Dword(0x18),
+        )
+        .unwrap();
         let a = apply(&m, &sys, false).unwrap();
         revert(&sys, &a.prev).unwrap();
         assert_eq!(
-            sys.reg_get(Root::Hklm, r"SYSTEM\CurrentControlSet\Control\PriorityControl", "Win32PrioritySeparation").unwrap(),
+            sys.reg_get(
+                Root::Hklm,
+                r"SYSTEM\CurrentControlSet\Control\PriorityControl",
+                "Win32PrioritySeparation"
+            )
+            .unwrap(),
             Some(RegValue::Dword(0x18))
         );
         // A value that did not exist is deleted again on revert.
         let n = find("net-throttle").unwrap();
         let a = apply(&n, &sys, false).unwrap();
         revert(&sys, &a.prev).unwrap();
-        assert_eq!(sys.reg_get(Root::Hklm, r"SOFTWARE\Microsoft\Windows NT\CurrentVersion\Multimedia\SystemProfile", "NetworkThrottlingIndex").unwrap(), None);
+        assert_eq!(
+            sys.reg_get(
+                Root::Hklm,
+                r"SOFTWARE\Microsoft\Windows NT\CurrentVersion\Multimedia\SystemProfile",
+                "NetworkThrottlingIndex"
+            )
+            .unwrap(),
+            None
+        );
         // Services return to their exact previous start type (delayed auto stays delayed).
         let s = find("search-index").unwrap();
         let a = apply(&s, &sys, false).unwrap();
@@ -213,7 +247,11 @@ mod tests {
         let user = win::WinSys { scope: Scope::User };
         let machine = win::WinSys { scope: Scope::Machine };
         for m in manifests() {
-            let st = if m.scope == Scope::User { check(&m, &user) } else { check(&m, &machine) };
+            let st = if m.scope == Scope::User {
+                check(&m, &user)
+            } else {
+                check(&m, &machine)
+            };
             println!("{:<16} {:?} {}", m.id, st.state, st.reason.unwrap_or_default());
         }
         assert!(win::guid_from_str(engine::BALANCED).is_ok());

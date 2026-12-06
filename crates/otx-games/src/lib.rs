@@ -65,7 +65,10 @@ pub fn parse_steam_manifest(text: &str, library: &Path) -> Option<DetectedGame> 
     let installdir = kv.get("installdir")?;
     // Skip runtimes and tools that Steam installs as "apps".
     let lname = name.to_ascii_lowercase();
-    if ["steamworks common redistributables", "proton", "steam linux runtime", "directx"].iter().any(|x| lname.starts_with(x)) {
+    if ["steamworks common redistributables", "proton", "steam linux runtime", "directx"]
+        .iter()
+        .any(|x| lname.starts_with(x))
+    {
         return None;
     }
     let install = library.join("steamapps").join("common").join(installdir);
@@ -75,7 +78,10 @@ pub fn parse_steam_manifest(text: &str, library: &Path) -> Option<DetectedGame> 
         launcher: "steam".into(),
         install_path: install.to_string_lossy().into_owned(),
         exe: None,
-        size_gb: kv.get("SizeOnDisk").and_then(|s| s.parse::<f64>().ok()).map(|b| b / 1_073_741_824.0),
+        size_gb: kv
+            .get("SizeOnDisk")
+            .and_then(|s| s.parse::<f64>().ok())
+            .map(|b| b / 1_073_741_824.0),
         launch: Some(format!("steam://rungameid/{appid}")),
         anti_cheat: None,
     })
@@ -85,7 +91,11 @@ fn steam_root() -> Option<PathBuf> {
     RegKey::predef(HKEY_CURRENT_USER)
         .open_subkey_with_flags(r"Software\Valve\Steam", KEY_READ)
         .and_then(|k| k.get_value::<String, _>("SteamPath"))
-        .or_else(|_| RegKey::predef(HKEY_LOCAL_MACHINE).open_subkey_with_flags(r"SOFTWARE\WOW6432Node\Valve\Steam", KEY_READ).and_then(|k| k.get_value::<String, _>("InstallPath")))
+        .or_else(|_| {
+            RegKey::predef(HKEY_LOCAL_MACHINE)
+                .open_subkey_with_flags(r"SOFTWARE\WOW6432Node\Valve\Steam", KEY_READ)
+                .and_then(|k| k.get_value::<String, _>("InstallPath"))
+        })
         .ok()
         .map(PathBuf::from)
 }
@@ -94,7 +104,9 @@ pub fn steam_games() -> Vec<DetectedGame> {
     let Some(root) = steam_root() else { return Vec::new() };
     let mut out = Vec::new();
     for lib in steam_libraries(&root) {
-        let Ok(dir) = std::fs::read_dir(lib.join("steamapps")) else { continue };
+        let Ok(dir) = std::fs::read_dir(lib.join("steamapps")) else {
+            continue;
+        };
         for e in dir.flatten() {
             let n = e.file_name().to_string_lossy().to_string();
             if n.starts_with("appmanifest_") && n.ends_with(".acf") {
@@ -119,14 +131,19 @@ pub fn parse_epic_item(json: &str) -> Option<DetectedGame> {
     let install = s("InstallLocation")?;
     let exe_rel = s("LaunchExecutable");
     let launch = match (s("CatalogNamespace"), s("CatalogItemId")) {
-        (Some(ns), Some(item)) => Some(format!("com.epicgames.launcher://apps/{ns}%3A{item}%3A{app}?action=launch&silent=true")),
+        (Some(ns), Some(item)) => Some(format!(
+            "com.epicgames.launcher://apps/{ns}%3A{item}%3A{app}?action=launch&silent=true"
+        )),
         _ => None,
     };
     Some(DetectedGame {
         id: format!("epic:{app}"),
         name: s("DisplayName").unwrap_or_else(|| app.clone()),
         launcher: "epic".into(),
-        exe: exe_rel.as_deref().and_then(|e| Path::new(e).file_name()).map(|f| f.to_string_lossy().into_owned()),
+        exe: exe_rel
+            .as_deref()
+            .and_then(|e| Path::new(e).file_name())
+            .map(|f| f.to_string_lossy().into_owned()),
         install_path: install,
         size_gb: v.get("InstallSize").and_then(|x| x.as_f64()).map(|b| b / 1_073_741_824.0),
         launch,
@@ -135,7 +152,8 @@ pub fn parse_epic_item(json: &str) -> Option<DetectedGame> {
 }
 
 pub fn epic_games() -> Vec<DetectedGame> {
-    let dir = PathBuf::from(std::env::var("ProgramData").unwrap_or_else(|_| r"C:\ProgramData".into())).join(r"Epic\EpicGamesLauncher\Data\Manifests");
+    let dir = PathBuf::from(std::env::var("ProgramData").unwrap_or_else(|_| r"C:\ProgramData".into()))
+        .join(r"Epic\EpicGamesLauncher\Data\Manifests");
     let Ok(rd) = std::fs::read_dir(dir) else { return Vec::new() };
     rd.flatten()
         .filter(|e| e.path().extension().is_some_and(|x| x.eq_ignore_ascii_case("item")))
@@ -150,7 +168,8 @@ pub fn epic_games() -> Vec<DetectedGame> {
 pub fn riot_install_path(yaml: &str) -> Option<String> {
     yaml.lines().find_map(|l| {
         let l = l.trim();
-        l.strip_prefix("product_install_full_path:").map(|v| v.trim().trim_matches('"').replace('/', "\\"))
+        l.strip_prefix("product_install_full_path:")
+            .map(|v| v.trim().trim_matches('"').replace('/', "\\"))
     })
 }
 
@@ -161,9 +180,15 @@ pub fn riot_games() -> Vec<DetectedGame> {
         .and_then(|t| serde_json::from_str::<serde_json::Value>(&t).ok())
         .and_then(|v| v.get("rc_default").and_then(|x| x.as_str()).map(str::to_string));
     let mut out = Vec::new();
-    let products = [("valorant", "Valorant", "VALORANT-Win64-Shipping.exe", "Riot Vanguard"), ("league_of_legends", "League of Legends", "League of Legends.exe", "Riot Vanguard")];
+    let products = [
+        ("valorant", "Valorant", "VALORANT-Win64-Shipping.exe", "Riot Vanguard"),
+        ("league_of_legends", "League of Legends", "League of Legends.exe", "Riot Vanguard"),
+    ];
     for (key, name, exe, ac) in products {
-        let f = pd.join("Metadata").join(format!("{key}.live")).join(format!("{key}.live.product_settings.yaml"));
+        let f = pd
+            .join("Metadata")
+            .join(format!("{key}.live"))
+            .join(format!("{key}.live.product_settings.yaml"));
         if let Some(path) = std::fs::read_to_string(f).ok().and_then(|t| riot_install_path(&t)) {
             out.push(DetectedGame {
                 id: format!("riot:{key}"),
@@ -172,7 +197,9 @@ pub fn riot_games() -> Vec<DetectedGame> {
                 install_path: path,
                 exe: Some(exe.into()),
                 size_gb: None,
-                launch: client.as_ref().map(|c| format!("{c}|--launch-product={key} --launch-patchline=live")),
+                launch: client
+                    .as_ref()
+                    .map(|c| format!("{c}|--launch-product={key} --launch-patchline=live")),
                 anti_cheat: Some(ac.into()),
             });
         }
@@ -197,17 +224,29 @@ pub fn publisher_launcher(publisher: &str) -> Option<&'static str> {
 
 pub fn registry_games() -> Vec<DetectedGame> {
     let mut out = Vec::new();
-    for path in [r"SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall", r"SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall"] {
-        let Ok(root) = RegKey::predef(HKEY_LOCAL_MACHINE).open_subkey_with_flags(path, KEY_READ) else { continue };
+    for path in [
+        r"SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall",
+        r"SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall",
+    ] {
+        let Ok(root) = RegKey::predef(HKEY_LOCAL_MACHINE).open_subkey_with_flags(path, KEY_READ) else {
+            continue;
+        };
         for sub in root.enum_keys().flatten() {
-            let Ok(k) = root.open_subkey_with_flags(&sub, KEY_READ) else { continue };
+            let Ok(k) = root.open_subkey_with_flags(&sub, KEY_READ) else {
+                continue;
+            };
             let publisher: String = k.get_value("Publisher").unwrap_or_default();
             let Some(launcher) = publisher_launcher(&publisher) else { continue };
             let name: String = k.get_value("DisplayName").unwrap_or_default();
             let install: String = k.get_value("InstallLocation").unwrap_or_default();
             let ln = name.to_ascii_lowercase();
             // The launchers themselves are not games.
-            if name.is_empty() || install.is_empty() || ["battle.net", "ea app", "origin", "ubisoft connect", "uplay"].iter().any(|x| ln == *x || ln.starts_with(x)) {
+            if name.is_empty()
+                || install.is_empty()
+                || ["battle.net", "ea app", "origin", "ubisoft connect", "uplay"]
+                    .iter()
+                    .any(|x| ln == *x || ln.starts_with(x))
+            {
                 continue;
             }
             out.push(DetectedGame {
@@ -229,7 +268,23 @@ pub fn registry_games() -> Vec<DetectedGame> {
 
 fn is_helper_exe(name: &str) -> bool {
     let n = name.to_ascii_lowercase();
-    ["unins", "crash", "setup", "redist", "vc_", "dxsetup", "launcher", "helper", "report", "updater", "easyanticheat", "be_service", "prereq"].iter().any(|x| n.contains(x))
+    [
+        "unins",
+        "crash",
+        "setup",
+        "redist",
+        "vc_",
+        "dxsetup",
+        "launcher",
+        "helper",
+        "report",
+        "updater",
+        "easyanticheat",
+        "be_service",
+        "prereq",
+    ]
+    .iter()
+    .any(|x| n.contains(x))
 }
 
 /// Finds the main exe: a known game exe from the knowledge file anywhere within 3 levels,
@@ -252,7 +307,10 @@ pub fn resolve_exe(install: &Path) -> Option<String> {
     }
     walk(install, 0, &mut found);
     let name = |p: &PathBuf| p.file_name().map(|f| f.to_string_lossy().into_owned()).unwrap_or_default();
-    if let Some((p, _)) = found.iter().find(|(p, _)| otx_monitor::policy::lookup(&name(p)).is_some_and(|k| k.category == "game")) {
+    if let Some((p, _)) = found
+        .iter()
+        .find(|(p, _)| otx_monitor::policy::lookup(&name(p)).is_some_and(|k| k.category == "game"))
+    {
         return Some(name(p));
     }
     found
@@ -318,7 +376,7 @@ pub fn scan() -> Vec<DetectedGame> {
         }
     }
     all.retain(|g| Path::new(&g.install_path).is_dir());
-    all.sort_by(|a, b| a.name.to_ascii_lowercase().cmp(&b.name.to_ascii_lowercase()));
+    all.sort_by_key(|a| a.name.to_ascii_lowercase());
     all
 }
 
@@ -353,7 +411,11 @@ mod tests {
         assert_eq!(g.launch.as_deref(), Some("steam://rungameid/730"));
         assert!(g.install_path.ends_with(r"steamapps\common\Counter-Strike Global Offensive"));
         assert!((g.size_gb.unwrap() - 33.1).abs() < 0.1);
-        assert!(parse_steam_manifest(&acf.replace("Counter-Strike 2", "Steamworks Common Redistributables"), Path::new("x")).is_none());
+        assert!(parse_steam_manifest(
+            &acf.replace("Counter-Strike 2", "Steamworks Common Redistributables"),
+            Path::new("x")
+        )
+        .is_none());
     }
 
     #[test]
@@ -361,7 +423,10 @@ mod tests {
         let item = r#"{"AppName":"Fortnite","DisplayName":"Fortnite","InstallLocation":"C:\\Program Files\\Epic Games\\Fortnite","LaunchExecutable":"FortniteGame/Binaries/Win64/FortniteClient-Win64-Shipping.exe","CatalogNamespace":"fn","CatalogItemId":"4fe75","bIsApplication":true,"InstallSize":96000000000}"#;
         let g = parse_epic_item(item).unwrap();
         assert_eq!(g.exe.as_deref(), Some("FortniteClient-Win64-Shipping.exe"));
-        assert_eq!(g.launch.as_deref(), Some("com.epicgames.launcher://apps/fn%3A4fe75%3AFortnite?action=launch&silent=true"));
+        assert_eq!(
+            g.launch.as_deref(),
+            Some("com.epicgames.launcher://apps/fn%3A4fe75%3AFortnite?action=launch&silent=true")
+        );
         assert!(parse_epic_item(r#"{"AppName":"x","InstallLocation":"y","bIsApplication":false}"#).is_none());
         let yaml = "product_install_full_path: \"C:/Riot Games/VALORANT/live\"\nproduct_install_root: \"C:/Riot Games\"\n";
         assert_eq!(riot_install_path(yaml).as_deref(), Some(r"C:\Riot Games\VALORANT\live"));

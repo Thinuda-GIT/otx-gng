@@ -62,17 +62,30 @@ pub enum Request {
     GetSystemInfo,
     /// Change a process's CPU priority class. Realtime is not representable.
     #[serde(rename_all = "camelCase")]
-    SetProcessPriority { target: ProcessRef, level: PriorityLevel, dry_run: bool },
+    SetProcessPriority {
+        target: ProcessRef,
+        level: PriorityLevel,
+        dry_run: bool,
+    },
     /// Turn Windows efficiency mode (EcoQoS power throttling) on or off for a process.
     #[serde(rename_all = "camelCase")]
-    SetEfficiencyMode { target: ProcessRef, on: bool, dry_run: bool },
+    SetEfficiencyMode {
+        target: ProcessRef,
+        on: bool,
+        dry_run: bool,
+    },
     /// End a process (not reversible; the UI must confirm first).
     #[serde(rename_all = "camelCase")]
-    EndProcess { target: ProcessRef, dry_run: bool },
+    EndProcess {
+        target: ProcessRef,
+        dry_run: bool,
+    },
     /// Everything in the change journal.
     ListChanges,
     /// Undo one journaled change.
-    RevertChange { id: String },
+    RevertChange {
+        id: String,
+    },
     /// Undo every journaled change ("Revert everything").
     RevertAll,
     /// State of every machine-scope tweak (read-only checks).
@@ -80,35 +93,59 @@ pub enum Request {
     /// Apply (on) or revert (off) one machine-scope tweak by id. Only manifests built into the
     /// Core can run; the UI never sends registry paths or values.
     #[serde(rename_all = "camelCase")]
-    SetTweak { id: String, on: bool, dry_run: bool },
+    SetTweak {
+        id: String,
+        on: bool,
+        dry_run: bool,
+    },
     /// Free memory with the chosen methods. `allow` and `skip` are plain exe names
     /// (allow-listed apps and the running game); they are never trimmed.
     #[serde(rename_all = "camelCase")]
-    CleanMemory { methods: Vec<RamMethod>, allow: Vec<String>, skip: Vec<String>, dry_run: bool },
+    CleanMemory {
+        methods: Vec<RamMethod>,
+        allow: Vec<String>,
+        skip: Vec<String>,
+        dry_run: bool,
+    },
     /// Point the primary adapter at these DNS servers (IP literals only), or back to automatic
     /// (DHCP) when `servers` is empty.
     #[serde(rename_all = "camelCase")]
-    SetDns { servers: Vec<String>, dry_run: bool },
+    SetDns {
+        servers: Vec<String>,
+        dry_run: bool,
+    },
     /// Start a Game Mode session. `game` is None for a general tune-up (no game running).
     /// Every change is temporary and reverted by EndSession, by the Core's own watchdog when
     /// the game exits, or at the next Core start after a crash or reboot.
     #[serde(rename_all = "camelCase")]
-    StartSession { game: Option<ProcessRef>, profile: SessionProfile, dry_run: bool },
+    StartSession {
+        game: Option<ProcessRef>,
+        profile: SessionProfile,
+        dry_run: bool,
+    },
     EndSession,
     /// Cumulative per-process traffic counters (Kernel-Network ETW events).
     GetTraffic,
     /// Replace the active Traffic Shaper rules (empty = none).
     #[serde(rename_all = "camelCase")]
-    ApplyShaper { rules: Vec<ShaperRuleSpec>, dry_run: bool },
+    ApplyShaper {
+        rules: Vec<ShaperRuleSpec>,
+        dry_run: bool,
+    },
     /// Remove every firewall rule and QoS policy OTX.GNG added.
     RestoreInternet,
     /// Prefer this connection (interface LUID as a decimal string); others become backups.
     #[serde(rename_all = "camelCase")]
-    PreferAdapter { luid: String, dry_run: bool },
+    PreferAdapter {
+        luid: String,
+        dry_run: bool,
+    },
     /// Return every connection to automatic metrics.
     ClearAdapterPreference,
     /// Begin recording Present events of this process (frame-time capture).
-    StartCapture { target: ProcessRef },
+    StartCapture {
+        target: ProcessRef,
+    },
     /// Stop recording and return the frame times.
     StopCapture,
 }
@@ -297,7 +334,8 @@ pub enum Response {
     Welcome(Welcome),
     Pong,
     Status(CoreStatus),
-    SystemInfo(SystemInfo),
+    /// Boxed: by far the largest variant (keeps every other frame small). Serialized identically.
+    SystemInfo(Box<SystemInfo>),
     /// Result of a process action or revert.
     Action(ActionResult),
     Changes(Vec<ChangeEntry>),
@@ -780,10 +818,19 @@ pub fn decode<T: for<'de> Deserialize<'de>>(body: &[u8]) -> Result<T, FrameError
 
 impl ResponseFrame {
     pub fn ok(id: u32, r: Response) -> Self {
-        Self { id, body: ResponseBody::Ok(r) }
+        Self {
+            id,
+            body: ResponseBody::Ok(r),
+        }
     }
     pub fn err(id: u32, code: ErrorCode, message: impl Into<String>) -> Self {
-        Self { id, body: ResponseBody::Err(CoreError { code, message: message.into() }) }
+        Self {
+            id,
+            body: ResponseBody::Err(CoreError {
+                code,
+                message: message.into(),
+            }),
+        }
     }
 }
 
@@ -793,9 +840,18 @@ mod tests {
 
     #[test]
     fn request_wire_format_is_stable() {
-        let f = RequestFrame { id: 7, request: Request::GetSystemInfo };
+        let f = RequestFrame {
+            id: 7,
+            request: Request::GetSystemInfo,
+        };
         assert_eq!(serde_json::to_string(&f).unwrap(), r#"{"id":7,"method":"getSystemInfo"}"#);
-        let h = RequestFrame { id: 1, request: Request::Hello { protocol: 1, client_nonce: "ab".into() } };
+        let h = RequestFrame {
+            id: 1,
+            request: Request::Hello {
+                protocol: 1,
+                client_nonce: "ab".into(),
+            },
+        };
         assert_eq!(
             serde_json::to_string(&h).unwrap(),
             r#"{"id":1,"method":"hello","params":{"protocol":1,"clientNonce":"ab"}}"#
@@ -829,13 +885,17 @@ mod tests {
         assert_eq!(
             f.request,
             Request::SetProcessPriority {
-                target: ProcessRef { pid: 42, create_time: 133_795_871_234_567_890 },
+                target: ProcessRef {
+                    pid: 42,
+                    create_time: 133_795_871_234_567_890
+                },
                 level: PriorityLevel::BelowNormal,
                 dry_run: true
             }
         );
         // Realtime does not exist in the protocol.
-        let rt = br#"{"id":4,"method":"setProcessPriority","params":{"target":{"pid":42,"createTime":"1"},"level":"realtime","dryRun":false}}"#;
+        let rt =
+            br#"{"id":4,"method":"setProcessPriority","params":{"target":{"pid":42,"createTime":"1"},"level":"realtime","dryRun":false}}"#;
         assert!(decode::<RequestFrame>(rt).is_err());
     }
 
@@ -844,6 +904,9 @@ mod tests {
         let f = ResponseFrame::ok(2, Response::Pong);
         assert_eq!(serde_json::to_string(&f).unwrap(), r#"{"id":2,"ok":{"kind":"pong"}}"#);
         let e = ResponseFrame::err(2, ErrorCode::SafeMode, "x");
-        assert_eq!(serde_json::to_string(&e).unwrap(), r#"{"id":2,"err":{"code":"SAFE_MODE","message":"x"}}"#);
+        assert_eq!(
+            serde_json::to_string(&e).unwrap(),
+            r#"{"id":2,"err":{"code":"SAFE_MODE","message":"x"}}"#
+        );
     }
 }

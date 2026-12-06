@@ -31,13 +31,17 @@ pub async fn net_probe(target: String, count: u32, tcp_port: Option<u16>) -> Res
 #[tauri::command]
 pub async fn net_traceroute(target: String) -> Result<Vec<HopResult>, String> {
     let ip = target_v4(&target)?;
-    tokio::task::spawn_blocking(move || probe::traceroute(ip, 30)).await.map_err(|e| e.to_string())
+    tokio::task::spawn_blocking(move || probe::traceroute(ip, 30))
+        .await
+        .map_err(|e| e.to_string())
 }
 
 #[tauri::command]
 pub async fn net_mtu(target: String) -> Result<Option<u32>, String> {
     let ip = target_v4(&target)?;
-    tokio::task::spawn_blocking(move || probe::path_mtu(ip)).await.map_err(|e| e.to_string())
+    tokio::task::spawn_blocking(move || probe::path_mtu(ip))
+        .await
+        .map_err(|e| e.to_string())
 }
 
 #[derive(serde::Serialize)]
@@ -84,7 +88,10 @@ pub async fn net_adapters() -> Result<Vec<AdapterHealth>, String> {
 pub async fn net_vpn() -> Result<Option<String>, String> {
     tokio::task::spawn_blocking(|| {
         let procs = otx_monitor::nt::processes().unwrap_or_default();
-        otx_net::VPN_PROCESSES.iter().find(|(exe, _)| procs.iter().any(|p| p.name.eq_ignore_ascii_case(exe))).map(|(_, name)| name.to_string())
+        otx_net::VPN_PROCESSES
+            .iter()
+            .find(|(exe, _)| procs.iter().any(|p| p.name.eq_ignore_ascii_case(exe)))
+            .map(|(_, name)| name.to_string())
     })
     .await
     .map_err(|e| e.to_string())

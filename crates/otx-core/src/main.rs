@@ -24,8 +24,8 @@ mod security;
 mod server;
 mod session;
 mod shaper;
-mod traffic;
 mod state;
+mod traffic;
 
 use journal::{Journal, SystemReverter};
 use otx_protocol::{CoreMode, SERVICE_NAME};
@@ -77,12 +77,16 @@ fn main() {
 /// * Development console without elevation: %LOCALAPPDATA%\OTX.GNG\dev.
 fn data_dir(service_mode: bool) -> anyhow::Result<PathBuf> {
     if service_mode || security::is_elevated() {
-        let base = std::env::var_os("ProgramData").map(PathBuf::from).unwrap_or_else(|| PathBuf::from(r"C:\ProgramData"));
+        let base = std::env::var_os("ProgramData")
+            .map(PathBuf::from)
+            .unwrap_or_else(|| PathBuf::from(r"C:\ProgramData"));
         let dir = base.join("OTX.GNG");
         security::secure_directory(&dir)?;
         Ok(dir)
     } else {
-        let base = std::env::var_os("LOCALAPPDATA").map(PathBuf::from).ok_or_else(|| anyhow::anyhow!("LOCALAPPDATA not set"))?;
+        let base = std::env::var_os("LOCALAPPDATA")
+            .map(PathBuf::from)
+            .ok_or_else(|| anyhow::anyhow!("LOCALAPPDATA not set"))?;
         let dir = base.join("OTX.GNG").join("dev");
         std::fs::create_dir_all(&dir)?;
         Ok(dir)
@@ -96,7 +100,11 @@ fn init_logging(dir: &std::path::Path, to_stdout: bool) -> tracing_appender::non
     let filter = tracing_subscriber::EnvFilter::try_from_env("OTX_LOG").unwrap_or_else(|_| "info".into());
     let file_layer = tracing_subscriber::fmt::layer().with_ansi(false).with_writer(writer);
     let stdout_layer = to_stdout.then(|| tracing_subscriber::fmt::layer().with_target(false));
-    tracing_subscriber::registry().with(filter).with(file_layer).with(stdout_layer).init();
+    tracing_subscriber::registry()
+        .with(filter)
+        .with(file_layer)
+        .with(stdout_layer)
+        .init();
     guard
 }
 
@@ -114,7 +122,17 @@ fn build_state(mode: CoreMode, flags: Flags, dir: PathBuf) -> anyhow::Result<Arc
     if flags.dev {
         tracing::warn!("DEV MODE: any process in an interactive session may connect. Never use --dev on a normal install.");
     }
-    Ok(Arc::new(CoreState::new(mode, flags.dev, flags.safe_mode, flags.dry_run, elevated, core_dir, dir, recovered, journal)))
+    Ok(Arc::new(CoreState::new(
+        mode,
+        flags.dev,
+        flags.safe_mode,
+        flags.dry_run,
+        elevated,
+        core_dir,
+        dir,
+        recovered,
+        journal,
+    )))
 }
 
 fn run_console(flags: Flags) -> anyhow::Result<()> {
@@ -137,7 +155,10 @@ fn revert_all() -> anyhow::Result<()> {
     let _guard = init_logging(&dir, true);
     let mut j = Journal::open(&dir)?;
     let (ok, failed) = j.revert_where(&SystemReverter { dry_run: false }, |_| true)?;
-    println!("Reverted {ok} change(s); {failed} failed (see the log in {}).", dir.join("logs").display());
+    println!(
+        "Reverted {ok} change(s); {failed} failed (see the log in {}).",
+        dir.join("logs").display()
+    );
     Ok(())
 }
 
@@ -189,16 +210,28 @@ mod service {
 
         let dir = data_dir(true)?;
         let _guard = init_logging(&dir, false);
-        let flags = Flags { dev: false, safe_mode: std::env::var("OTX_SAFE_MODE").map(|v| v == "1").unwrap_or(false), dry_run: false };
+        let flags = Flags {
+            dev: false,
+            safe_mode: std::env::var("OTX_SAFE_MODE").map(|v| v == "1").unwrap_or(false),
+            dry_run: false,
+        };
         let state = build_state(CoreMode::Service, flags, dir)?;
 
-        set(ServiceState::Running, ServiceControlAccept::STOP | ServiceControlAccept::SHUTDOWN, 0)?;
+        set(
+            ServiceState::Running,
+            ServiceControlAccept::STOP | ServiceControlAccept::SHUTDOWN,
+            0,
+        )?;
         let rt = tokio::runtime::Runtime::new()?;
         let result = rt.block_on(server::serve(state, rx));
         if let Err(e) = &result {
             tracing::error!(error = %e, "pipe server stopped with an error");
         }
-        set(ServiceState::Stopped, ServiceControlAccept::empty(), if result.is_ok() { 0 } else { 1 })?;
+        set(
+            ServiceState::Stopped,
+            ServiceControlAccept::empty(),
+            if result.is_ok() { 0 } else { 1 },
+        )?;
         Ok(())
     }
 }

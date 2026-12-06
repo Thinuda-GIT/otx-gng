@@ -85,7 +85,10 @@ pub fn decode_data(token: &[u8], buf: &[u8]) -> Option<DataFrame> {
     Some(DataFrame {
         client_id: u64::from_be_bytes(buf[4..12].try_into().ok()?),
         seq: u32::from_be_bytes(buf[12..16].try_into().ok()?),
-        dest: SocketAddrV4::new(Ipv4Addr::new(buf[16], buf[17], buf[18], buf[19]), u16::from_be_bytes([buf[20], buf[21]])),
+        dest: SocketAddrV4::new(
+            Ipv4Addr::new(buf[16], buf[17], buf[18], buf[19]),
+            u16::from_be_bytes([buf[20], buf[21]]),
+        ),
         payload: payload.to_vec(),
     })
 }
@@ -103,7 +106,10 @@ pub fn decode_reply(buf: &[u8]) -> Option<(SocketAddrV4, &[u8])> {
     if buf.len() < 10 || &buf[..4] != REPLY {
         return None;
     }
-    Some((SocketAddrV4::new(Ipv4Addr::new(buf[4], buf[5], buf[6], buf[7]), u16::from_be_bytes([buf[8], buf[9]])), &buf[10..]))
+    Some((
+        SocketAddrV4::new(Ipv4Addr::new(buf[4], buf[5], buf[6], buf[7]), u16::from_be_bytes([buf[8], buf[9]])),
+        &buf[10..],
+    ))
 }
 
 /// An IPv4 CIDR range ("162.249.72.0/21").
@@ -119,7 +125,10 @@ impl Cidr {
         let ip: Ipv4Addr = ip.parse().ok()?;
         let len: u32 = len.parse().ok().filter(|l| *l <= 32)?;
         let mask = if len == 0 { 0 } else { u32::MAX << (32 - len) };
-        Some(Self { net: u32::from(ip) & mask, mask })
+        Some(Self {
+            net: u32::from(ip) & mask,
+            mask,
+        })
     }
     pub fn contains(&self, ip: Ipv4Addr) -> bool {
         u32::from(ip) & self.mask == self.net
@@ -176,7 +185,12 @@ pub struct Bucket {
 
 impl Bucket {
     pub fn new(rate_per_s: f64, burst: f64) -> Self {
-        Self { rate: rate_per_s, burst, level: burst, last: std::time::Instant::now() }
+        Self {
+            rate: rate_per_s,
+            burst,
+            level: burst,
+            last: std::time::Instant::now(),
+        }
     }
     pub fn take(&mut self, n: f64) -> bool {
         let now = std::time::Instant::now();
@@ -197,7 +211,12 @@ mod tests {
 
     #[test]
     fn frames_round_trip_and_reject_tampering() {
-        let f = DataFrame { client_id: 42, seq: 7, dest: "203.0.113.5:7086".parse().unwrap(), payload: b"hello game".to_vec() };
+        let f = DataFrame {
+            client_id: 42,
+            seq: 7,
+            dest: "203.0.113.5:7086".parse().unwrap(),
+            payload: b"hello game".to_vec(),
+        };
         let mut bytes = encode_data(b"secret-token", &f);
         assert_eq!(peek_client(&bytes), Some(42));
         assert_eq!(decode_data(b"secret-token", &bytes), Some(f.clone()));

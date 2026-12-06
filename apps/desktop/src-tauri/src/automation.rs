@@ -2,6 +2,7 @@
 //! web view is destroyed then, to free its memory):
 //! * game watcher: detects library/known games starting and exiting (by exe name, every 3 s);
 //! * automatic Game Mode: starts a Core session with the game's profile when a game starts.
+//!
 //! The UI pushes its settings and profiles here with `set_automation`; events tell the UI (when
 //! open) what happened.
 
@@ -49,17 +50,30 @@ pub fn detect(library: &[(String, String)]) -> Option<Running> {
     let procs = otx_monitor::nt::processes().ok()?;
     procs.iter().find_map(|p| {
         let n = p.name.to_ascii_lowercase();
-        let id = library
-            .iter()
-            .find(|(_, e)| *e == n)
-            .map(|(id, _)| id.clone())
-            .or_else(|| otx_monitor::policy::lookup(&n).filter(|k| k.category == "game").map(|_| format!("known:{n}")))?;
-        Some(Running { game_id: id, exe: p.name.clone(), process: ProcessRef { pid: p.pid, create_time: p.create_time } })
+        let id = library.iter().find(|(_, e)| *e == n).map(|(id, _)| id.clone()).or_else(|| {
+            otx_monitor::policy::lookup(&n)
+                .filter(|k| k.category == "game")
+                .map(|_| format!("known:{n}"))
+        })?;
+        Some(Running {
+            game_id: id,
+            exe: p.name.clone(),
+            process: ProcessRef {
+                pid: p.pid,
+                create_time: p.create_time,
+            },
+        })
     })
 }
 
 fn default_profile() -> SessionProfile {
-    SessionProfile { game_priority: PriorityLevel::High, background: vec![], clean_memory: true, allow: vec![], high_performance_power: true }
+    SessionProfile {
+        game_priority: PriorityLevel::High,
+        background: vec![],
+        clean_memory: true,
+        allow: vec![],
+        high_performance_power: true,
+    }
 }
 
 pub fn spawn(app: AppHandle) {
@@ -96,8 +110,17 @@ pub fn spawn(app: AppHandle) {
                 let _ = app.emit("game-started", g.clone());
                 let cfg = st.automation.config.lock().unwrap_or_else(|p| p.into_inner()).clone();
                 if cfg.auto_game_mode {
-                    let profile = cfg.profiles.get(&g.game_id).or_else(|| cfg.profiles.get("default")).cloned().unwrap_or_else(default_profile);
-                    let r = tauri::async_runtime::block_on(st.core.call(Request::StartSession { game: Some(g.process), profile, dry_run: false }));
+                    let profile = cfg
+                        .profiles
+                        .get(&g.game_id)
+                        .or_else(|| cfg.profiles.get("default"))
+                        .cloned()
+                        .unwrap_or_else(default_profile);
+                    let r = tauri::async_runtime::block_on(st.core.call(Request::StartSession {
+                        game: Some(g.process),
+                        profile,
+                        dry_run: false,
+                    }));
                     match r {
                         Ok(Response::Session(report)) => {
                             let _ = app.emit("game-mode-started", (g.exe.clone(), report));

@@ -8,30 +8,28 @@ pub mod logic;
 
 use logic::{AdapterCandidate, CoreEntry};
 use otx_protocol::{
-    AntiCheatInfo, CpuInfo, DiskInfo, DiskKind, FormFactor, GpuInfo, NetworkInfo, OsInfo, PowerInfo, PowerPlan,
-    SystemInfo,
+    AntiCheatInfo, CpuInfo, DiskInfo, DiskKind, FormFactor, GpuInfo, NetworkInfo, OsInfo, PowerInfo, PowerPlan, SystemInfo,
 };
 use windows::core::{Interface, GUID, PCWSTR};
-use windows::Win32::Foundation::{CloseHandle, HANDLE, HLOCAL, LocalFree, ERROR_BUFFER_OVERFLOW, ERROR_SUCCESS};
+use windows::Win32::Foundation::{CloseHandle, LocalFree, ERROR_BUFFER_OVERFLOW, ERROR_SUCCESS, HANDLE, HLOCAL};
 use windows::Win32::Graphics::Dxgi::{CreateDXGIFactory1, IDXGIFactory1, DXGI_ADAPTER_FLAG_SOFTWARE};
 use windows::Win32::NetworkManagement::IpHelper::{GetAdaptersAddresses, GAA_FLAG_INCLUDE_GATEWAYS, IP_ADAPTER_ADDRESSES_LH};
 use windows::Win32::NetworkManagement::Ndis::IfOperStatusUp;
 use windows::Win32::Networking::WinSock::AF_UNSPEC;
 use windows::Win32::Storage::FileSystem::{
-    BusTypeNvme, CreateFileW, FILE_FLAGS_AND_ATTRIBUTES, FILE_SHARE_READ, FILE_SHARE_WRITE,
-    IOCTL_VOLUME_GET_VOLUME_DISK_EXTENTS, OPEN_EXISTING,
+    BusTypeNvme, CreateFileW, FILE_FLAGS_AND_ATTRIBUTES, FILE_SHARE_READ, FILE_SHARE_WRITE, IOCTL_VOLUME_GET_VOLUME_DISK_EXTENTS,
+    OPEN_EXISTING,
 };
 use windows::Win32::System::Ioctl::{
     PropertyStandardQuery, StorageDeviceProperty, StorageDeviceSeekPenaltyProperty, DEVICE_SEEK_PENALTY_DESCRIPTOR,
-    IOCTL_STORAGE_QUERY_PROPERTY, STORAGE_DEVICE_DESCRIPTOR,
-    STORAGE_PROPERTY_QUERY, VOLUME_DISK_EXTENTS,
+    IOCTL_STORAGE_QUERY_PROPERTY, STORAGE_DEVICE_DESCRIPTOR, STORAGE_PROPERTY_QUERY, VOLUME_DISK_EXTENTS,
 };
-use windows::Win32::System::IO::DeviceIoControl;
 use windows::Win32::System::Power::{GetSystemPowerStatus, PowerGetActiveScheme, SYSTEM_POWER_STATUS};
 use windows::Win32::System::SystemInformation::{
-    GetLogicalProcessorInformationEx, GetWindowsDirectoryW, GlobalMemoryStatusEx, RelationProcessorCore,
-    MEMORYSTATUSEX, SYSTEM_LOGICAL_PROCESSOR_INFORMATION_EX,
+    GetLogicalProcessorInformationEx, GetWindowsDirectoryW, GlobalMemoryStatusEx, RelationProcessorCore, MEMORYSTATUSEX,
+    SYSTEM_LOGICAL_PROCESSOR_INFORMATION_EX,
 };
+use windows::Win32::System::IO::DeviceIoControl;
 use winreg::enums::{HKEY_CURRENT_USER, HKEY_LOCAL_MACHINE, KEY_READ};
 use winreg::RegKey;
 
@@ -45,11 +43,25 @@ pub fn collect() -> SystemInfo {
 
     let os = os_info().unwrap_or_else(|e| {
         note("Windows version", e);
-        OsInfo { name: "Windows".into(), build: 0, ubr: 0, display_version: None, edition: None, supported: false }
+        OsInfo {
+            name: "Windows".into(),
+            build: 0,
+            ubr: 0,
+            display_version: None,
+            edition: None,
+            supported: false,
+        }
     });
     let cpu = cpu_info().unwrap_or_else(|e| {
         note("CPU", e);
-        CpuInfo { model: "Unknown CPU".into(), cores: 0, threads: 0, hybrid: false, performance_cores: None, efficiency_cores: None }
+        CpuInfo {
+            model: "Unknown CPU".into(),
+            cores: 0,
+            threads: 0,
+            hybrid: false,
+            performance_cores: None,
+            efficiency_cores: None,
+        }
     });
     let gpus = gpu_info().unwrap_or_else(|e| {
         note("GPU", e);
@@ -62,7 +74,13 @@ pub fn collect() -> SystemInfo {
     let disk = disk_info().map_err(|e| note("System disk", e)).ok();
     let power = power_info().unwrap_or_else(|e| {
         note("Power", e);
-        PowerInfo { form_factor: FormFactor::Desktop, on_battery: false, battery_saver: false, battery_percent: None, plan: PowerPlan::Unknown }
+        PowerInfo {
+            form_factor: FormFactor::Desktop,
+            on_battery: false,
+            battery_saver: false,
+            battery_percent: None,
+            plan: PowerPlan::Unknown,
+        }
     });
     let network = match network_info() {
         Ok(n) => n,
@@ -74,7 +92,18 @@ pub fn collect() -> SystemInfo {
     let startup_apps_machine = count_run_values(HKEY_LOCAL_MACHINE);
     let anti_cheats = anti_cheat_info();
 
-    SystemInfo { os, cpu, gpus, ram_mb, disk, power, network, startup_apps_machine, anti_cheats, unavailable }
+    SystemInfo {
+        os,
+        cpu,
+        gpus,
+        ram_mb,
+        disk,
+        power,
+        network,
+        startup_apps_machine,
+        anti_cheats,
+        unavailable,
+    }
 }
 
 /// Per-user startup entries (HKCU Run). Call from the user's own process, never from the service.
@@ -174,7 +203,10 @@ pub fn cpu_info() -> Result<CpuInfo, String> {
             let groups = p.GroupCount.max(1) as usize;
             let masks = unsafe { std::slice::from_raw_parts(p.GroupMask.as_ptr(), groups) };
             let threads = masks.iter().map(|m| m.Mask.count_ones()).sum::<u32>().max(1);
-            cores.push(CoreEntry { efficiency_class: p.EfficiencyClass, threads });
+            cores.push(CoreEntry {
+                efficiency_class: p.EfficiencyClass,
+                threads,
+            });
         }
         off += size;
     }
@@ -202,7 +234,12 @@ pub fn gpu_info() -> Result<Vec<GpuInfo>, String> {
         }
         let vendor = logic::gpu_vendor(desc.VendorId);
         let vram = (desc.DedicatedVideoMemory as u64) / (1024 * 1024);
-        out.push(GpuInfo { name, vendor, dedicated_vram_mb: vram, integrated: logic::gpu_is_integrated(vendor, vram) });
+        out.push(GpuInfo {
+            name,
+            vendor,
+            dedicated_vram_mb: vram,
+            integrated: logic::gpu_is_integrated(vendor, vram),
+        });
         let _ = adapter.as_raw(); // keep the Interface import meaningful across windows versions
     }
     // Discrete first: that is the GPU games should use.
@@ -211,7 +248,10 @@ pub fn gpu_info() -> Result<Vec<GpuInfo>, String> {
 }
 
 pub fn ram_total_mb() -> Result<u64, String> {
-    let mut m = MEMORYSTATUSEX { dwLength: std::mem::size_of::<MEMORYSTATUSEX>() as u32, ..Default::default() };
+    let mut m = MEMORYSTATUSEX {
+        dwLength: std::mem::size_of::<MEMORYSTATUSEX>() as u32,
+        ..Default::default()
+    };
     unsafe { GlobalMemoryStatusEx(&mut m) }.map_err(|e| e.to_string())?;
     Ok(m.ullTotalPhys / (1024 * 1024))
 }
@@ -270,8 +310,14 @@ pub fn disk_info() -> Result<DiskInfo, String> {
 
     let vol = open_device(&format!(r"\\.\{drive}"))?;
     let mut ext = VOLUME_DISK_EXTENTS::default();
-    ioctl::<(), _>(&vol, IOCTL_VOLUME_GET_VOLUME_DISK_EXTENTS, None, &mut ext, std::mem::size_of::<VOLUME_DISK_EXTENTS>())
-        .map_err(|e| format!("volume extents: {e}"))?;
+    ioctl::<(), _>(
+        &vol,
+        IOCTL_VOLUME_GET_VOLUME_DISK_EXTENTS,
+        None,
+        &mut ext,
+        std::mem::size_of::<VOLUME_DISK_EXTENTS>(),
+    )
+    .map_err(|e| format!("volume extents: {e}"))?;
     if ext.NumberOfDiskExtents == 0 {
         return Err("system volume has no disk extents".into());
     }
@@ -279,7 +325,11 @@ pub fn disk_info() -> Result<DiskInfo, String> {
     let disk = open_device(&format!(r"\\.\PhysicalDrive{disk_no}"))?;
 
     // Model and bus type. The descriptor is followed by its strings, so use a larger buffer.
-    let q = STORAGE_PROPERTY_QUERY { PropertyId: StorageDeviceProperty, QueryType: PropertyStandardQuery, ..Default::default() };
+    let q = STORAGE_PROPERTY_QUERY {
+        PropertyId: StorageDeviceProperty,
+        QueryType: PropertyStandardQuery,
+        ..Default::default()
+    };
     let mut raw = [0u8; 1024];
     let mut returned = 0u32;
     unsafe {
@@ -318,15 +368,29 @@ pub fn disk_info() -> Result<DiskInfo, String> {
     let kind = if dd.BusType == BusTypeNvme {
         DiskKind::Nvme
     } else {
-        let q = STORAGE_PROPERTY_QUERY { PropertyId: StorageDeviceSeekPenaltyProperty, QueryType: PropertyStandardQuery, ..Default::default() };
+        let q = STORAGE_PROPERTY_QUERY {
+            PropertyId: StorageDeviceSeekPenaltyProperty,
+            QueryType: PropertyStandardQuery,
+            ..Default::default()
+        };
         let mut sp = DEVICE_SEEK_PENALTY_DESCRIPTOR::default();
-        match ioctl(&disk, IOCTL_STORAGE_QUERY_PROPERTY, Some(&q), &mut sp, std::mem::size_of::<DEVICE_SEEK_PENALTY_DESCRIPTOR>()) {
+        match ioctl(
+            &disk,
+            IOCTL_STORAGE_QUERY_PROPERTY,
+            Some(&q),
+            &mut sp,
+            std::mem::size_of::<DEVICE_SEEK_PENALTY_DESCRIPTOR>(),
+        ) {
             Ok(()) if sp.IncursSeekPenalty => DiskKind::Hdd,
             Ok(()) => DiskKind::Ssd,
             Err(_) => DiskKind::Unknown,
         }
     };
-    Ok(DiskInfo { model: if model.is_empty() { "Unknown disk".into() } else { model }, kind, system_drive: drive })
+    Ok(DiskInfo {
+        model: if model.is_empty() { "Unknown disk".into() } else { model },
+        kind,
+        system_drive: drive,
+    })
 }
 
 pub fn power_info() -> Result<PowerInfo, String> {
@@ -364,7 +428,13 @@ fn adapters() -> Result<Vec<(AdapterCandidate, String)>, String> {
     loop {
         buf = vec![0u8; size as usize];
         let r = unsafe {
-            GetAdaptersAddresses(AF_UNSPEC.0 as u32, GAA_FLAG_INCLUDE_GATEWAYS, None, Some(buf.as_mut_ptr() as *mut IP_ADAPTER_ADDRESSES_LH), &mut size)
+            GetAdaptersAddresses(
+                AF_UNSPEC.0 as u32,
+                GAA_FLAG_INCLUDE_GATEWAYS,
+                None,
+                Some(buf.as_mut_ptr() as *mut IP_ADAPTER_ADDRESSES_LH),
+                &mut size,
+            )
         };
         if r == ERROR_SUCCESS.0 {
             break;
@@ -417,8 +487,16 @@ pub fn anti_cheat_info() -> Vec<AntiCheatInfo> {
         .iter()
         .filter_map(|(name, svc, kernel)| {
             let s = scm.open_service(svc, ServiceAccess::QUERY_STATUS).ok()?;
-            let running = s.query_status().map(|st| st.current_state == ServiceState::Running).unwrap_or(false);
-            Some(AntiCheatInfo { name: (*name).into(), service: (*svc).into(), kernel_driver: *kernel, running })
+            let running = s
+                .query_status()
+                .map(|st| st.current_state == ServiceState::Running)
+                .unwrap_or(false);
+            Some(AntiCheatInfo {
+                name: (*name).into(),
+                service: (*svc).into(),
+                kernel_driver: *kernel,
+                running,
+            })
         })
         .collect()
 }

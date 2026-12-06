@@ -71,7 +71,11 @@ pub fn connections() -> Vec<Conn> {
                     pid: r.dwOwningPid,
                     protocol: "TCP",
                     local: format!("{}:{}", Ipv4Addr::from(u32::from_be(r.dwLocalAddr)), port(r.dwLocalPort)),
-                    remote: if r.dwState == 2 { "-".into() } else { format!("{}:{}", Ipv4Addr::from(u32::from_be(r.dwRemoteAddr)), port(r.dwRemotePort)) },
+                    remote: if r.dwState == 2 {
+                        "-".into()
+                    } else {
+                        format!("{}:{}", Ipv4Addr::from(u32::from_be(r.dwRemoteAddr)), port(r.dwRemotePort))
+                    },
                     state: tcp_state(r.dwState).into(),
                 });
             }
@@ -82,7 +86,11 @@ pub fn connections() -> Vec<Conn> {
                     pid: r.dwOwningPid,
                     protocol: "TCP",
                     local: format!("[{}]:{}", Ipv6Addr::from(r.ucLocalAddr), port(r.dwLocalPort)),
-                    remote: if r.dwState == 2 { "-".into() } else { format!("[{}]:{}", Ipv6Addr::from(r.ucRemoteAddr), port(r.dwRemotePort)) },
+                    remote: if r.dwState == 2 {
+                        "-".into()
+                    } else {
+                        format!("[{}]:{}", Ipv6Addr::from(r.ucRemoteAddr), port(r.dwRemotePort))
+                    },
                     state: tcp_state(r.dwState).into(),
                 });
             }
@@ -118,7 +126,8 @@ mod tests {
         let p = l.local_addr().unwrap().port();
         let all = connections();
         assert!(
-            all.iter().any(|c| c.pid == std::process::id() && c.state == "Listen" && c.local == format!("127.0.0.1:{p}")),
+            all.iter()
+                .any(|c| c.pid == std::process::id() && c.state == "Listen" && c.local == format!("127.0.0.1:{p}")),
             "own listener not found among {} rows",
             all.len()
         );

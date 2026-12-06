@@ -50,24 +50,57 @@ pub enum SpiSetting {
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 #[serde(tag = "kind", rename_all = "camelCase")]
 pub enum Op {
-    Reg { root: Root, key: String, name: String, value: RegValue },
-    Service { name: String, start: StartType },
+    Reg {
+        root: Root,
+        key: String,
+        name: String,
+        value: RegValue,
+    },
+    Service {
+        name: String,
+        start: StartType,
+    },
     /// AC value of a power setting on the active scheme.
-    PowerAc { subgroup: String, setting: String, value: u32 },
+    PowerAc {
+        subgroup: String,
+        setting: String,
+        value: u32,
+    },
     /// Activate a high-performance scheme (Ultimate if it can be created, otherwise High).
     PerformanceScheme,
-    Spi { setting: SpiSetting, value: Vec<u32> },
+    Spi {
+        setting: SpiSetting,
+        value: Vec<u32>,
+    },
 }
 
 /// The value an operation found before it ran (the snapshot used for revert).
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 #[serde(tag = "kind", rename_all = "camelCase")]
 pub enum Prev {
-    Reg { root: Root, key: String, name: String, value: Option<RegValue> },
-    Service { name: String, start: StartType },
-    PowerAc { scheme: String, subgroup: String, setting: String, value: u32 },
-    Scheme { scheme: String },
-    Spi { setting: SpiSetting, value: Vec<u32> },
+    Reg {
+        root: Root,
+        key: String,
+        name: String,
+        value: Option<RegValue>,
+    },
+    Service {
+        name: String,
+        start: StartType,
+    },
+    PowerAc {
+        scheme: String,
+        subgroup: String,
+        setting: String,
+        value: u32,
+    },
+    Scheme {
+        scheme: String,
+    },
+    Spi {
+        setting: SpiSetting,
+        value: Vec<u32>,
+    },
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]

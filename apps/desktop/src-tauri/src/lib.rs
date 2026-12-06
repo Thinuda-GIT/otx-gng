@@ -74,14 +74,20 @@ fn attach_close_handler(app: &AppHandle, w: &tauri::WebviewWindow) {
 #[tauri::command]
 async fn get_system_info(state: tauri::State<'_, AppState>) -> Result<SystemSnapshot, String> {
     let (source, info) = match state.core.call(Request::GetSystemInfo).await {
-        Ok(Response::SystemInfo(i)) => (InfoSource::Core, i),
+        Ok(Response::SystemInfo(i)) => (InfoSource::Core, *i),
         _ => {
             let i = tokio::task::spawn_blocking(otx_sysinfo::collect).await.map_err(|e| e.to_string())?;
             (InfoSource::Local, i)
         }
     };
-    let user_startup = tokio::task::spawn_blocking(otx_sysinfo::startup_apps_current_user).await.unwrap_or(0);
-    Ok(SystemSnapshot { source, startup_apps: info.startup_apps_machine + user_startup, info })
+    let user_startup = tokio::task::spawn_blocking(otx_sysinfo::startup_apps_current_user)
+        .await
+        .unwrap_or(0);
+    Ok(SystemSnapshot {
+        source,
+        startup_apps: info.startup_apps_machine + user_startup,
+        info,
+    })
 }
 
 #[tauri::command]
@@ -90,7 +96,10 @@ async fn core_connection(state: tauri::State<'_, AppState>) -> Result<CoreConnec
 }
 
 /// Runs a closure on the shared monitor off the async runtime (Win32 calls block).
-async fn with_monitor<T: Send + 'static>(state: &AppState, f: impl FnOnce(&mut otx_monitor::Monitor) -> T + Send + 'static) -> Result<T, String> {
+async fn with_monitor<T: Send + 'static>(
+    state: &AppState,
+    f: impl FnOnce(&mut otx_monitor::Monitor) -> T + Send + 'static,
+) -> Result<T, String> {
     let m = state.monitor.clone();
     tokio::task::spawn_blocking(move || {
         let mut g = m.lock().unwrap_or_else(|p| p.into_inner());
@@ -114,13 +123,26 @@ async fn monitor_processes(state: tauri::State<'_, AppState>) -> Result<Vec<Proc
 /// File facts for the "What is this process?" panel. Reads the exe file only.
 #[tauri::command]
 async fn process_details(path: Option<String>) -> Result<ProcessDetails, String> {
-    let Some(path) = path.filter(|p| p.len() < 1024 && p.to_ascii_lowercase().ends_with(".exe") && std::path::Path::new(p).is_file()) else {
-        return Ok(ProcessDetails { path: None, signer: None, signature: SignatureState::Unknown, startup: false, efficiency_mode: None });
+    let Some(path) = path.filter(|p| p.len() < 1024 && p.to_ascii_lowercase().ends_with(".exe") && std::path::Path::new(p).is_file())
+    else {
+        return Ok(ProcessDetails {
+            path: None,
+            signer: None,
+            signature: SignatureState::Unknown,
+            startup: false,
+            efficiency_mode: None,
+        });
     };
     tokio::task::spawn_blocking(move || {
         let (signature, signer) = otx_monitor::details::signature(&path);
         let startup = otx_monitor::details::registered_at_startup(&path);
-        ProcessDetails { path: Some(path), signer, signature, startup, efficiency_mode: None }
+        ProcessDetails {
+            path: Some(path),
+            signer,
+            signature,
+            startup,
+            efficiency_mode: None,
+        }
     })
     .await
     .map_err(|e| e.to_string())
@@ -135,12 +157,22 @@ fn action(r: Result<Response, core_client::ClientError>) -> Result<ActionResult,
 }
 
 #[tauri::command]
-async fn core_set_priority(state: tauri::State<'_, AppState>, target: ProcessRef, level: PriorityLevel, dry_run: bool) -> Result<ActionResult, String> {
+async fn core_set_priority(
+    state: tauri::State<'_, AppState>,
+    target: ProcessRef,
+    level: PriorityLevel,
+    dry_run: bool,
+) -> Result<ActionResult, String> {
     action(state.core.call(Request::SetProcessPriority { target, level, dry_run }).await)
 }
 
 #[tauri::command]
-async fn core_set_efficiency(state: tauri::State<'_, AppState>, target: ProcessRef, on: bool, dry_run: bool) -> Result<ActionResult, String> {
+async fn core_set_efficiency(
+    state: tauri::State<'_, AppState>,
+    target: ProcessRef,
+    on: bool,
+    dry_run: bool,
+) -> Result<ActionResult, String> {
     action(state.core.call(Request::SetEfficiencyMode { target, on, dry_run }).await)
 }
 
@@ -216,7 +248,12 @@ fn build_tray(app: &tauri::App) -> tauri::Result<()> {
             }
         })
         .on_tray_icon_event(|tray, e| {
-            if let TrayIconEvent::Click { button: MouseButton::Left, button_state: MouseButtonState::Up, .. } = e {
+            if let TrayIconEvent::Click {
+                button: MouseButton::Left,
+                button_state: MouseButtonState::Up,
+                ..
+            } = e
+            {
                 show_main(tray.app_handle());
             }
         });
@@ -231,7 +268,10 @@ pub fn run() {
     tauri::Builder::default()
         // Must be first: a second launch focuses the running window instead of starting again.
         .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| show_main(app)))
-        .plugin(tauri_plugin_autostart::init(tauri_plugin_autostart::MacosLauncher::LaunchAgent, Some(vec!["--minimized"])))
+        .plugin(tauri_plugin_autostart::init(
+            tauri_plugin_autostart::MacosLauncher::LaunchAgent,
+            Some(vec!["--minimized"]),
+        ))
         .plugin(
             tauri_plugin_global_shortcut::Builder::new()
                 .with_handler(|app, shortcut, event| {
@@ -252,8 +292,12 @@ pub fn run() {
                 })
                 .build(),
         )
-        .manage(AppState { close_to_tray: AtomicBool::new(true), ..Default::default() })
-        .invoke_handler(tauri::generate_handler![get_system_info,
+        .manage(AppState {
+            close_to_tray: AtomicBool::new(true),
+            ..Default::default()
+        })
+        .invoke_handler(tauri::generate_handler![
+            get_system_info,
             core_connection,
             set_close_to_tray,
             set_shortcuts,

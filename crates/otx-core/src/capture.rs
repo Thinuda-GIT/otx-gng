@@ -36,7 +36,10 @@ pub fn start(pid: u32) -> Result<(), String> {
     STAMPS.lock().unwrap_or_else(|e| e.into_inner()).clear();
     TARGET.store(pid, Ordering::Relaxed);
     let provider = Provider::by_guid(DXGI).add_callback(callback).build();
-    let trace = UserTrace::new().enable(provider).start_and_process().map_err(|e| format!("could not start frame capture: {e:?}"))?;
+    let trace = UserTrace::new()
+        .enable(provider)
+        .start_and_process()
+        .map_err(|e| format!("could not start frame capture: {e:?}"))?;
     *TRACE.lock().unwrap_or_else(|e| e.into_inner()) = Some(trace);
     Ok(())
 }
@@ -60,7 +63,10 @@ pub fn stop() -> Vec<f32> {
 pub fn frame_times(stamps: &[i64]) -> Vec<f32> {
     let mut s = stamps.to_vec();
     s.sort_unstable();
-    s.windows(2).map(|w| (w[1] - w[0]) as f32 / 10_000.0).filter(|ms| *ms > 0.0 && *ms < 1000.0).collect()
+    s.windows(2)
+        .map(|w| (w[1] - w[0]) as f32 / 10_000.0)
+        .filter(|ms| *ms > 0.0 && *ms < 1000.0)
+        .collect()
 }
 
 #[cfg(test)]
@@ -78,7 +84,13 @@ mod tests {
                 let ft = super::stop();
                 if !ft.is_empty() {
                     let avg = ft.iter().sum::<f32>() / ft.len() as f32;
-                    println!("{name} pid {}: {} frames, avg {:.2} ms ({:.0} fps)", p.pid, ft.len(), avg, 1000.0 / avg);
+                    println!(
+                        "{name} pid {}: {} frames, avg {:.2} ms ({:.0} fps)",
+                        p.pid,
+                        ft.len(),
+                        avg,
+                        1000.0 / avg
+                    );
                     any = true;
                 }
             }

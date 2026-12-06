@@ -3,8 +3,7 @@
 use crate::security::{self, SecurityDescriptor};
 use crate::state::CoreState;
 use otx_protocol::{
-    check_len, decode, encode, ErrorCode, Request, RequestFrame, Response, ResponseFrame, Welcome, PIPE_NAME,
-    PROTOCOL_VERSION,
+    check_len, decode, encode, ErrorCode, Request, RequestFrame, Response, ResponseFrame, Welcome, PIPE_NAME, PROTOCOL_VERSION,
 };
 use std::os::windows::io::AsRawHandle;
 use std::sync::Arc;
@@ -39,9 +38,8 @@ pub async fn serve(state: Arc<CoreState>, shutdown: watch::Receiver<bool>) -> an
 /// Same as [serve] on a custom pipe name (used by the integration test).
 pub async fn serve_on(name: &str, state: Arc<CoreState>, mut shutdown: watch::Receiver<bool>) -> anyhow::Result<()> {
     let sd = Arc::new(SecurityDescriptor::from_sddl(security::PIPE_SDDL)?);
-    let mut server = create_instance(name, &sd, true).map_err(|e| {
-        anyhow::anyhow!("cannot create {name} (is another Core already running, or is the name squatted?): {e}")
-    })?;
+    let mut server = create_instance(name, &sd, true)
+        .map_err(|e| anyhow::anyhow!("cannot create {name} (is another Core already running, or is the name squatted?): {e}"))?;
     tracing::info!(pipe = name, "listening");
     let slots = Arc::new(Semaphore::new(MAX_CLIENTS));
 
@@ -110,12 +108,20 @@ async fn handle_client(mut pipe: NamedPipeServer, state: Arc<CoreState>) -> anyh
     let hello: RequestFrame = match decode(&body) {
         Ok(f) => f,
         Err(_) => {
-            write_frame(&mut pipe, &ResponseFrame::err(0, ErrorCode::Unauthorized, "first frame must be hello")).await?;
+            write_frame(
+                &mut pipe,
+                &ResponseFrame::err(0, ErrorCode::Unauthorized, "first frame must be hello"),
+            )
+            .await?;
             return Ok(());
         }
     };
     let Request::Hello { protocol, client_nonce } = hello.request else {
-        write_frame(&mut pipe, &ResponseFrame::err(hello.id, ErrorCode::Unauthorized, "first frame must be hello")).await?;
+        write_frame(
+            &mut pipe,
+            &ResponseFrame::err(hello.id, ErrorCode::Unauthorized, "first frame must be hello"),
+        )
+        .await?;
         return Ok(());
     };
     if protocol != PROTOCOL_VERSION {
@@ -170,7 +176,7 @@ pub fn dispatch(state: &Arc<CoreState>, f: RequestFrame, client_pid: u32) -> Res
         Request::Hello { .. } => ResponseFrame::err(f.id, ErrorCode::Validation, "already authenticated"),
         Request::Ping => ResponseFrame::ok(f.id, Response::Pong),
         Request::GetStatus => ResponseFrame::ok(f.id, Response::Status(state.status())),
-        Request::GetSystemInfo => ResponseFrame::ok(f.id, Response::SystemInfo(state.system_info())),
+        Request::GetSystemInfo => ResponseFrame::ok(f.id, Response::SystemInfo(Box::new(state.system_info()))),
         Request::ListChanges => ResponseFrame::ok(f.id, crate::actions::list_changes(state)),
         Request::SetProcessPriority { target, level, dry_run } => result(f.id, crate::actions::set_priority(state, target, level, dry_run)),
         Request::SetEfficiencyMode { target, on, dry_run } => result(f.id, crate::actions::set_efficiency(state, target, on, dry_run)),
@@ -179,7 +185,12 @@ pub fn dispatch(state: &Arc<CoreState>, f: RequestFrame, client_pid: u32) -> Res
         Request::RevertAll => result(f.id, crate::actions::revert(state, None)),
         Request::ListTweaks => ResponseFrame::ok(f.id, crate::boost::list_tweaks(state)),
         Request::SetTweak { id, on, dry_run } => result(f.id, crate::boost::set_tweak(state, &id, on, dry_run)),
-        Request::CleanMemory { methods, allow, skip, dry_run } => result(f.id, crate::boost::clean_memory(state, &methods, &allow, &skip, dry_run)),
+        Request::CleanMemory {
+            methods,
+            allow,
+            skip,
+            dry_run,
+        } => result(f.id, crate::boost::clean_memory(state, &methods, &allow, &skip, dry_run)),
         Request::SetDns { servers, dry_run } => result(f.id, crate::boost::set_dns(state, &servers, dry_run)),
         Request::StartSession { game, profile, dry_run } => result(f.id, crate::session::start(state, game, &profile, dry_run, client_pid)),
         Request::EndSession => ResponseFrame::ok(f.id, crate::session::handle_end(state)),
@@ -191,7 +202,9 @@ pub fn dispatch(state: &Arc<CoreState>, f: RequestFrame, client_pid: u32) -> Res
         Request::PreferAdapter { luid, dry_run } => result(f.id, crate::netif::prefer(state, &luid, dry_run)),
         Request::StartCapture { target } => {
             // Only the process's Present calls are counted; the game is never opened.
-            let alive = otx_monitor::nt::processes().map(|ps| ps.iter().any(|p| p.pid == target.pid && p.create_time == target.create_time)).unwrap_or(false);
+            let alive = otx_monitor::nt::processes()
+                .map(|ps| ps.iter().any(|p| p.pid == target.pid && p.create_time == target.create_time))
+                .unwrap_or(false);
             if !alive {
                 ResponseFrame::err(f.id, ErrorCode::Validation, "The game is no longer running.")
             } else {
@@ -204,11 +217,25 @@ pub fn dispatch(state: &Arc<CoreState>, f: RequestFrame, client_pid: u32) -> Res
         Request::StopCapture => ResponseFrame::ok(f.id, Response::Capture(crate::capture::stop())),
         Request::ClearAdapterPreference => {
             let n = crate::netif::unprefer(state);
-            ResponseFrame::ok(f.id, Response::Action(otx_protocol::ActionResult { dry_run: false, changes: vec![format!("{n} connections back to automatic")], change_id: None }))
+            ResponseFrame::ok(
+                f.id,
+                Response::Action(otx_protocol::ActionResult {
+                    dry_run: false,
+                    changes: vec![format!("{n} connections back to automatic")],
+                    change_id: None,
+                }),
+            )
         }
         Request::RestoreInternet => {
             let n = crate::shaper::restore(state);
-            ResponseFrame::ok(f.id, Response::Action(otx_protocol::ActionResult { dry_run: false, changes: vec![format!("{n} rules removed")], change_id: None }))
+            ResponseFrame::ok(
+                f.id,
+                Response::Action(otx_protocol::ActionResult {
+                    dry_run: false,
+                    changes: vec![format!("{n} rules removed")],
+                    change_id: None,
+                }),
+            )
         }
     }
 }
@@ -253,7 +280,17 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let journal = Journal::open(dir.path()).unwrap();
         let core_dir = std::env::current_exe().unwrap().parent().unwrap().to_path_buf();
-        let state = Arc::new(CoreState::new(CoreMode::Console, dev, false, true, false, core_dir, dir.path().into(), 0, journal));
+        let state = Arc::new(CoreState::new(
+            CoreMode::Console,
+            dev,
+            false,
+            true,
+            false,
+            core_dir,
+            dir.path().into(),
+            0,
+            journal,
+        ));
         let name = format!(r"\\.\pipe\otx-gng-test-{}", random_hex(8));
         let (tx, rx) = watch::channel(false);
         let n = name.clone();
@@ -332,7 +369,10 @@ mod tests {
         // Claim a 2 MiB body: the Core must drop the connection without allocating it.
         c.write_all(&((2 * 1024 * 1024) as u32).to_le_bytes()).await.unwrap();
         let mut b = [0u8; 1];
-        let closed = matches!(tokio::time::timeout(Duration::from_secs(3), c.read(&mut b)).await, Ok(Ok(0)) | Ok(Err(_)));
+        let closed = matches!(
+            tokio::time::timeout(Duration::from_secs(3), c.read(&mut b)).await,
+            Ok(Ok(0)) | Ok(Err(_))
+        );
         assert!(closed, "connection should be closed after an oversized frame");
         let _ = stop.send(true);
     }

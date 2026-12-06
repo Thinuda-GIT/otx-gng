@@ -4,8 +4,8 @@ use otx_protocol::{SERVICE_DISPLAY_NAME, SERVICE_NAME};
 use std::ffi::OsString;
 use std::time::{Duration, Instant};
 use windows_service::service::{
-    ServiceAccess, ServiceAction, ServiceActionType, ServiceErrorControl, ServiceFailureActions,
-    ServiceFailureResetPeriod, ServiceInfo, ServiceStartType, ServiceState, ServiceType,
+    ServiceAccess, ServiceAction, ServiceActionType, ServiceErrorControl, ServiceFailureActions, ServiceFailureResetPeriod, ServiceInfo,
+    ServiceStartType, ServiceState, ServiceType,
 };
 use windows_service::service_manager::{ServiceManager, ServiceManagerAccess};
 
@@ -24,7 +24,10 @@ pub fn install() -> anyhow::Result<()> {
         account_name: None, // LocalSystem
         account_password: None,
     };
-    let svc = scm.create_service(&info, ServiceAccess::CHANGE_CONFIG | ServiceAccess::START | ServiceAccess::QUERY_STATUS)?;
+    let svc = scm.create_service(
+        &info,
+        ServiceAccess::CHANGE_CONFIG | ServiceAccess::START | ServiceAccess::QUERY_STATUS,
+    )?;
     svc.set_description("Applies and reverts OTX.GNG optimizations. Accepts only typed requests from the OTX.GNG app on this PC.")?;
     // Restart after a crash (the watchdog then reverts temporary changes on startup).
     svc.update_failure_actions(ServiceFailureActions {
@@ -32,9 +35,18 @@ pub fn install() -> anyhow::Result<()> {
         reboot_msg: None,
         command: None,
         actions: Some(vec![
-            ServiceAction { action_type: ServiceActionType::Restart, delay: Duration::from_secs(5) },
-            ServiceAction { action_type: ServiceActionType::Restart, delay: Duration::from_secs(30) },
-            ServiceAction { action_type: ServiceActionType::None, delay: Duration::default() },
+            ServiceAction {
+                action_type: ServiceActionType::Restart,
+                delay: Duration::from_secs(5),
+            },
+            ServiceAction {
+                action_type: ServiceActionType::Restart,
+                delay: Duration::from_secs(30),
+            },
+            ServiceAction {
+                action_type: ServiceActionType::None,
+                delay: Duration::default(),
+            },
         ]),
     })?;
     svc.start::<&str>(&[])?;
@@ -44,7 +56,10 @@ pub fn install() -> anyhow::Result<()> {
 
 pub fn uninstall() -> anyhow::Result<()> {
     let scm = ServiceManager::local_computer(None::<&str>, ServiceManagerAccess::CONNECT)?;
-    let svc = match scm.open_service(SERVICE_NAME, ServiceAccess::STOP | ServiceAccess::QUERY_STATUS | ServiceAccess::DELETE) {
+    let svc = match scm.open_service(
+        SERVICE_NAME,
+        ServiceAccess::STOP | ServiceAccess::QUERY_STATUS | ServiceAccess::DELETE,
+    ) {
         Ok(s) => s,
         Err(_) => {
             println!("{SERVICE_DISPLAY_NAME} is not installed.");

@@ -35,25 +35,58 @@ pub fn lookup(exe: &str) -> Option<&'static Knowledge> {
 /// Never ended, never re-prioritised, never trimmed: core Windows, security software, audio,
 /// GPU drivers, anti-cheat, and OTX.GNG's own Core.
 const PROTECTED: &[&str] = &[
-    "system", "registry", "memory compression", "idle", "secure system", "smss.exe", "csrss.exe", "wininit.exe",
-    "winlogon.exe", "services.exe", "lsass.exe", "lsaiso.exe", "svchost.exe", "dwm.exe", "audiodg.exe",
-    "fontdrvhost.exe", "msmpeng.exe", "nissrv.exe", "securityhealthservice.exe", "mssense.exe", "sgrmbroker.exe",
-    "tiworker.exe", "trustedinstaller.exe", "gamingservices.exe",
+    "system",
+    "registry",
+    "memory compression",
+    "idle",
+    "secure system",
+    "smss.exe",
+    "csrss.exe",
+    "wininit.exe",
+    "winlogon.exe",
+    "services.exe",
+    "lsass.exe",
+    "lsaiso.exe",
+    "svchost.exe",
+    "dwm.exe",
+    "audiodg.exe",
+    "fontdrvhost.exe",
+    "msmpeng.exe",
+    "nissrv.exe",
+    "securityhealthservice.exe",
+    "mssense.exe",
+    "sgrmbroker.exe",
+    "tiworker.exe",
+    "trustedinstaller.exe",
+    "gamingservices.exe",
     // GPU drivers
-    "nvdisplay.container.exe", "atiesrxx.exe", "atieclxx.exe", "amdfendrsr.exe", "igfxcuiservice.exe", "igfxem.exe",
+    "nvdisplay.container.exe",
+    "atiesrxx.exe",
+    "atieclxx.exe",
+    "amdfendrsr.exe",
+    "igfxcuiservice.exe",
+    "igfxem.exe",
     // anti-cheat
-    "vgc.exe", "vgtray.exe", "easyanticheat.exe", "easyanticheat_eos.exe", "beservice.exe", "beservice_x64.exe",
-    "faceit.exe", "faceitservice.exe", "esea.exe", "pnkbstra.exe", "pnkbstrb.exe", "xigncode.exe", "gameguard.exe",
+    "vgc.exe",
+    "vgtray.exe",
+    "easyanticheat.exe",
+    "easyanticheat_eos.exe",
+    "beservice.exe",
+    "beservice_x64.exe",
+    "faceit.exe",
+    "faceitservice.exe",
+    "esea.exe",
+    "pnkbstra.exe",
+    "pnkbstrb.exe",
+    "xigncode.exe",
+    "gameguard.exe",
     // OTX.GNG Core
     "otx-core.exe",
 ];
 
 pub fn is_protected(exe: &str) -> bool {
     let e = exe.to_ascii_lowercase();
-    PROTECTED.contains(&e.as_str())
-        || e.starts_with("easyanticheat")
-        || e.starts_with("beservice")
-        || e.contains("anticheat")
+    PROTECTED.contains(&e.as_str()) || e.starts_with("easyanticheat") || e.starts_with("beservice") || e.contains("anticheat")
 }
 
 pub fn category_of(exe: &str, session_id: u32, path: Option<&str>) -> ProcessCategory {
@@ -109,7 +142,10 @@ mod tests {
         assert!(k.len() > 80, "knowledge file should load ({} entries)", k.len());
         for (exe, e) in k {
             assert_eq!(exe, &exe.to_ascii_lowercase(), "keys must be lower-case");
-            assert!(["game", "launcher", "browser", "voice", "system", "background"].contains(&e.category.as_str()), "{exe}");
+            assert!(
+                ["game", "launcher", "browser", "voice", "system", "background"].contains(&e.category.as_str()),
+                "{exe}"
+            );
             assert!(["yes", "caution", "no"].contains(&e.safe.as_str()), "{exe}");
             // Anything protected must never be advertised as safe to close.
             if is_protected(exe) {
@@ -120,7 +156,17 @@ mod tests {
 
     #[test]
     fn protected_processes() {
-        for p in ["lsass.exe", "CSRSS.EXE", "svchost.exe", "audiodg.exe", "vgc.exe", "EasyAntiCheat_EOS.exe", "BEService_x64.exe", "otx-core.exe", "SomeGameAntiCheat.exe"] {
+        for p in [
+            "lsass.exe",
+            "CSRSS.EXE",
+            "svchost.exe",
+            "audiodg.exe",
+            "vgc.exe",
+            "EasyAntiCheat_EOS.exe",
+            "BEService_x64.exe",
+            "otx-core.exe",
+            "SomeGameAntiCheat.exe",
+        ] {
             assert!(is_protected(p), "{p}");
         }
         for p in ["chrome.exe", "Discord.exe", "steam.exe", "notepad.exe", "cs2.exe"] {
@@ -133,7 +179,10 @@ mod tests {
         assert_eq!(category_of("Chrome.exe", 1, None), ProcessCategory::Browser);
         assert_eq!(category_of("cs2.exe", 1, None), ProcessCategory::Game);
         assert_eq!(category_of("mystery.exe", 0, None), ProcessCategory::System);
-        assert_eq!(category_of("tool.exe", 1, Some(r"C:\Windows\System32\tool.exe")), ProcessCategory::System);
+        assert_eq!(
+            category_of("tool.exe", 1, Some(r"C:\Windows\System32\tool.exe")),
+            ProcessCategory::System
+        );
         assert_eq!(category_of("tool.exe", 1, Some(r"C:\Apps\tool.exe")), ProcessCategory::Background);
         assert_eq!(category_of("tool.exe", 1, None), ProcessCategory::Unknown);
         assert_eq!(safe_to_close("lsass.exe", ProcessCategory::System), SafeToClose::No);

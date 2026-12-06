@@ -41,10 +41,18 @@ pub fn resolve_v4(host: &str) -> Option<Ipv4Addr> {
 
 /// One ICMP echo. `source` binds the probe to an adapter's address (Multi Internet health checks).
 pub fn echo(target: Ipv4Addr, ttl: u8, payload: u16, dont_fragment: bool, timeout_ms: u32, source: Option<Ipv4Addr>) -> Reply {
-    let Ok(h) = (unsafe { IcmpCreateFile() }) else { return Reply::Timeout };
+    let Ok(h) = (unsafe { IcmpCreateFile() }) else {
+        return Reply::Timeout;
+    };
     let h = Icmp(h);
     let data = vec![0x4Fu8; payload as usize];
-    let opts = IP_OPTION_INFORMATION { Ttl: ttl, Tos: 0, Flags: if dont_fragment { IP_FLAG_DF as u8 } else { 0 }, OptionsSize: 0, OptionsData: std::ptr::null_mut() };
+    let opts = IP_OPTION_INFORMATION {
+        Ttl: ttl,
+        Tos: 0,
+        Flags: if dont_fragment { IP_FLAG_DF as u8 } else { 0 },
+        OptionsSize: 0,
+        OptionsData: std::ptr::null_mut(),
+    };
     let mut reply = vec![0u8; std::mem::size_of::<ICMP_ECHO_REPLY>() + payload as usize + 64];
     let t = Instant::now();
     let n = unsafe {
@@ -69,7 +77,11 @@ pub fn echo(target: Ipv4Addr, ttl: u8, payload: u16, dont_fragment: bool, timeou
     let r = unsafe { std::ptr::read_unaligned(reply.as_ptr() as *const ICMP_ECHO_REPLY) };
     let from = Ipv4Addr::from(r.Address.to_ne_bytes());
     // The API's RoundTripTime is whole milliseconds; prefer our own sub-ms timer, bounded by it.
-    let ms = if (r.RoundTripTime as f64) > elapsed { r.RoundTripTime as f64 } else { elapsed.max(r.RoundTripTime as f64) };
+    let ms = if (r.RoundTripTime as f64) > elapsed {
+        r.RoundTripTime as f64
+    } else {
+        elapsed.max(r.RoundTripTime as f64)
+    };
     match r.Status {
         IP_SUCCESS if n > 0 => Reply::Echo(ms),
         IP_TTL_EXPIRED_TRANSIT => Reply::Hop(from, ms),
@@ -110,14 +122,22 @@ pub fn stats(samples: &[Option<f64>]) -> Stats {
     } else {
         Some((sorted[sorted.len() / 2 - 1] + sorted[sorted.len() / 2]) / 2.0)
     };
-    let jitter = if ok.len() < 2 { 0.0 } else { ok.windows(2).map(|w| (w[1] - w[0]).abs()).sum::<f64>() / (ok.len() - 1) as f64 };
+    let jitter = if ok.len() < 2 {
+        0.0
+    } else {
+        ok.windows(2).map(|w| (w[1] - w[0]).abs()).sum::<f64>() / (ok.len() - 1) as f64
+    };
     let sent = samples.len() as u32;
     Stats {
         sent,
         received: ok.len() as u32,
         median_ms: median,
         jitter_ms: jitter,
-        loss_pct: if sent == 0 { 0.0 } else { 100.0 * (sent - ok.len() as u32) as f64 / sent as f64 },
+        loss_pct: if sent == 0 {
+            0.0
+        } else {
+            100.0 * (sent - ok.len() as u32) as f64 / sent as f64
+        },
         samples: ok,
     }
 }
@@ -202,7 +222,13 @@ pub fn traceroute(target: Ipv4Addr, max_hops: u8) -> Vec<HopResult> {
             segment = "isp";
             seen_public = out.iter().filter(|h| h.segment == "isp").count() >= 2;
         }
-        out.push(HopResult { n: ttl as u32, ip: ip.map(|a| a.to_string()), avg_ms: avg, loss_pct: 100.0 * (3 - times.len()) as f64 / 3.0, segment });
+        out.push(HopResult {
+            n: ttl as u32,
+            ip: ip.map(|a| a.to_string()),
+            avg_ms: avg,
+            loss_pct: 100.0 * (3 - times.len()) as f64 / 3.0,
+            segment,
+        });
         if reached {
             break;
         }
@@ -266,9 +292,19 @@ mod tests {
     fn live_probes() {
         let t = resolve_v4("1.1.1.1").unwrap();
         let s = ping_series(t, 5, Duration::from_millis(200));
-        println!("ping 1.1.1.1: {:?} ms median, jitter {:.1}, loss {}%", s.median_ms, s.jitter_ms, s.loss_pct);
+        println!(
+            "ping 1.1.1.1: {:?} ms median, jitter {:.1}, loss {}%",
+            s.median_ms, s.jitter_ms, s.loss_pct
+        );
         for h in traceroute(t, 20) {
-            println!("{:>2} {:<16} {:>7} {:>4}% {}", h.n, h.ip.clone().unwrap_or("*".into()), h.avg_ms.map(|m| format!("{m:.1}")).unwrap_or("-".into()), h.loss_pct, h.segment);
+            println!(
+                "{:>2} {:<16} {:>7} {:>4}% {}",
+                h.n,
+                h.ip.clone().unwrap_or("*".into()),
+                h.avg_ms.map(|m| format!("{m:.1}")).unwrap_or("-".into()),
+                h.loss_pct,
+                h.segment
+            );
         }
         println!("path MTU to 1.1.1.1: {:?}", path_mtu(t));
     }

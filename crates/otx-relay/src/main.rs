@@ -25,7 +25,10 @@ fn read_lines(path: &str) -> Result<Vec<String>, String> {
 }
 
 fn config(args: &[String]) -> Result<Config, String> {
-    let listen = arg(args, "--listen").unwrap_or_else(|| "0.0.0.0:51888".into()).parse().map_err(|e| format!("--listen: {e}"))?;
+    let listen = arg(args, "--listen")
+        .unwrap_or_else(|| "0.0.0.0:51888".into())
+        .parse()
+        .map_err(|e| format!("--listen: {e}"))?;
     let mut clients = HashMap::new();
     for l in read_lines(&arg(args, "--clients").ok_or("--clients <file> is required")?)? {
         let (id, tok) = l.split_once(char::is_whitespace).ok_or_else(|| format!("bad client line: {l}"))?;
@@ -45,7 +48,13 @@ fn config(args: &[String]) -> Result<Config, String> {
     }
     let pps = arg(args, "--pps").and_then(|v| v.parse().ok()).unwrap_or(2000.0);
     let bps = arg(args, "--bps").and_then(|v| v.parse().ok()).unwrap_or(2_000_000.0);
-    Ok(Config { listen, clients, allow, packets_per_s: pps, bytes_per_s: bps })
+    Ok(Config {
+        listen,
+        clients,
+        allow,
+        packets_per_s: pps,
+        bytes_per_s: bps,
+    })
 }
 
 #[tokio::main]
@@ -58,7 +67,12 @@ async fn main() {
             std::process::exit(2);
         }
     };
-    println!("OTX Relay listening on {} for {} client(s), {} allowed range(s)", cfg.listen, cfg.clients.len(), cfg.allow.len());
+    println!(
+        "OTX Relay listening on {} for {} client(s), {} allowed range(s)",
+        cfg.listen,
+        cfg.clients.len(),
+        cfg.allow.len()
+    );
     let relay = match Relay::bind(cfg).await {
         Ok(r) => r,
         Err(e) => {

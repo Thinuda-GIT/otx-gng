@@ -69,8 +69,16 @@ fn random_label(seed: u64) -> String {
 }
 
 pub fn benchmark(server: IpAddr, samples: u32, timeout: Duration) -> Bench {
-    let bind: SocketAddr = if server.is_ipv4() { "0.0.0.0:0".parse().expect("valid") } else { "[::]:0".parse().expect("valid") };
-    let mut b = Bench { server, samples: Vec::new(), failures: 0 };
+    let bind: SocketAddr = if server.is_ipv4() {
+        "0.0.0.0:0".parse().expect("valid")
+    } else {
+        "[::]:0".parse().expect("valid")
+    };
+    let mut b = Bench {
+        server,
+        samples: Vec::new(),
+        failures: 0,
+    };
     let Ok(sock) = UdpSocket::bind(bind) else {
         b.failures = samples;
         return b;
@@ -129,7 +137,11 @@ mod tests {
 
     #[test]
     fn statistics() {
-        let b = Bench { server: "1.1.1.1".parse().unwrap(), samples: vec![10.0, 30.0, 20.0], failures: 0 };
+        let b = Bench {
+            server: "1.1.1.1".parse().unwrap(),
+            samples: vec![10.0, 30.0, 20.0],
+            failures: 0,
+        };
         assert_eq!(b.median(), Some(20.0));
         assert!((b.jitter() - 8.165).abs() < 0.01);
     }

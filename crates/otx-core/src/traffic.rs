@@ -44,7 +44,9 @@ fn callback(record: &EventRecord, locator: &SchemaLocator) {
     let Ok(pid) = p.try_parse::<u32>("PID") else { return };
     let size = p.try_parse::<u32>("size").unwrap_or(0) as u64;
     let remote = if record.event_id() < 26 || (42..58).contains(&record.event_id()) {
-        p.try_parse::<u32>("daddr").ok().map(|a| IpAddr::V4(Ipv4Addr::from(u32::from_be(a))))
+        p.try_parse::<u32>("daddr")
+            .ok()
+            .map(|a| IpAddr::V4(Ipv4Addr::from(u32::from_be(a))))
     } else {
         None
     };
@@ -67,7 +69,11 @@ fn callback(record: &EventRecord, locator: &SchemaLocator) {
 pub fn ensure_started() -> Result<(), String> {
     match TRACE.get_or_init(|| {
         let provider = Provider::by_guid(KERNEL_NETWORK).add_callback(callback).build();
-        UserTrace::new().enable(provider).start_and_process().map(Mutex::new).map_err(|e| format!("could not start network tracing: {e:?}"))
+        UserTrace::new()
+            .enable(provider)
+            .start_and_process()
+            .map(Mutex::new)
+            .map_err(|e| format!("could not start network tracing: {e:?}"))
     }) {
         Ok(_) => Ok(()),
         Err(e) => Err(e.clone()),

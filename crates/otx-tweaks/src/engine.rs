@@ -81,14 +81,22 @@ fn check_scope(m: &Manifest, sys: &dyn Sys) -> Result<(), String> {
 
 pub fn check(m: &Manifest, sys: &dyn Sys) -> Status {
     if let Some(r) = &m.unsupported {
-        return Status { state: State::Unsupported, reason: Some(r.clone()) };
+        return Status {
+            state: State::Unsupported,
+            reason: Some(r.clone()),
+        };
     }
     let mut applied = 0;
     for op in &m.ops {
         match op_applied(sys, op) {
             Ok(true) => applied += 1,
             Ok(false) => {}
-            Err(e) => return Status { state: State::Unsupported, reason: Some(format!("Not available on this PC: {e}.")) },
+            Err(e) => {
+                return Status {
+                    state: State::Unsupported,
+                    reason: Some(format!("Not available on this PC: {e}.")),
+                }
+            }
         }
     }
     let state = if applied == m.ops.len() {
@@ -106,18 +114,35 @@ fn snapshot(sys: &dyn Sys, op: &Op) -> Result<Prev, String> {
     Ok(match op {
         Op::Reg { root, key, name, .. } => {
             let key = expand(sys, key)?;
-            Prev::Reg { root: *root, value: sys.reg_get(*root, &key, name)?, key, name: name.clone() }
+            Prev::Reg {
+                root: *root,
+                value: sys.reg_get(*root, &key, name)?,
+                key,
+                name: name.clone(),
+            }
         }
         Op::Service { name, .. } => Prev::Service {
             name: name.clone(),
-            start: sys.service_start(name)?.ok_or_else(|| format!("the {name} service is not installed"))?,
+            start: sys
+                .service_start(name)?
+                .ok_or_else(|| format!("the {name} service is not installed"))?,
         },
         Op::PowerAc { subgroup, setting, .. } => {
             let scheme = sys.active_scheme()?;
-            Prev::PowerAc { value: sys.power_ac(&scheme, subgroup, setting)?, scheme, subgroup: subgroup.clone(), setting: setting.clone() }
+            Prev::PowerAc {
+                value: sys.power_ac(&scheme, subgroup, setting)?,
+                scheme,
+                subgroup: subgroup.clone(),
+                setting: setting.clone(),
+            }
         }
-        Op::PerformanceScheme => Prev::Scheme { scheme: sys.active_scheme()? },
-        Op::Spi { setting, .. } => Prev::Spi { setting: *setting, value: sys.spi_get(*setting)? },
+        Op::PerformanceScheme => Prev::Scheme {
+            scheme: sys.active_scheme()?,
+        },
+        Op::Spi { setting, .. } => Prev::Spi {
+            setting: *setting,
+            value: sys.spi_get(*setting)?,
+        },
     })
 }
 
@@ -161,10 +186,25 @@ fn write(sys: &dyn Sys, op: &Op, prev: &Prev) -> Result<(), String> {
 /// Restores one snapshot.
 pub fn restore(sys: &dyn Sys, prev: &Prev) -> Result<(), String> {
     match prev {
-        Prev::Reg { root, key, name, value: Some(v) } => sys.reg_set(*root, key, name, v),
-        Prev::Reg { root, key, name, value: None } => sys.reg_delete(*root, key, name),
+        Prev::Reg {
+            root,
+            key,
+            name,
+            value: Some(v),
+        } => sys.reg_set(*root, key, name, v),
+        Prev::Reg {
+            root,
+            key,
+            name,
+            value: None,
+        } => sys.reg_delete(*root, key, name),
         Prev::Service { name, start } => sys.set_service_start(name, *start),
-        Prev::PowerAc { scheme, subgroup, setting, value } => sys.set_power_ac(scheme, subgroup, setting, *value),
+        Prev::PowerAc {
+            scheme,
+            subgroup,
+            setting,
+            value,
+        } => sys.set_power_ac(scheme, subgroup, setting, *value),
         Prev::Scheme { scheme } => sys.set_active_scheme(scheme),
         Prev::Spi { setting, value } => sys.spi_set(*setting, value),
     }

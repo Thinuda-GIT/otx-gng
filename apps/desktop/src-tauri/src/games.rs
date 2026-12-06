@@ -22,7 +22,15 @@ pub async fn games_scan(state: tauri::State<'_, AppState>) -> Result<Vec<Detecte
 }
 
 fn game(state: &AppState, id: &str) -> Result<DetectedGame, String> {
-    state.library.games.lock().unwrap_or_else(|p| p.into_inner()).iter().find(|g| g.id == id).cloned().ok_or_else(|| "Unknown game; rescan the Library.".to_string())
+    state
+        .library
+        .games
+        .lock()
+        .unwrap_or_else(|p| p.into_inner())
+        .iter()
+        .find(|g| g.id == id)
+        .cloned()
+        .ok_or_else(|| "Unknown game; rescan the Library.".to_string())
 }
 
 /// Starts a library game through its launcher (or its exe). Only launcher URIs OTX.GNG built
@@ -35,19 +43,32 @@ pub async fn game_launch(state: tauri::State<'_, AppState>, id: String) -> Resul
     match g.launch.as_deref() {
         Some(uri) if uri.starts_with("steam://rungameid/") || uri.starts_with("com.epicgames.launcher://apps/") => {
             // explorer.exe hands registered URI schemes to their launcher.
-            std::process::Command::new("explorer.exe").arg(uri).creation_flags(CREATE_NO_WINDOW).spawn().map_err(|e| e.to_string())?;
+            std::process::Command::new("explorer.exe")
+                .arg(uri)
+                .creation_flags(CREATE_NO_WINDOW)
+                .spawn()
+                .map_err(|e| e.to_string())?;
         }
         Some(riot) if riot.contains("|--launch-product=") => {
             let (client, args) = riot.split_once('|').ok_or("bad Riot launch data")?;
             if !client.to_ascii_lowercase().ends_with("riotclientservices.exe") || !Path::new(client).is_file() {
                 return Err("Riot Client not found".into());
             }
-            std::process::Command::new(client).args(args.split_whitespace()).spawn().map_err(|e| e.to_string())?;
+            std::process::Command::new(client)
+                .args(args.split_whitespace())
+                .spawn()
+                .map_err(|e| e.to_string())?;
         }
         _ => {
-            let exe = g.exe.as_deref().ok_or("This game's executable was not found; start it from its launcher.")?;
+            let exe = g
+                .exe
+                .as_deref()
+                .ok_or("This game's executable was not found; start it from its launcher.")?;
             let path = otx_games::find_exe_path(Path::new(&g.install_path), exe).ok_or("Executable not found in the install folder.")?;
-            std::process::Command::new(&path).current_dir(path.parent().unwrap_or(Path::new("."))).spawn().map_err(|e| e.to_string())?;
+            std::process::Command::new(&path)
+                .current_dir(path.parent().unwrap_or(Path::new(".")))
+                .spawn()
+                .map_err(|e| e.to_string())?;
         }
     }
     Ok(())
@@ -79,11 +100,20 @@ pub async fn games_running(state: tauri::State<'_, AppState>) -> Result<Vec<Runn
             let n = p.name.to_ascii_lowercase();
             // Library games first, then known games from the offline knowledge file.
             let id = lib.iter().find(|(_, e)| *e == n).map(|(id, _)| id.clone()).or_else(|| {
-                otx_monitor::policy::lookup(&n).filter(|k| k.category == "game").map(|_| format!("known:{n}"))
+                otx_monitor::policy::lookup(&n)
+                    .filter(|k| k.category == "game")
+                    .map(|_| format!("known:{n}"))
             });
             if let Some(game_id) = id {
                 if !out.iter().any(|r: &RunningGame| r.game_id == game_id) {
-                    out.push(RunningGame { game_id, exe: p.name.clone(), process: ProcessRef { pid: p.pid, create_time: p.create_time } });
+                    out.push(RunningGame {
+                        game_id,
+                        exe: p.name.clone(),
+                        process: ProcessRef {
+                            pid: p.pid,
+                            create_time: p.create_time,
+                        },
+                    });
                 }
             }
         }
@@ -106,15 +136,33 @@ pub async fn game_settings(state: tauri::State<'_, AppState>, id: String, gpu: u
         let gpu_ops = if gpu == 0 {
             vec![]
         } else {
-            vec![Op::Reg { root: Root::Hkcu, key: r"Software\Microsoft\DirectX\UserGpuPreferences".into(), name: p.clone(), value: RegValue::Sz(format!("GpuPreference={};", gpu.min(2))) }]
+            vec![Op::Reg {
+                root: Root::Hkcu,
+                key: r"Software\Microsoft\DirectX\UserGpuPreferences".into(),
+                name: p.clone(),
+                value: RegValue::Sz(format!("GpuPreference={};", gpu.min(2))),
+            }]
         };
-        changes.extend(crate::boost::set_user_ops(&format!("game-gpu:{id}"), &format!("{}: GPU preference", g.name), gpu_ops)?);
+        changes.extend(crate::boost::set_user_ops(
+            &format!("game-gpu:{id}"),
+            &format!("{}: GPU preference", g.name),
+            gpu_ops,
+        )?);
         let fso_ops = if fso_off {
-            vec![Op::Reg { root: Root::Hkcu, key: r"Software\Microsoft\Windows NT\CurrentVersion\AppCompatFlags\Layers".into(), name: p, value: RegValue::Sz("~ DISABLEDXMAXIMIZEDWINDOWEDMODE".into()) }]
+            vec![Op::Reg {
+                root: Root::Hkcu,
+                key: r"Software\Microsoft\Windows NT\CurrentVersion\AppCompatFlags\Layers".into(),
+                name: p,
+                value: RegValue::Sz("~ DISABLEDXMAXIMIZEDWINDOWEDMODE".into()),
+            }]
         } else {
             vec![]
         };
-        changes.extend(crate::boost::set_user_ops(&format!("game-fso:{id}"), &format!("{}: fullscreen optimizations off", g.name), fso_ops)?);
+        changes.extend(crate::boost::set_user_ops(
+            &format!("game-fso:{id}"),
+            &format!("{}: fullscreen optimizations off", g.name),
+            fso_ops,
+        )?);
         Ok(changes)
     })
     .await
@@ -122,11 +170,18 @@ pub async fn game_settings(state: tauri::State<'_, AppState>, id: String, gpu: u
 }
 
 #[tauri::command]
-pub async fn session_start(state: tauri::State<'_, AppState>, game: Option<ProcessRef>, profile: SessionProfile, dry_run: bool) -> Result<SessionReport, String> {
+pub async fn session_start(
+    state: tauri::State<'_, AppState>,
+    game: Option<ProcessRef>,
+    profile: SessionProfile,
+    dry_run: bool,
+) -> Result<SessionReport, String> {
     match state.core.call(Request::StartSession { game, profile, dry_run }).await {
         Ok(Response::Session(r)) => Ok(r),
         Ok(_) => Err("unexpected reply from the Core".into()),
-        Err(e) if e.link != otx_protocol::CoreLink::Connected => Err("Game Mode needs the OTX.GNG Core service, which is not running.".into()),
+        Err(e) if e.link != otx_protocol::CoreLink::Connected => {
+            Err("Game Mode needs the OTX.GNG Core service, which is not running.".into())
+        }
         Err(e) => Err(e.message),
     }
 }

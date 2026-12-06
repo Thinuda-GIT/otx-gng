@@ -2,21 +2,18 @@
 
 use std::path::{Path, PathBuf};
 use windows::core::{BOOL, HSTRING, PWSTR};
-use windows::Win32::Foundation::{CloseHandle, HANDLE, HLOCAL, LocalFree};
+use windows::Win32::Foundation::{CloseHandle, LocalFree, HANDLE, HLOCAL};
 use windows::Win32::Security::Authorization::{
-    ConvertSidToStringSidW, ConvertStringSecurityDescriptorToSecurityDescriptorW, SetNamedSecurityInfoW,
-    SDDL_REVISION_1, SE_FILE_OBJECT,
+    ConvertSidToStringSidW, ConvertStringSecurityDescriptorToSecurityDescriptorW, SetNamedSecurityInfoW, SDDL_REVISION_1, SE_FILE_OBJECT,
 };
 use windows::Win32::Security::{
     GetSecurityDescriptorDacl, GetTokenInformation, TokenElevation, TokenUser, ACL, DACL_SECURITY_INFORMATION,
-    PROTECTED_DACL_SECURITY_INFORMATION, PSECURITY_DESCRIPTOR, SECURITY_ATTRIBUTES, TOKEN_ELEVATION, TOKEN_QUERY,
-    TOKEN_USER,
+    PROTECTED_DACL_SECURITY_INFORMATION, PSECURITY_DESCRIPTOR, SECURITY_ATTRIBUTES, TOKEN_ELEVATION, TOKEN_QUERY, TOKEN_USER,
 };
 use windows::Win32::System::Pipes::GetNamedPipeClientProcessId;
 use windows::Win32::System::RemoteDesktop::ProcessIdToSessionId;
 use windows::Win32::System::Threading::{
-    GetCurrentProcess, OpenProcess, OpenProcessToken, QueryFullProcessImageNameW, PROCESS_NAME_WIN32,
-    PROCESS_QUERY_LIMITED_INFORMATION,
+    GetCurrentProcess, OpenProcess, OpenProcessToken, QueryFullProcessImageNameW, PROCESS_NAME_WIN32, PROCESS_QUERY_LIMITED_INFORMATION,
 };
 
 /// Pipe DACL:
@@ -139,7 +136,12 @@ pub fn identify_process(pid: u32) -> anyhow::Result<ProcessIdentity> {
     unsafe {
         let _ = LocalFree(Some(HLOCAL(sid_str.0.cast())));
     }
-    Ok(ProcessIdentity { pid, session_id, image, user_sid })
+    Ok(ProcessIdentity {
+        pid,
+        session_id,
+        image,
+        user_sid,
+    })
 }
 
 pub fn pipe_client_pid(pipe: HANDLE) -> anyhow::Result<u32> {
@@ -203,7 +205,9 @@ trait EqIgnoreCase {
 }
 impl EqIgnoreCase for Path {
     fn eq_ignore_case(&self, other: &Path) -> bool {
-        self.to_string_lossy().trim_end_matches('\\').eq_ignore_ascii_case(other.to_string_lossy().trim_end_matches('\\'))
+        self.to_string_lossy()
+            .trim_end_matches('\\')
+            .eq_ignore_ascii_case(other.to_string_lossy().trim_end_matches('\\'))
     }
 }
 
@@ -212,7 +216,12 @@ mod tests {
     use super::*;
 
     fn id(session: u32, image: &str) -> ProcessIdentity {
-        ProcessIdentity { pid: 1, session_id: session, image: image.into(), user_sid: "S-1-5-21-1".into() }
+        ProcessIdentity {
+            pid: 1,
+            session_id: session,
+            image: image.into(),
+            user_sid: "S-1-5-21-1".into(),
+        }
     }
 
     #[test]

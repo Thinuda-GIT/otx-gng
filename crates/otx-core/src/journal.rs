@@ -75,10 +75,17 @@ impl Reverter for SystemReverter {
             RevertOp::ProcessPriority { target, level } => crate::process::revert_priority(*target, *level),
             RevertOp::ProcessEfficiency { target, control, state } => crate::process::revert_efficiency(*target, *control, *state),
             RevertOp::MemoryPriority { targets } => crate::ram::restore_memory_priority(targets),
-            RevertOp::Tweak { prev, .. } => otx_tweaks::revert(&otx_tweaks::win::WinSys { scope: otx_tweaks::Scope::Machine }, prev),
+            RevertOp::Tweak { prev, .. } => otx_tweaks::revert(
+                &otx_tweaks::win::WinSys {
+                    scope: otx_tweaks::Scope::Machine,
+                },
+                prev,
+            ),
             RevertOp::FirewallRule { name } => crate::shaper::remove_rule(name),
             RevertOp::QosPolicy { exe } => crate::shaper::remove_qos(exe),
-            RevertOp::InterfaceMetric { luid, automatic, metric } => crate::netif::set(luid.parse().map_err(|_| "bad luid".to_string())?, *automatic, *metric),
+            RevertOp::InterfaceMetric { luid, automatic, metric } => {
+                crate::netif::set(luid.parse().map_err(|_| "bad luid".to_string())?, *automatic, *metric)
+            }
             RevertOp::Dns { adapter, v4, v6 } => {
                 crate::dns::set(adapter, false, v4)?;
                 let _ = crate::dns::set(adapter, true, v6);
@@ -184,7 +191,14 @@ mod tests {
     }
 
     fn entry(id: &str, temporary: bool) -> Entry {
-        Entry { id: id.into(), created_unix: 0, title: id.into(), detail: String::new(), temporary, revert: RevertOp::Marker { note: id.into() } }
+        Entry {
+            id: id.into(),
+            created_unix: 0,
+            title: id.into(),
+            detail: String::new(),
+            temporary,
+            revert: RevertOp::Marker { note: id.into() },
+        }
     }
 
     #[test]
@@ -211,7 +225,11 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let mut j = Journal::open(dir.path()).unwrap();
         j.record(entry("ok", true)).unwrap();
-        j.record(Entry { revert: RevertOp::Marker { note: "fail".into() }, ..entry("fail", true) }).unwrap();
+        j.record(Entry {
+            revert: RevertOp::Marker { note: "fail".into() },
+            ..entry("fail", true)
+        })
+        .unwrap();
         let (ok, failed) = j.revert_where(&Rec(RefCell::new(vec![]), true), |_| true).unwrap();
         assert_eq!((ok, failed), (1, 1));
         assert_eq!(j.entries()[0].id, "fail");

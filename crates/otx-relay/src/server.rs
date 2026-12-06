@@ -48,7 +48,13 @@ pub struct Relay {
 impl Relay {
     pub async fn bind(cfg: Config) -> std::io::Result<Arc<Self>> {
         let socket = Arc::new(UdpSocket::bind(cfg.listen).await?);
-        Ok(Arc::new(Self { socket, cfg, clients: Mutex::new(HashMap::new()), stats: Mutex::new(Stats::default()), ping_bucket: Mutex::new(Bucket::new(200.0, 400.0)) }))
+        Ok(Arc::new(Self {
+            socket,
+            cfg,
+            clients: Mutex::new(HashMap::new()),
+            stats: Mutex::new(Stats::default()),
+            ping_bucket: Mutex::new(Bucket::new(200.0, 400.0)),
+        }))
     }
 
     pub fn local_addr(&self) -> std::io::Result<SocketAddr> {
@@ -135,7 +141,9 @@ impl Relay {
                     s.clone()
                 }
                 None => {
-                    let Ok(s) = UdpSocket::bind("0.0.0.0:0").await.map(Arc::new) else { return };
+                    let Ok(s) = UdpSocket::bind("0.0.0.0:0").await.map(Arc::new) else {
+                        return;
+                    };
                     cl.upstream.insert(f.dest, (s.clone(), Instant::now()));
                     self.spawn_return_path(id, f.dest, s.clone());
                     s
@@ -158,7 +166,13 @@ impl Relay {
                 if src != SocketAddr::V4(dest) {
                     continue; // only the server this socket was opened for
                 }
-                let paths: Vec<SocketAddr> = me.clients.lock().await.get(&id).map(|c| c.paths.iter().map(|(a, _)| *a).collect()).unwrap_or_default();
+                let paths: Vec<SocketAddr> = me
+                    .clients
+                    .lock()
+                    .await
+                    .get(&id)
+                    .map(|c| c.paths.iter().map(|(a, _)| *a).collect())
+                    .unwrap_or_default();
                 if paths.is_empty() {
                     return;
                 }
@@ -192,7 +206,13 @@ mod tests {
         });
         let mut clients = HashMap::new();
         clients.insert(7u64, b"tok".to_vec());
-        let cfg = Config { listen: "127.0.0.1:0".parse().unwrap(), clients, allow: vec![Cidr::parse(allow).unwrap()], packets_per_s: 1000.0, bytes_per_s: 1e6 };
+        let cfg = Config {
+            listen: "127.0.0.1:0".parse().unwrap(),
+            clients,
+            allow: vec![Cidr::parse(allow).unwrap()],
+            packets_per_s: 1000.0,
+            bytes_per_s: 1e6,
+        };
         let relay = Relay::bind(cfg).await.unwrap();
         let addr = relay.local_addr().unwrap();
         tokio::spawn(relay.clone().run());
@@ -202,13 +222,22 @@ mod tests {
 
     async fn recv(s: &UdpSocket) -> Option<Vec<u8>> {
         let mut b = [0u8; 2048];
-        tokio::time::timeout(Duration::from_millis(500), s.recv_from(&mut b)).await.ok().and_then(|r| r.ok()).map(|(n, _)| b[..n].to_vec())
+        tokio::time::timeout(Duration::from_millis(500), s.recv_from(&mut b))
+            .await
+            .ok()
+            .and_then(|r| r.ok())
+            .map(|(n, _)| b[..n].to_vec())
     }
 
     #[tokio::test]
     async fn relays_to_allowed_servers_with_auth_and_dedup() {
         let (relay, addr, client, game) = setup("127.0.0.0/8").await;
-        let f = DataFrame { client_id: 7, seq: 1, dest: game, payload: b"move".to_vec() };
+        let f = DataFrame {
+            client_id: 7,
+            seq: 1,
+            dest: game,
+            payload: b"move".to_vec(),
+        };
         // Send the same packet twice (dual path): the server must see it once.
         client.send_to(&encode_data(b"tok", &f), addr).await.unwrap();
         client.send_to(&encode_data(b"tok", &f), addr).await.unwrap();
@@ -219,7 +248,10 @@ mod tests {
         assert_eq!((s.forwarded, s.dropped_dup), (1, 1));
 
         // Wrong token: dropped.
-        client.send_to(&encode_data(b"bad", &DataFrame { seq: 2, ..f.clone() }), addr).await.unwrap();
+        client
+            .send_to(&encode_data(b"bad", &DataFrame { seq: 2, ..f.clone() }), addr)
+            .await
+            .unwrap();
         assert!(recv(&client).await.is_none());
         // Ping is echoed.
         let ping = [b"OTXP".as_slice(), &[1, 2, 3, 4, 5, 6, 7, 8]].concat();
@@ -231,7 +263,12 @@ mod tests {
     #[tokio::test]
     async fn never_an_open_proxy() {
         let (relay, addr, client, game) = setup("203.0.113.0/24").await; // game (127.0.0.1) not allowed
-        let f = DataFrame { client_id: 7, seq: 1, dest: game, payload: b"x".to_vec() };
+        let f = DataFrame {
+            client_id: 7,
+            seq: 1,
+            dest: game,
+            payload: b"x".to_vec(),
+        };
         client.send_to(&encode_data(b"tok", &f), addr).await.unwrap();
         assert!(recv(&client).await.is_none());
         assert_eq!(relay.stats.lock().await.dropped_dest, 1);

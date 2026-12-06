@@ -142,7 +142,11 @@ pub fn image_nt_path(pid: u32) -> Option<String> {
         let mut buf = vec![0u16; cap as usize / 2];
         let mut info = SystemProcessIdInformation {
             process_id: pid as usize,
-            image_name: UNICODE_STRING { Length: 0, MaximumLength: cap, Buffer: windows::core::PWSTR(buf.as_mut_ptr()) },
+            image_name: UNICODE_STRING {
+                Length: 0,
+                MaximumLength: cap,
+                Buffer: windows::core::PWSTR(buf.as_mut_ptr()),
+            },
         };
         let st = unsafe {
             NtQuerySystemInformation(
@@ -179,7 +183,10 @@ pub fn processor_times() -> windows::core::Result<Vec<(u64, u64, u64)>> {
         .ok()?;
     }
     let count = ret as usize / std::mem::size_of::<SYSTEM_PROCESSOR_PERFORMANCE_INFORMATION>();
-    Ok(buf[..count].iter().map(|p| (p.IdleTime as u64, p.KernelTime as u64, p.UserTime as u64)).collect())
+    Ok(buf[..count]
+        .iter()
+        .map(|p| (p.IdleTime as u64, p.KernelTime as u64, p.UserTime as u64))
+        .collect())
 }
 
 #[cfg(test)]
@@ -216,7 +223,7 @@ mod tests {
         assert!(p.name.to_ascii_lowercase().ends_with(".exe"));
         assert!(p.create_time > 130_000_000_000_000_000, "FILETIME after 2012");
         assert!(p.private_ws > 0 && p.working_set >= p.private_ws);
-        assert!(processor_times().unwrap().len() >= 1);
+        assert!(!processor_times().unwrap().is_empty());
     }
 
     #[test]
