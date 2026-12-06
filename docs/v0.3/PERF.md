@@ -1,0 +1,32 @@
+# OTX.GNG performance budgets (Part 8)
+
+Method rules: measure on the same PC with the same method each time; release builds only; read-only on the
+development PC. "Private" = private bytes summed over `otx-gng.exe` and all of its WebView2 child processes.
+
+| Metric | Target | Before (v0.2.0) | After Step 2 | After Step 19 |
+|---|---|---|---|---|
+| Window open on Home, idle — private memory (app + WebView2) | ≤ 150 MB | 164 MB (369 MB working set) ¹ | | |
+| Tray mode | ≤ 6 MB | 5 MB private, 26 MB working set, 1 process ¹ | | |
+| Core CPU idle (no window, no game) | ≤ 0.5% of one core (5-min avg) | 0.000% of one core over 60 s ² | | |
+| Core memory idle | (report) | 6.1 MB private, 13.0 MB working set ² | | |
+| Core CPU in a game session (recorder + frame capture) | ≤ 1.5% of one core | not measured (no recorder in v0.2.0) — CI test game in Step 5 | | |
+| UI CPU visible and idle | ≤ 2% of one core | 0.05% of total CPU ≈ 0.6% of one core ¹ | | |
+| Cold start to interactive | ≤ 2 s | not measured — to be measured in CI (Playwright + timing) | | |
+| Page switch | ≤ 150 ms | not measured — Playwright in Step 3 | | |
+| Mini HUD | ≤ 10 MB, ≤ 0.5% core | n/a (new) | | |
+| Installer size | ≤ 10 MB without DB-IP | 2.50 MB (2,500,968 bytes) ² | | |
+
+¹ Measured 2026-11-16 on this PC with the v0.2 release build (PROGRESS.md v0.2 "Measured on this PC"):
+`Get-Process` private bytes / working set of `otx-gng` + `msedgewebview2` children, CPU from
+`TotalProcessorTime` deltas over 60 s. Not re-measured in Step 0 because launching the installed app could start
+automatic actions on the development PC (rule 2.6); Step 2 re-measures with the same method in dry-run.
+
+² Measured 2026-12-06, installed service `OTXGNGCore` (build `459e7f0`), `TotalProcessorTime` delta over 60 s,
+12 logical cores, no window, no game.
+
+## Method details
+
+- **Memory:** `Get-CimInstance Win32_Process` to find children of `otx-gng.exe`; sum `PrivatePageCount`.
+- **CPU:** `(Δ TotalProcessorTime ms) / (duration ms) × 100` = % of one logical core.
+- **Cold start:** time from process start to the Home page's `data-ready` marker (Step 3 adds it).
+- **Page switch:** Playwright, click sidebar item → next page's ready marker, median of 20.

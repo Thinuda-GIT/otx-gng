@@ -1,0 +1,133 @@
+# OTX.GNG v0.3.0 — progress
+
+Spec: [MASTER_PROMPT.md](MASTER_PROMPT.md). Branch: `release/v0.3`. Baseline: `459e7f0`.
+Legend: `[ ]` not started · `[~]` in progress · `[x]` done · `[-]` Not available (reason in app + docs).
+Resume rule: re-read `CLAUDE.md`, the master prompt and this file, then continue at the first unchecked item.
+
+## Step 0 — Read, audit and measure
+- [x] Branch `release/v0.3`, master prompt committed (2500128)
+- [x] Baseline quality gate run, counts recorded (AUDIT.md §1)
+- [x] AUDIT.md: architecture map, feature map (100% of CURRENT_FEATURES.md), findings, dependency/licence inventory
+- [x] PERF.md "Before" column
+- [x] CLAUDE.md, PROGRESS.md, DECISIONS.md, NEEDS_YOU.md; .gitignore checked
+
+## Step 1 — Foundations and hardening
+- [ ] 1.1 System layer traits (registry, services, power, firewall, QoS, process, WMI, PDH, ETW ctl, display, BCD, WLAN, tasks) + fakes
+- [ ] 1.2 Tweak registry v2 (Tweak Cards with detect/plan/apply/verify/revert) for all v0.2.0 tweaks
+- [ ] 1.3 Journal v2 (schema version, checksums, scopes, migration from v0.2.0, fault-injection property tests)
+- [ ] 1.4 Change classes + uninstall policy (session/persistent/repair/user_choice)
+- [ ] 1.5 Session lifecycle (end, sign-out, PRESHUTDOWN, start/resume recovery)
+- [ ] 1.6 Core security (3.5): data-dir ACL, privilege drop (no SeDebugPrivilege) + test, System32 absolute paths, log rotation/redaction
+- [ ] 1.7 IPC v2 (versioned handshake, deny_unknown_fields, rate limits, repair UI on mismatch)
+- [ ] 1.8 ProcessAccess wrapper + forbidden-rights test + CI grep for direct OpenProcess
+- [ ] 1.9 Data files with JSON Schemas: processes (≈200), protected, anticheat, games, services_pausable, updaters
+- [ ] 1.10 Restore points: System Protection off / frequency limit handled honestly
+- [ ] Step 1 independent review (2.10)
+
+## Step 2 — Make OTX lighter
+- [ ] Core sampling states (idle event-driven / window 1 s / session), shared snapshot, ETW on demand, below-normal samplers
+- [ ] Core self-metrics on Settings → Core service
+- [ ] UI: code-split pages, bundle budget, canvas charts, virtualized tables, one render per tick
+- [ ] Hidden window: stop subscriptions/timers/animations, WebView2 memory target low (guarded)
+- [ ] Game session UI limits; local subset fonts
+- [ ] PERF.md "After" (Step 2)
+
+## Step 3 — Neon Glass 2.0
+- [ ] Tokens (CSS vars + TS export), Inter body / Orbitron display, tabular numbers, WCAG AA contrast
+- [ ] Components: GlassPanel, StatTile, Ring, Status/Risk/Evidence/PersonalEvidence badges, TweakCard, 3-state Toggle, Stepper, DataTable, Chart, Empty/Error/Skeleton, ConfirmDialog, Toast, Drawer, Tabs, Tooltip, CommandPalette
+- [ ] Shell: grouped sidebar (PLAY/OPTIMIZE/MONITOR/NETWORK TOOLS/SYSTEM), top-bar status chips + Revert everything, splash only while loading
+- [ ] Accessibility: keyboard, focus, ARIA, chart summaries, reduced motion, prefers-contrast, forced-colors; min window 1024×640
+- [ ] Component gallery (dev only); Playwright screenshots (mocked IPC) + axe
+
+## Step 4 — Home Command Center + Boost 2.0
+- [ ] Home layout (hero states, readiness + top findings, telemetry rail, last-session card, quick toggles incl. Mini HUD / Wi-Fi game mode)
+- [ ] Boost 2.0 pipeline steps 1–10 (pre-flight, power throttling opt-out, power mode API, services, network, pressure-aware memory, summary)
+- [ ] First-run wizard: quick Checkup, preset choice, privacy choices
+- [ ] Tests: dry + real (CI e2e), per-step unit tests, access-denied path, Home screenshots
+
+## Step 5 — Game detection 2.0 + Sessions
+- [ ] Detection signals (library, frame presentation + fullscreen, deny list, user marks)
+- [ ] Session recorder (frames, CPU/GPU/VRAM/RAM/disk, ping via ICMP, background timeline)
+- [ ] SQLite storage + retention + export JSON/CSV/HTML
+- [ ] Sessions page (match report, "What happened" correlation, compare)
+
+## Step 6 — Bottleneck Analyzer
+- [ ] Verdict rules (Capped, GPU, CPU, RAM, VRAM, Throttling, Storage, Network, No clear limit, Unknown) + confidence + "How we decided"
+- [ ] Replaces "Why is my game slow?"; synthetic-trace unit tests
+
+## Step 7 — PC Checkup
+- [ ] Scanner framework (quick/deep), statuses, Fix all safe items
+- [ ] A Power · B Display · C Memory · D Storage · E Drivers/software · F FPS-pack leftovers · G Security/anti-cheat readiness · H Network · I DPC/ISR latency (Experimental)
+- [ ] Repairs round-trip; feeds Health Score without double counting
+
+## Step 8 — PC Boost 2.0
+- [ ] 8.1 Tweak Cards UI + new tweaks (Appendix A) + presets incl. "Only what works"
+- [ ] 8.2 Pressure-aware RAM Cleaner
+- [ ] 8.3 DNS honest label
+- [ ] 8.4 Startup tab (StartupApproved, Task Scheduler)
+- [ ] 8.5 Background apps & services tab (close during play, pause services)
+- [ ] Step 8 independent review (2.10)
+
+## Step 9 — Sensors without drivers
+- [ ] GPU via D3DKMT perf data (temp, fan, power, clocks); "Not reported by your GPU driver"
+- [ ] CPU clocks + throttling via PDH Processor Information
+- [ ] Optional Sensor bridge (LibreHardwareMonitor / HWiNFO) with driver warning
+
+## Step 10 — Library 2.0
+- [ ] Launchers: GOG, EA app, Ubisoft, Battle.net, Xbox/MS Store, Rockstar, Amazon, itch.io, manual add (fixture tests)
+- [ ] Game art (local caches; optional download off; placeholder)
+- [ ] Profiles 2.0 + templates + import/export
+- [ ] Play through launcher URIs; profile applied on detection
+
+## Step 11 — Network 2.0
+- [ ] Honest labels; Bufferbloat Wizard with grades + router guide
+- [ ] Wi-Fi Doctor; Wi-Fi game mode (Experimental, session)
+- [ ] Background downloads (Delivery Optimization, pause during play)
+- [ ] Game-server monitor; Traffic Shaper safeguards
+- [ ] Route Lab "Would a relay help?"; DB-IP network names + attribution
+- [ ] Step 11 independent review (2.10)
+
+## Step 12 — Benchmark Lab 2.0
+- [ ] Modes, guided protocol (warm-up, interleaved/blocked order, hotkey)
+- [ ] Metrics (Appendix B) + exact Mann–Whitney U + verdicts + run quality flags
+- [ ] Reference-value fixtures; no-effect simulation ≥95% "No measurable difference"
+- [ ] Results feed Tweak Cards; export
+
+## Step 13 — Mini HUD
+- [ ] Native click-through no-activate window; per-game allow; strict anti-cheat policy; hotkey
+- [ ] Foreground-unchanged test; ≤10 MB, ≤0.5% core
+
+## Step 14 — Game-time etiquette
+- [ ] Notification gating (SHQueryUserNotificationState), no focus stealing, hotkey failures shown, tray menu
+
+## Step 15 — Community servers + OTX Relay
+- [ ] Signed lists (Ed25519, schema, valid_until, no rollback, bundled fallback) + tools/sign-list
+- [ ] Relay hardening + ICMP probe endpoint; Docker + RELAY_HOSTING.md
+
+## Step 16 — Settings, privacy, i18n, accessibility, diagnostics
+- [ ] New settings sections; every network request listed with toggle
+- [ ] All strings extracted; pseudo-locale; CI missing-key check; translator guide
+- [ ] Diagnostics ZIP with redaction (+ tests); backups incl. profiles + evidence
+
+## Step 17 — Installer, updater, signing, CI/CD
+- [ ] Installer: upgrade keeps data, uninstall policy, non-elevated start after install
+- [ ] Updater (tauri-plugin-updater, passive, channels)
+- [ ] SignPath-ready pipeline + CODE_SIGNING_POLICY.md
+- [ ] CI matrix windows-2025/2022, fmt/clippy/deny/audit, e2e, fuzz smoke, perf job, pinned actions, Dependabot, rust-toolchain.toml
+- [ ] Release workflow: SBOMs, SHA256SUMS, provenance, latest.json, draft only
+- [ ] Step 17 independent review (2.10)
+
+## Step 18 — Documentation
+- [ ] README, USER_GUIDE, ANTICHEAT_NOTES, SECURITY, PRIVACY, RELAY_HOSTING, TWEAKS.md (generated), CHANGELOG, CONTRIBUTING, CODE_OF_CONDUCT, templates, THIRD_PARTY_NOTICES
+- [ ] CURRENT_FEATURES.md for v0.3.0; link check
+
+## Step 19 — Final QA and release candidate
+- [ ] Quality gate + CI green; budgets met
+- [ ] Final security + anti-cheat review over the whole diff
+- [ ] MANUAL_TEST.md; version 0.3.0 everywhere; CHANGELOG + release notes
+- [ ] Release workflow dry run; NEEDS_YOU.md final; report
+
+## Log
+| Date | Item | Commit | Notes |
+|---|---|---|---|
+| 2026-12-06 | Step 0 | — | Branch created; audit started |
