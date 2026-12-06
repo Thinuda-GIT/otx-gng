@@ -345,17 +345,37 @@ pub fn find_exe_path(install: &Path, exe: &str) -> Option<PathBuf> {
     walk(install, exe, 0)
 }
 
-/// Known kernel anti-cheats by exe (detection is by name only; nothing is inspected).
+#[derive(serde::Deserialize)]
+struct KnownGame {
+    exe: String,
+    #[serde(rename = "antiCheat")]
+    anti_cheat: Option<String>,
+}
+
+#[derive(serde::Deserialize)]
+struct GamesFile {
+    games: Vec<KnownGame>,
+}
+
+/// Anti-cheat of a known game, by exe (`data/games.json` → `data/anticheat.json`). Detection
+/// is by name only and reads nothing inside the game folder.
 pub fn anti_cheat_for(exe: &str) -> Option<&'static str> {
-    match exe.to_ascii_lowercase().as_str() {
-        "valorant-win64-shipping.exe" | "league of legends.exe" => Some("Riot Vanguard"),
-        "fortniteclient-win64-shipping.exe" | "r5apex.exe" | "r5apex_dx12.exe" | "marvel-win64-shipping.exe" => Some("Easy Anti-Cheat"),
-        "cod.exe" => Some("Ricochet"),
-        "rainbowsix.exe" | "tslgame.exe" | "gta5.exe" | "gta5_enhanced.exe" => Some("BattlEye"),
-        "cs2.exe" | "dota2.exe" | "deadlock.exe" => Some("VAC"),
-        "robloxplayerbeta.exe" => Some("Hyperion"),
-        _ => None,
-    }
+    static MAP: std::sync::OnceLock<std::collections::HashMap<String, &'static str>> = std::sync::OnceLock::new();
+    MAP.get_or_init(|| {
+        let f: GamesFile =
+            serde_json::from_str(include_str!("../../../data/games.json")).expect("data/games.json is valid (checked by tests)");
+        let products = otx_monitor::policy::anticheat_products();
+        f.games
+            .into_iter()
+            .filter_map(|g| {
+                let id = g.anti_cheat?;
+                let p = products.iter().find(|p| p.id == id)?;
+                Some((g.exe.to_ascii_lowercase(), p.name.as_str()))
+            })
+            .collect()
+    })
+    .get(&exe.to_ascii_lowercase())
+    .copied()
 }
 
 /// Everything, with exes resolved and duplicates (same install folder) removed.
@@ -445,6 +465,8 @@ mod tests {
         std::fs::write(d.path().join("bin/win64/cs2.exe"), vec![0u8; 10]).unwrap();
         assert_eq!(resolve_exe(d.path()).as_deref(), Some("cs2.exe"));
         assert_eq!(anti_cheat_for("VALORANT-Win64-Shipping.exe"), Some("Riot Vanguard"));
+        assert_eq!(anti_cheat_for("cs2.exe"), Some("Valve Anti-Cheat"));
+        assert_eq!(anti_cheat_for("notepad.exe"), None);
     }
 
     #[test]

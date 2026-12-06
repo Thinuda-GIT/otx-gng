@@ -3,13 +3,15 @@
 
 use otx_protocol::{ProcessCategory, SafeToClose};
 use serde::Deserialize;
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::sync::OnceLock;
 
 #[derive(Debug, Clone, Deserialize)]
 pub struct Knowledge {
     pub name: String,
     pub category: String,
+    #[serde(default)]
+    pub publisher: String,
     pub safe: String,
     pub desc: String,
 }
@@ -19,12 +21,13 @@ struct KnowledgeFile {
     processes: HashMap<String, Knowledge>,
 }
 
+/// "What is this process?" data: `data/processes.json` (validated against its schema in CI).
 pub fn knowledge() -> &'static HashMap<String, Knowledge> {
     static K: OnceLock<HashMap<String, Knowledge>> = OnceLock::new();
     K.get_or_init(|| {
-        serde_json::from_str::<KnowledgeFile>(include_str!("../data/process-knowledge.json"))
+        serde_json::from_str::<KnowledgeFile>(include_str!("../../../data/processes.json"))
             .map(|f| f.processes)
-            .unwrap_or_default()
+            .expect("data/processes.json is valid (checked by tests)")
     })
 }
 
@@ -32,69 +35,106 @@ pub fn lookup(exe: &str) -> Option<&'static Knowledge> {
     knowledge().get(&exe.to_ascii_lowercase())
 }
 
-/// Never ended, never re-prioritised, never trimmed: core Windows, security software, audio,
-/// GPU drivers, anti-cheat, and OTX.GNG's own Core.
-const PROTECTED: &[&str] = &[
-    "system",
-    "registry",
-    "memory compression",
-    "idle",
-    "secure system",
-    "smss.exe",
-    "csrss.exe",
-    "wininit.exe",
-    "winlogon.exe",
-    "services.exe",
-    "lsass.exe",
-    "lsaiso.exe",
-    "svchost.exe",
-    "dwm.exe",
-    "audiodg.exe",
-    "fontdrvhost.exe",
-    "msmpeng.exe",
-    "nissrv.exe",
-    "securityhealthservice.exe",
-    "mssense.exe",
-    "sgrmbroker.exe",
-    "tiworker.exe",
-    "trustedinstaller.exe",
-    "gamingservices.exe",
-    // GPU drivers
-    "nvdisplay.container.exe",
-    "atiesrxx.exe",
-    "atieclxx.exe",
-    "amdfendrsr.exe",
-    "igfxcuiservice.exe",
-    "igfxem.exe",
-    // OTX.GNG Core
-    "otx-core.exe",
-];
-
-/// Anti-cheat processes: OTX.GNG never opens a handle to them at all.
-const ANTICHEAT: &[&str] = &[
-    "vgc.exe",
-    "vgtray.exe",
-    "easyanticheat.exe",
-    "easyanticheat_eos.exe",
-    "beservice.exe",
-    "beservice_x64.exe",
-    "faceit.exe",
-    "faceitservice.exe",
-    "esea.exe",
-    "pnkbstra.exe",
-    "pnkbstrb.exe",
-    "xigncode.exe",
-    "gameguard.exe",
-];
-
-pub fn is_anticheat(exe: &str) -> bool {
-    let e = exe.to_ascii_lowercase();
-    ANTICHEAT.contains(&e.as_str()) || e.starts_with("easyanticheat") || e.starts_with("beservice") || e.contains("anticheat")
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct ProtectedGroup {
+    names: Vec<String>,
+    signers: Vec<String>,
+    categories: Vec<String>,
 }
 
+#[derive(Deserialize)]
+struct ProtectedFile {
+    groups: Vec<ProtectedGroup>,
+}
+
+#[derive(Deserialize)]
+pub struct AntiCheatProduct {
+    pub id: String,
+    pub name: String,
+    pub signers: Vec<String>,
+    pub processes: Vec<String>,
+    #[serde(rename = "kernelLevel")]
+    pub kernel_level: bool,
+}
+
+#[derive(Deserialize)]
+struct AntiCheatFile {
+    products: Vec<AntiCheatProduct>,
+}
+
+/// `data/anticheat.json`.
+pub fn anticheat_products() -> &'static [AntiCheatProduct] {
+    static A: OnceLock<Vec<AntiCheatProduct>> = OnceLock::new();
+    A.get_or_init(|| {
+        serde_json::from_str::<AntiCheatFile>(include_str!("../../../data/anticheat.json"))
+            .map(|f| f.products)
+            .expect("data/anticheat.json is valid (checked by tests)")
+    })
+}
+
+struct Protected {
+    names: HashSet<String>,
+    signers: Vec<String>,
+}
+
+/// The never-touch list (`data/protected.json`, MASTER_PROMPT 3.3), resolved once: names from
+/// every group, plus every process in a protected category of processes.json, plus every
+/// anti-cheat process; signers of security and anti-cheat vendors.
+fn protected() -> &'static Protected {
+    static P: OnceLock<Protected> = OnceLock::new();
+    P.get_or_init(|| {
+        let f: ProtectedFile =
+            serde_json::from_str(include_str!("../../../data/protected.json")).expect("data/protected.json is valid (checked by tests)");
+        let mut names = HashSet::new();
+        let mut signers = Vec::new();
+        let mut categories = HashSet::new();
+        for g in f.groups {
+            names.extend(g.names.into_iter().map(|n| n.to_ascii_lowercase()));
+            signers.extend(g.signers);
+            categories.extend(g.categories);
+        }
+        for (exe, k) in knowledge() {
+            if categories.contains(&k.category) {
+                names.insert(exe.clone());
+            }
+        }
+        for a in anticheat_products() {
+            names.extend(a.processes.iter().map(|p| p.to_ascii_lowercase()));
+            signers.extend(a.signers.iter().cloned());
+        }
+        Protected { names, signers }
+    })
+}
+
+/// Anti-cheat processes: OTX.GNG never opens a handle to them at all.
+pub fn is_anticheat(exe: &str) -> bool {
+    let e = exe.to_ascii_lowercase();
+    anticheat_products()
+        .iter()
+        .any(|a| a.processes.iter().any(|p| p.eq_ignore_ascii_case(&e)))
+        || e.starts_with("easyanticheat")
+        || e.starts_with("beservice")
+        || e.contains("anticheat")
+}
+
+/// Signer check (3.3: match by path plus signer, not by name alone). A security or anti-cheat
+/// vendor's signature protects a process whatever its file is called.
+pub fn is_protected_signer(signer: &str) -> bool {
+    protected().signers.iter().any(|s| s.eq_ignore_ascii_case(signer))
+}
+
+pub fn is_anticheat_signer(signer: &str) -> bool {
+    anticheat_products()
+        .iter()
+        .any(|a| a.signers.iter().any(|s| s.eq_ignore_ascii_case(signer)))
+}
+
+/// Never ended, never re-prioritised, never trimmed, never shaped. Name matching is a safety
+/// net on top of the signer check in `access::open`: protecting too much is the safe failure.
 pub fn is_protected(exe: &str) -> bool {
     let e = exe.to_ascii_lowercase();
-    PROTECTED.contains(&e.as_str()) || is_anticheat(&e)
+    protected().names.contains(&e) || is_anticheat(&e)
 }
 
 pub fn category_of(exe: &str, session_id: u32, path: Option<&str>) -> ProcessCategory {
@@ -104,7 +144,7 @@ pub fn category_of(exe: &str, session_id: u32, path: Option<&str>) -> ProcessCat
             "launcher" => ProcessCategory::Launcher,
             "browser" => ProcessCategory::Browser,
             "voice" => ProcessCategory::Voice,
-            "system" => ProcessCategory::System,
+            "system" | "security" | "anticheat" => ProcessCategory::System,
             _ => ProcessCategory::Background,
         };
     }
@@ -151,7 +191,22 @@ mod tests {
         for (exe, e) in k {
             assert_eq!(exe, &exe.to_ascii_lowercase(), "keys must be lower-case");
             assert!(
-                ["game", "launcher", "browser", "voice", "system", "background"].contains(&e.category.as_str()),
+                [
+                    "system",
+                    "security",
+                    "game",
+                    "launcher",
+                    "browser",
+                    "voice",
+                    "streaming",
+                    "peripheral",
+                    "audio",
+                    "accessibility",
+                    "anticheat",
+                    "updater",
+                    "background"
+                ]
+                .contains(&e.category.as_str()),
                 "{exe}"
             );
             assert!(["yes", "caution", "no"].contains(&e.safe.as_str()), "{exe}");
@@ -177,7 +232,9 @@ mod tests {
         ] {
             assert!(is_protected(p), "{p}");
         }
-        for p in ["chrome.exe", "Discord.exe", "steam.exe", "notepad.exe", "cs2.exe"] {
+        // v0.3.0 (3.3): voice chat such as Discord is now on the never-touch list.
+        assert!(is_protected("Discord.exe"));
+        for p in ["chrome.exe", "steam.exe", "notepad.exe", "cs2.exe"] {
             assert!(!is_protected(p), "{p}");
         }
     }

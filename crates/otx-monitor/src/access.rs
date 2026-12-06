@@ -53,6 +53,8 @@ pub const ALL_ACCESS: u32 = 0x001F_FFFF;
 pub enum OpenError {
     /// An anti-cheat process: no handle was opened.
     AntiCheat(String),
+    /// Signed by a security or anti-cheat vendor on the never-touch list: no handle was opened.
+    ProtectedSigner(String),
     /// Windows refused (often anti-cheat or a protected process). Never retried.
     Denied,
     /// The process has exited or the PID is invalid.
@@ -64,6 +66,7 @@ impl OpenError {
     pub fn user_message(&self) -> String {
         match self {
             OpenError::AntiCheat(exe) => format!("{exe} is anti-cheat software. OTX.GNG never touches it."),
+            OpenError::ProtectedSigner(s) => format!("Signed by {s}, which is on OTX.GNG's never-touch list."),
             OpenError::Denied => "Protected by anti-cheat — skipped (this is normal).".into(),
             OpenError::Gone => "That process is no longer running.".into(),
             OpenError::Other(e) => format!("Windows did not allow access to this process ({e})."),
@@ -88,6 +91,25 @@ impl Drop for ProcessHandle {
     }
 }
 
+/// Signer of an image file, cached by path (WinVerifyTrust is not free).
+fn signer_of(dos_path: &str) -> Option<String> {
+    use std::collections::HashMap;
+    use std::sync::{Mutex, OnceLock};
+    static CACHE: OnceLock<Mutex<HashMap<String, Option<String>>>> = OnceLock::new();
+    let cache = CACHE.get_or_init(Default::default);
+    let key = dos_path.to_ascii_lowercase();
+    if let Some(v) = cache.lock().unwrap_or_else(|p| p.into_inner()).get(&key) {
+        return v.clone();
+    }
+    let signer = crate::details::signature(dos_path).1;
+    let mut c = cache.lock().unwrap_or_else(|p| p.into_inner());
+    if c.len() > 512 {
+        c.clear();
+    }
+    c.insert(key, signer.clone());
+    signer
+}
+
 /// Exe file name from the kernel's image path, without opening the process.
 pub fn exe_name_without_handle(pid: u32) -> Option<String> {
     let path = crate::nt::image_nt_path(pid)?;
@@ -101,9 +123,23 @@ pub fn open(pid: u32, purpose: Purpose) -> Result<ProcessHandle, OpenError> {
         return Err(OpenError::Gone);
     }
     // Anti-cheat gets no handle at all. The kernel name lookup needs no handle.
-    if let Some(exe) = exe_name_without_handle(pid) {
+    if let Some(nt) = crate::nt::image_nt_path(pid) {
+        let exe = nt.rsplit('\\').next().unwrap_or(&nt).to_string();
         if crate::policy::is_anticheat(&exe) {
             return Err(OpenError::AntiCheat(exe));
+        }
+        // Anything that changes a process is also refused by signer (3.3), whatever the file is
+        // called. Reading identity does not need this.
+        if purpose != Purpose::Identify {
+            let dos = crate::calc::nt_to_dos(&nt, &crate::dos_device_map());
+            if let Some(signer) = signer_of(&dos) {
+                if crate::policy::is_anticheat_signer(&signer) {
+                    return Err(OpenError::AntiCheat(exe));
+                }
+                if crate::policy::is_protected_signer(&signer) {
+                    return Err(OpenError::ProtectedSigner(signer));
+                }
+            }
         }
     }
     match unsafe { OpenProcess(rights, false, pid) } {
@@ -149,6 +185,48 @@ mod tests {
         assert!(!h.raw().is_invalid());
         assert!(exe_name_without_handle(std::process::id()).is_some());
         assert!(matches!(open(0, Purpose::Identify), Err(OpenError::Gone)));
+    }
+
+    #[test]
+    fn never_touch_list_covers_every_group_of_3_3() {
+        use crate::policy::{is_anticheat_signer, is_protected, is_protected_signer};
+        for exe in [
+            "csrss.exe",
+            "lsass.exe",
+            "dwm.exe",
+            "audiodg.exe",
+            "sihost.exe",
+            "ctfmon.exe",
+            "explorer.exe", // Windows critical
+            "MsMpEng.exe",
+            "NisSrv.exe",
+            "smartscreen.exe",
+            "avp.exe", // security
+            "vgc.exe",
+            "sguard64.exe",
+            "gamemon.des", // anti-cheat
+            "discord.exe",
+            "ts3client_win64.exe",
+            "mumble.exe", // voice
+            "obs64.exe",
+            "streamlabs obs.exe",
+            "nvidia overlay.exe",
+            "gamebar.exe", // streaming
+            "lghub.exe",
+            "razer synapse 3.exe",
+            "icue.exe",
+            "steelseriesgg.exe", // peripherals
+            "voicemeeter.exe",
+            "narrator.exe",
+            "nvda.exe", // audio, accessibility
+            "otx-core.exe",
+            "OTX.GNG.exe", // OTX itself
+        ] {
+            assert!(is_protected(exe), "{exe} must be protected");
+        }
+        assert!(!is_protected("notepad.exe") && !is_protected("chrome.exe"));
+        assert!(is_protected_signer("Bitdefender SRL") && is_anticheat_signer("BattlEye Innovations e.K."));
+        assert!(!is_protected_signer("Google LLC"));
     }
 
     #[test]

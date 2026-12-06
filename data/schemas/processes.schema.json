@@ -1,0 +1,80 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "OTX.GNG process knowledge",
+  "type": "object",
+  "properties": {
+    "$schema": {
+      "type": "string"
+    },
+    "version": {
+      "const": 1
+    },
+    "note": {
+      "type": "string"
+    },
+    "processes": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1
+          },
+          "category": {
+            "enum": [
+              "system",
+              "security",
+              "game",
+              "launcher",
+              "browser",
+              "voice",
+              "streaming",
+              "peripheral",
+              "audio",
+              "accessibility",
+              "anticheat",
+              "updater",
+              "background"
+            ]
+          },
+          "publisher": {
+            "type": "string",
+            "minLength": 1
+          },
+          "safe": {
+            "enum": [
+              "yes",
+              "no",
+              "caution"
+            ]
+          },
+          "desc": {
+            "type": "string",
+            "minLength": 1
+          },
+          "verified": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "name",
+          "category",
+          "publisher",
+          "safe",
+          "desc",
+          "verified"
+        ],
+        "additionalProperties": false
+      },
+      "propertyNames": {
+        "pattern": "^[a-z0-9 ._+-]+$"
+      }
+    }
+  },
+  "required": [
+    "version",
+    "processes"
+  ],
+  "additionalProperties": false
+}

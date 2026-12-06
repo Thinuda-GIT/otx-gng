@@ -1,0 +1,82 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "OTX.GNG known games",
+  "type": "object",
+  "properties": {
+    "$schema": {
+      "type": "string"
+    },
+    "version": {
+      "const": 1
+    },
+    "note": {
+      "type": "string"
+    },
+    "games": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "exe": {
+            "type": "string",
+            "pattern": "^[a-z0-9 ._+-]+\\.exe$"
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1
+          },
+          "launcher": {
+            "enum": [
+              "steam",
+              "epic",
+              "riot",
+              "battlenet",
+              "ea",
+              "ubisoft",
+              "gog",
+              "xbox",
+              "rockstar",
+              "amazon",
+              "itch",
+              "roblox",
+              "other"
+            ]
+          },
+          "launcherId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "antiCheat": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "notes": {
+            "type": "string"
+          },
+          "verified": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "exe",
+          "name",
+          "launcher",
+          "launcherId",
+          "antiCheat",
+          "notes",
+          "verified"
+        ],
+        "additionalProperties": false
+      }
+    }
+  },
+  "required": [
+    "version",
+    "games"
+  ],
+  "additionalProperties": false
+}

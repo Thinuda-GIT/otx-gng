@@ -1,0 +1,63 @@
+{
+  "$schema": "./schemas/services_pausable.schema.json",
+  "version": 1,
+  "note": "Services OTX.GNG may pause during a game session and always starts again afterwards. Windows Update, Defender, Firewall and security services are never paused (rule 3.1.7).",
+  "services": [
+    {
+      "name": "WSearch",
+      "displayName": "Windows Search indexer",
+      "why": "Indexes files in the background; paused while you play and started again afterwards.",
+      "restartAfter": true,
+      "source": "https://learn.microsoft.com/en-us/windows/win32/search/-search-indexing-process-overview",
+      "verified": false
+    },
+    {
+      "name": "gupdate",
+      "displayName": "Google Update",
+      "why": "Checks for Google software updates.",
+      "restartAfter": true,
+      "source": "https://support.google.com/chrome/a/answer/6350036",
+      "verified": false
+    },
+    {
+      "name": "gupdatem",
+      "displayName": "Google Update (manual)",
+      "why": "Google's on-demand update service.",
+      "restartAfter": true,
+      "source": "https://support.google.com/chrome/a/answer/6350036",
+      "verified": false
+    },
+    {
+      "name": "edgeupdate",
+      "displayName": "Microsoft Edge Update",
+      "why": "Checks for Edge updates. Edge still updates after your session.",
+      "restartAfter": true,
+      "source": "https://learn.microsoft.com/en-us/deployedge/microsoft-edge-update-policies",
+      "verified": false
+    },
+    {
+      "name": "edgeupdatem",
+      "displayName": "Microsoft Edge Update (manual)",
+      "why": "Edge's on-demand update service.",
+      "restartAfter": true,
+      "source": "https://learn.microsoft.com/en-us/deployedge/microsoft-edge-update-policies",
+      "verified": false
+    },
+    {
+      "name": "AdobeARMservice",
+      "displayName": "Adobe Acrobat Update",
+      "why": "Checks for Acrobat and Reader updates.",
+      "restartAfter": true,
+      "source": "https://helpx.adobe.com/acrobat/kb/acrobat-dc-update-service.html",
+      "verified": false
+    },
+    {
+      "name": "MozillaMaintenance",
+      "displayName": "Mozilla Maintenance Service",
+      "why": "Installs Firefox updates in the background.",
+      "restartAfter": true,
+      "source": "https://support.mozilla.org/kb/what-mozilla-maintenance-service",
+      "verified": false
+    }
+  ]
+}
