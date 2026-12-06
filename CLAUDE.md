@@ -48,7 +48,6 @@ cargo clippy --workspace --all-targets --all-features -- -D warnings
 cargo test --workspace
 cd apps/desktop; npm run typecheck; npm run lint; npm test; npm run build
 ```
-(`npm run lint` arrives in Step 1; until then skip it.)
 
 ## Git
 Branch `release/v0.3`. Small Conventional Commits (`feat(core): …`, `fix(ui): …`, `test: …`, `docs: …`), ending with
@@ -59,12 +58,19 @@ mangles quotes in here-strings).
 ## Key paths
 - Core service: `crates/otx-core/src` (server, security, journal, session, boost, ram, shaper, traffic, capture)
 - IPC types: `crates/otx-protocol/src/lib.rs` → generated TS in `apps/desktop/src/backend/generated` (`npm run gen:types`)
-- Tweaks: `crates/otx-tweaks` (engine, win, `data/manifests.json`)
+- Tweaks: `crates/otx-tweaks` (engine, win, `data/manifests.json`, `data/cards.json` = Tweak Cards; regenerate
+  docs/TWEAKS.md with `OTX_BLESS=1 cargo test -p otx-tweaks`)
+- System layer: `crates/otx-core/src/platform.rs` (`Platform` trait, `Windows`, `fake::FakePlatform`); journal v2 in
+  `journal.rs`; lifecycle in `lifecycle.rs`; process handles ONLY via `crates/otx-monitor/src/access.rs`
+- Shared data: `data/*.json` (processes, protected, anticheat, games, services_pausable, updaters) + `data/schemas`
+  (checked by `apps/desktop/src/backend/data.test.ts`)
 - App shell (Rust): `apps/desktop/src-tauri/src`; UI: `apps/desktop/src` (pages, shell, design-system, styles, store)
 - Installer hooks: `apps/desktop/src-tauri/windows/hooks.nsh`; CI: `.github/workflows`
 - Data folder (installed): `%ProgramData%\OTX.GNG` (journal.json, logs); user data `%LOCALAPPDATA%\OTX.GNG`
 
 ## Gotchas
+- System-changing tests check `platform::system_changes_allowed()` (env `OTX_ALLOW_SYSTEM_CHANGES=1`).
+- `cargo test -p otx-protocol` regenerates the TS bindings.
 - `cd` into a path then running a command in Bash may be reviewed without the cd; prefer absolute paths.
 - Browser preview: launch config `otx-ui` (port 1420). First-run wizard: set `firstRunDone` in localStorage `otx-gng.settings`.
 - Tauri build: `cd apps/desktop; npm run tauri build` (builds the Core sidecar first).
