@@ -3,6 +3,7 @@ import {
   BarChart3,
   Gauge,
   Globe2,
+  History,
   Home,
   Library,
   Network,
@@ -28,10 +29,9 @@ export interface NavGroup {
   items: NavItem[];
 }
 
-/** Sidebar groups (MASTER_PROMPT Step 3). Sessions joins PLAY in Step 5 and PC Checkup joins
- *  OPTIMIZE in Step 7, when those pages exist. */
+/** Sidebar groups (MASTER_PROMPT Step 3). PC Checkup joins OPTIMIZE in Step 7, when it exists. */
 export const NAV_GROUPS: NavGroup[] = [
-  { id: "play", items: [{ id: "home", icon: Home }, { id: "library", icon: Library }] },
+  { id: "play", items: [{ id: "home", icon: Home }, { id: "library", icon: Library }, { id: "sessions", icon: History, isNew: true }] },
   { id: "optimize", items: [{ id: "boost", icon: Rocket }, { id: "benchmark", icon: Timer }] },
   { id: "monitor", items: [{ id: "usage", icon: Activity }, { id: "network", icon: Network }] },
   {

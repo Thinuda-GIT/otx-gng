@@ -28,6 +28,12 @@ export interface Settings {
   glassQuality: GlassQuality;
   /** Boost may change the power mode or plan on battery too (default: leave it as is). */
   boostPowerOnBattery: boolean;
+  // Sessions (Step 5)
+  recordSessions: boolean;
+  sessionsMax: number;
+  sessionsMaxMb: number;
+  /** Lower-case exe → "This is a game" (true) / "Not a game" (false). */
+  userMarks: Record<string, boolean>;
   reduceTransparency: "system" | "on" | "off";
   reduceMotion: "system" | "on" | "off";
   accent: Accent;
@@ -80,6 +86,10 @@ export const DEFAULT_SETTINGS: Settings = {
   redirectionMethod: "auto",
   glassQuality: "auto",
   boostPowerOnBattery: false,
+  recordSessions: true,
+  sessionsMax: 100,
+  sessionsMaxMb: 200,
+  userMarks: {},
   reduceTransparency: "system",
   reduceMotion: "system",
   accent: "green",

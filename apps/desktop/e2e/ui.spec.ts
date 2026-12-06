@@ -5,6 +5,7 @@ import { expect, test, type Page } from "@playwright/test";
 const PAGES = [
   "Home",
   "Library",
+  "Sessions",
   "PC Boost",
   "Benchmark Lab",
   "Usage Monitor",
@@ -34,7 +35,9 @@ async function boot(page: Page, glass: (typeof GLASS)[number], query = "", extra
 }
 
 async function open(page: Page, name: string) {
-  await page.getByRole("navigation", { name: "Main" }).getByRole("button", { name, exact: true }).click();
+  // A "New" badge is part of the button's name.
+  const label = new RegExp(`^${name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}( New)?$`);
+  await page.getByRole("navigation", { name: "Main" }).getByRole("button", { name: label }).click();
   await page.waitForTimeout(400); // page chunk + one metrics tick
 }
 
@@ -197,4 +200,37 @@ test("first-run wizard: quick check, preset, privacy off by default", async ({ p
   await expect(dlg).toHaveCount(0);
   const saved = await page.evaluate(() => JSON.parse(localStorage.getItem("otx-gng.settings")!).state.preferredPreset);
   expect(saved).toBe("custom");
+});
+
+/** Sessions (Step 5): report, "What happened", compare warning, export, marks, delete. */
+test("sessions: report, compare, export, marks", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await boot(page, "full");
+  await open(page, "Sessions");
+  await expect(page.getByText(/stutters started within 1 s of heavy disk use by OneDrive\.exe \(likely related\)/)).toBeVisible();
+  await page.screenshot({ path: "test-results/shots/sessions-report.png", fullPage: true });
+  await expectAccessible(page, "sessions");
+
+  await page.getByLabel(/Compare with/).selectOption({ index: 1 });
+  await expect(page.getByText("One session each — not a controlled test. Use Benchmark Lab for proof.")).toBeVisible();
+  await expect(page.getByRole("table", { name: "Session comparison" })).toBeVisible();
+
+  const download = page.waitForEvent("download");
+  await page.getByRole("button", { name: "JSON" }).click();
+  expect((await download).suggestedFilename()).toMatch(/^OTX\.GNG Counter-Strike 2 session 3\.json$/);
+
+  // Too few frames for the 1 % low → says so instead of a number.
+  await page.getByRole("list", { name: "Recorded sessions" }).getByRole("button", { name: /VALORANT/ }).click();
+  await expect(page.getByText("Not enough frames (needs 1,000)")).toBeVisible();
+
+  await page.getByRole("textbox", { name: "Program file name" }).fill("MyIndieGame.exe");
+  await page.getByRole("button", { name: "This is a game" }).click();
+  const marks = page.getByRole("list", { name: "Your marks" });
+  await expect(marks.getByText("myindiegame.exe")).toBeVisible();
+  await marks.getByRole("button", { name: "Remove" }).click();
+  await expect(page.getByRole("list", { name: "Your marks" })).toHaveCount(0);
+
+  await page.getByRole("button", { name: "Delete" }).click();
+  await page.getByRole("dialog", { name: "Delete this session?" }).getByRole("button", { name: "Delete" }).click();
+  await expect(page.getByRole("list", { name: "Recorded sessions" }).getByRole("button")).toHaveCount(2);
 });

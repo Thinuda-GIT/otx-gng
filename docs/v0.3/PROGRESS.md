@@ -49,10 +49,11 @@ Resume rule: re-read `CLAUDE.md`, the master prompt and this file, then continue
 - [x] Tests: per-step unit tests on FakeEnv incl. access-denied and protected-app paths, dry-run path, owner app never calmed, Home + wizard Playwright tests with screenshots. Real-mode e2e on CI runners → Step 16 (CI work)
 
 ## Step 5 — Game detection 2.0 + Sessions
-- [ ] Detection signals (library, frame presentation + fullscreen, deny list, user marks)
-- [ ] Session recorder (frames, CPU/GPU/VRAM/RAM/disk, ping via ICMP, background timeline)
-- [ ] SQLite storage + retention + export JSON/CSV/HTML
-- [ ] Sessions page (match report, "What happened" correlation, compare)
+- [x] Detection signals (user marks, library, deny list, known games, fullscreen foreground + 3 s present-rate probe through the Core's DXGI capture; a detected game stays detected while it runs)
+- [x] Session recorder (frames, CPU total/game/busiest core, GPU, RAM, commit, hard faults, disk read/write/latency, ICMP ping to the game server from the Core's per-app traffic or the first ISP hop, background timeline: CPU/disk/network/updates/Defender/starts/OTX actions). Deferred: VRAM against budget and GPU temperature/clocks, CPU limit → Step 9 (sensors); service starts are limited to watched updaters until Step 8's services list
+- [x] SQLite storage (WAL, `%LOCALAPPDATA%\OTX.GNG\sessions.db`) + retention (100 sessions / 200 MB, configurable) + export JSON/CSV/HTML (self-contained, no scripts)
+- [x] Sessions page (match report, frame-time chart with stutter markers, "What happened" with the Appendix B rule, compare with the required warning, delete, detection marks, recording settings) + Home last-session card. Bottleneck verdict → Step 6
+- [x] Test game `tools/testgame` (D3D11 WARP, flip model, cap/hitch/duration flags) + CI test (elevated runner) for the cap ±3 % and hitches = stutters; synthetic disk-load correlation is a unit test. The full recorder end-to-end run joins the Step 16 harness
 
 ## Step 6 — Bottleneck Analyzer
 - [ ] Verdict rules (Capped, GPU, CPU, RAM, VRAM, Throttling, Storage, Network, No clear limit, Unknown) + confidence + "How we decided"
@@ -150,3 +151,4 @@ Resume rule: re-read `CLAUDE.md`, the master prompt and this file, then continue
 | 2026-12-06 | Step 3 | (this commit) | Neon Glass 2.0: glass levels (only shell + dialogs blur), tokens + WCAG test, Inter for UI text (Rajdhani dropped), HTML splash removed when ready, grouped sidebar, status chips + Revert everything, 13 new components, dev gallery, Playwright + axe (8 tests), page switch median 30 ms. Pre-existing npm audit findings (vitest/tinypool, i18next) left for Step 17 |
 | 2026-12-06 | Step 3 (measure) | (this commit) | Measured with Thinuda's OK: window idle 384–425 MB (was 518), CPU 2.7–3.4% of one core, GPU-process CPU 1.0% → 0.36%. Autostart unchanged |
 | 2026-12-06 | Step 4 | (this commit) | Boost 2.0 pipeline (BoostEnv + FakeEnv, 10 steps, Win11 power mode, throttling opt-out, memory only under pressure), Home command center, wizard Quick check / Preset / Privacy. Found and fixed: the session calmed the app that started it when its exe was listed; bell label axe finding |
+| 2026-12-06 | Step 5 | (this commit) | otx-sessions crate (Appendix B stats, correlation, detection rules, SQLite store, export), app recorder + detection 2.0, test game, Sessions page, Home last-session card. Found and fixed: NaN frame times shifted every later frame; LiveChart threw on hex colour tokens (StatTile sparklines since Step 3); scrollable timeline not keyboard-reachable. Test game on this PC: every present occluded by other windows, so cap numbers are only meaningful on CI (MANUAL_CHECKS G1) |

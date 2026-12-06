@@ -199,6 +199,10 @@ pub async fn session_end(state: tauri::State<'_, AppState>) -> Result<SessionRep
 
 #[tauri::command]
 pub async fn capture_start(state: tauri::State<'_, AppState>, target: ProcessRef) -> Result<(), String> {
+    // One capture at a time: a session being recorded loses its frame data (its report says so).
+    if state.recorder.is_recording() {
+        state.recorder.capture_taken.store(true, std::sync::atomic::Ordering::Relaxed);
+    }
     match state.core.call(Request::StartCapture { target }).await {
         Ok(_) => Ok(()),
         Err(e) if e.link != otx_protocol::CoreLink::Connected => Err("Frame capture needs the OTX.GNG Core service.".into()),

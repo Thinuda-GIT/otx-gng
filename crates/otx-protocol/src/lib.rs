@@ -473,6 +473,12 @@ pub struct SystemMetrics {
     pub disk_read_mbs: Option<f32>,
     pub disk_write_mbs: Option<f32>,
     pub disk_active_pct: Option<f32>,
+    /// Average time per disk transfer (all physical disks).
+    #[serde(default)]
+    pub disk_latency_ms: Option<f32>,
+    /// Hard page faults that read from disk, per second.
+    #[serde(default)]
+    pub hard_faults: Option<f32>,
     pub net_down_kbps: f32,
     pub net_up_kbps: f32,
     pub notes: Vec<String>,

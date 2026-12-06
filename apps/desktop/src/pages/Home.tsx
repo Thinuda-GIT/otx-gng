@@ -12,6 +12,8 @@ import { revertEverything, setFocus } from "../lib/actions";
 import { setGameTint } from "../lib/dom";
 import { formatGB, formatMs, timeAgo } from "../lib/format";
 import { healthFromSample } from "../lib/healthScore";
+import { sessionLabel } from "../lib/sessions";
+import type { MatchSummary } from "../backend/generated/MatchSummary";
 import { useLive } from "../store/live";
 import { useSettings } from "../store/settings";
 import { useUi } from "../store/ui";
@@ -277,7 +279,21 @@ export function Home() {
                 <GameTile name={running.name} tint={running.tint} size={52} />
                 <div>
                   <div className="font-head text-2xl font-bold">{running.name}</div>
-                  <div className="text-[13px] text-t2">Server detected from the game's own network events (ETW). Anti-cheat: {running.antiCheat ?? "none"}</div>
+                  <div className="text-[13px] text-t2">
+                    {realGame?.reason ? `Detected: ${realGame.reason}. ` : ""}Anti-cheat: {running.antiCheat ?? "none"}
+                  </div>
+                  {realGame && (
+                    <button
+                      type="button"
+                      className="mt-1 text-[13px] font-medium text-[var(--accent)] hover:underline"
+                      onClick={() => {
+                        const marks = { ...useSettings.getState().userMarks, [realGame.exe.toLowerCase()]: false };
+                        setSetting("userMarks", marks);
+                      }}
+                    >
+                      Not a game? Stop treating {realGame.exe} as one
+                    </button>
+                  )}
                 </div>
               </div>
               <div className="grid grid-cols-3 gap-4 md:grid-cols-6">
@@ -333,6 +349,8 @@ export function Home() {
           />}
         </Panel>
       </div>
+
+      <LastSession />
 
       {/* Changes + activity */}
       <div className="mt-5 grid grid-cols-1 gap-5 xl:grid-cols-[1.25fr_1fr]">
@@ -504,5 +522,38 @@ function BoostOrb({ state, freed, onClick }: { state: OrbState; freed: number; o
         {state === "active" && freed > 0 ? <span className="text-sm text-t1"><motion.span className="num">{freedText}</motion.span> freed</span> : <span className="text-sm text-t2">{l.sub}</span>}
       </motion.button>
     </div>
+  );
+}
+
+/** Last session card (Step 5): the newest saved report, with a link to Sessions. */
+function LastSession() {
+  const version = useLive((s) => s.sessionsVersion);
+  const go = useUi((s) => s.go);
+  const [last, setLast] = useState<MatchSummary | null | undefined>(undefined);
+  useEffect(() => {
+    void backend.listSessions().then((l) => setLast(l[0] ?? null)).catch(() => setLast(null));
+  }, [version]);
+  if (!last) return null;
+  return (
+    <Panel
+      title="Last session"
+      className="mt-5"
+      right={
+        <GlassButton size="sm" onClick={() => go("sessions")}>
+          Open report
+        </GlassButton>
+      }
+    >
+      <div className="flex flex-wrap items-center gap-x-8 gap-y-3">
+        <div>
+          <div className="font-medium text-t1">{last.name}</div>
+          <div className="text-[13px] text-t2">{sessionLabel(last)}</div>
+        </div>
+        <Stat label="Average FPS" value={last.avgFps === null ? "-" : last.avgFps.toFixed(0)} />
+        <Stat label="1% low" value={last.low1Fps === null ? "Not enough frames" : last.low1Fps.toFixed(0)} />
+        <Stat label="Stutters" value={String(last.stutters)} />
+        <Stat label="Ping" value={last.pingMedianMs === null ? "-" : formatMs(last.pingMedianMs)} />
+      </div>
+    </Panel>
   );
 }

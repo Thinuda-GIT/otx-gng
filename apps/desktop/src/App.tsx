@@ -34,6 +34,7 @@ const pages: Record<PageId, React.LazyExoticComponent<() => React.JSX.Element> |
   shaper: lazy(() => import("./pages/TrafficShaper").then((m) => ({ default: m.TrafficShaper }))),
   settings: lazy(() => import("./pages/Settings").then((m) => ({ default: m.Settings }))),
   benchmark: lazy(() => import("./pages/BenchmarkLab").then((m) => ({ default: m.BenchmarkLab }))),
+  sessions: lazy(() => import("./pages/Sessions").then((m) => ({ default: m.Sessions }))),
 };
 
 /** Development-only component gallery (`?gallery`); the DEV guard removes it from release builds. */

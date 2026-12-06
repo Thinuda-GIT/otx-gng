@@ -1,3 +1,5 @@
+import type { MatchRecord } from "./generated/MatchRecord";
+import type { MatchSummary } from "./generated/MatchSummary";
 /** The Backend contract between the UI and the system layer.
  *  Phase 1: MockBackend (realistic fake data). Phase 2+: TauriBackend talks to the Core service.
  *  From Phase 2 on these types are generated from the Rust `otx-protocol` crate (ts-rs). */
@@ -335,4 +337,12 @@ export interface Backend {
   getTuneFindings(): Promise<TuneFinding[]>;
   getCommunity(): Promise<CommunityEntry[]>;
   pingCommunity(id: string): Promise<number | null>;
+  // Sessions (Step 5)
+  listSessions(): Promise<MatchSummary[]>;
+  getSession(id: number): Promise<MatchRecord | null>;
+  deleteSession(id: number): Promise<void>;
+  /** Saves an export and returns where it went (a file path, or the download name in the browser). */
+  exportSession(id: number, format: "json" | "csv" | "html"): Promise<string>;
 }
+
+export type { MatchSummary, MatchRecord };

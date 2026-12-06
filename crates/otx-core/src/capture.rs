@@ -95,6 +95,61 @@ mod tests {
         assert!(any, "no DXGI presents captured from any candidate process");
     }
 
+    /// Runs the test game under capture; None when its window was covered (Windows throttles an
+    /// occluded window, so the run says nothing about OTX).
+    fn run_testgame(args: &[&str]) -> Option<(Vec<f32>, serde_json::Value)> {
+        let exe = std::env::current_exe()
+            .unwrap()
+            .parent()
+            .unwrap()
+            .parent()
+            .unwrap()
+            .join("otx-testgame.exe");
+        assert!(exe.exists(), "build it first: cargo build -p otx-testgame ({})", exe.display());
+        let child = std::process::Command::new(&exe)
+            .args(args)
+            .stdout(std::process::Stdio::piped())
+            .spawn()
+            .unwrap();
+        super::start(child.id()).unwrap();
+        let out = child.wait_with_output().unwrap();
+        let ft = super::stop();
+        let report: serde_json::Value = serde_json::from_slice(out.stdout.trim_ascii()).unwrap();
+        println!("{report}: captured {} frames", ft.len());
+        if report["occluded"].as_u64().unwrap_or(0) > 0 {
+            eprintln!("manual: the test window was covered and Windows throttled it; see MANUAL_CHECKS.md");
+            return None;
+        }
+        Some((ft, report))
+    }
+
+    /// Step 5 "Done when" (frames): average FPS within ±3 % of the test game's cap, and deliberate
+    /// hitches counted as stutters. Needs elevation for ETW, so it runs on CI
+    /// (`OTX_ALLOW_SYSTEM_CHANGES=1`, after `cargo build -p otx-testgame`).
+    #[test]
+    fn testgame_cap_and_hitches() {
+        if !crate::platform::system_changes_allowed() {
+            eprintln!("skipped: needs elevation; CI sets OTX_ALLOW_SYSTEM_CHANGES=1");
+            return;
+        }
+        let cfg = otx_sessions::stats::Config::default();
+        if let Some((ft, _)) = run_testgame(&["--fps", "60", "--duration", "10"]) {
+            let s = otx_sessions::stats::frame_stats(&ft, &cfg);
+            let avg = s.avg_fps.unwrap();
+            assert!(
+                (avg - 60.0).abs() / 60.0 <= 0.03,
+                "average {avg:.2} FPS is not within 3 % of the 60 FPS cap"
+            );
+        }
+        if let Some((ft, report)) = run_testgame(&["--fps", "60", "--duration", "13", "--hitch-every", "2", "--hitch-ms", "100"]) {
+            let s = otx_sessions::stats::frame_stats(&ft, &cfg);
+            // Hitches at 2, 4, … 12 s; the one at 2 s may fall inside the 2 s warm-up.
+            let hitches = report["hitches"].as_u64().unwrap() as usize;
+            let n = s.stutter_at_ms.len();
+            assert!(n + 1 >= hitches && n <= hitches, "{n} stutters counted for {hitches} hitches");
+        }
+    }
+
     #[test]
     fn frame_time_math() {
         // 60 fps = 166 667 ticks apart; a 2 s pause is dropped.

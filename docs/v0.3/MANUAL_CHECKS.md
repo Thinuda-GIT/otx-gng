@@ -28,3 +28,14 @@ Record each run in `PROGRESS.md` with date, Windows build and result.
 | L1 | Start Game Mode with a test game, then shut down | After the next start, `C:\ProgramData\OTX.GNG\journal.json` has no entry with `"scope": "session"` |
 | L2 | Add a Traffic Shaper Block rule, sleep the VM, resume | The rule is still listed and still in `wf.msc` (persistent scope, D-v3-05) |
 | L3 | Uninstall with a tweak applied | Tweak reverted; `C:\ProgramData\OTX.GNG\journal.json` has no reverted entries left |
+
+## Sessions and detection (Step 5)
+
+| # | Check | How | Expected |
+|---|---|---|---|
+| G1 | Test game cap (when CI prints "manual: the test window was covered") | On a desktop with no always-on-top windows, elevated: `cargo build -p otx-testgame`, then `$env:OTX_ALLOW_SYSTEM_CHANGES=1; cargo test -p otx-core testgame_cap_and_hitches -- --nocapture` | Passes; the test game's JSON shows `"occluded":0`. A covered flip-model window is throttled by Windows (Present returns DXGI_STATUS_OCCLUDED), so a covered run says nothing about OTX |
+| G2 | Unknown fullscreen game | Run `otx-testgame --fullscreen --duration 60` with OTX.GNG running and the Core installed | Within ~10 s Home shows it as running, "Detected: fullscreen and drawing frames like a game"; Sessions has a report after it exits |
+| G3 | Fullscreen video is not a game | Play a video fullscreen in VLC or a browser | Not detected as a game |
+| G4 | Session report with a real game | Play a game for 5+ minutes with OTX.GNG in the tray | A report with average FPS, 1% low, stutters and ping ("game server" or "ISP hop") |
+| G5 | Benchmark Lab during a session | Run a Benchmark Lab capture while a game session records | The session report says frame data is missing because Benchmark Lab used the capture |
+

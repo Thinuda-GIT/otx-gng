@@ -97,3 +97,22 @@ Format: date · decision · why · alternatives considered.
 - **Other boosters** (a fixed list) are reported in pre-flight, never closed.
 - **Findings** on Home and in the wizard come from the Health Score until PC Checkup (Step 7) replaces them.
 - **Preset** chosen in the wizard is stored only; PC Boost (Step 8) offers it and asks before applying anything.
+
+## 2026-12-06 — D-v3-10: Sessions and detection design
+- **Where:** the recorder and detection run in the app's Rust side (they work with the window closed to the tray),
+  using the app's unprivileged monitor. Frame times come from the Core's existing DXGI capture; the ping target from
+  the Core's per-app traffic (the game's top remote address). Storage is per user, so it lives with the app.
+- **One capture at a time:** the Core captures one process. A session owns it; Benchmark Lab can still take it, and
+  the session report then says its frame data is missing. The detection probe runs only when no session records.
+- **Probe:** an unknown fullscreen foreground app is probed once per process for 3 s; ≥ 30 presents/s counts as a
+  game. The deny list and non-game categories run first, so fullscreen video players and browsers are never probed.
+- **Stickiness:** once detected, a game stays detected until its process exits (alt-tab must not end a session),
+  unless the user marks it "Not a game".
+- **Thresholds** for the timeline: background CPU ≥ 10 % of the PC, I/O ≥ 20 MB/s, network ≥ 1 MB/s; updaters at
+  ≥ 1 % / 1 MB/s; Defender at ≥ 5 % / 5 MB/s. Per-process I/O counts all I/O (files and devices), so the report says
+  "disk/file I/O".
+- **Runs shorter than 30 s are not saved** (launcher splash screens, crashes on start).
+- **Frame times are stored as raw f32** (about 2 MB per hour at 144 FPS); the UI gets a 1,200-point chart, exports
+  include every frame.
+- **Test game window is topmost:** Windows throttles covered flip-model windows, which would make the cap test fail
+  for reasons unrelated to OTX; the test game reports occluded presents and the test treats such runs as manual.

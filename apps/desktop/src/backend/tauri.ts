@@ -13,6 +13,7 @@ import type { BoostStep, BoostSummary, Game, GameProfile } from "./types";
 import { endSession, startSession, stepsFrom, tintFor } from "./gameMode";
 import { useProfiles } from "../store/profiles";
 import type { Adapter, CommunityEntry, Connection, Hop, QualityResult, ShaperRule, TrafficApp, TuneFinding } from "./types";
+import type { MatchRecord, MatchSummary } from "./types";
 
 interface ProbeStats {
   sent: number;
@@ -474,6 +475,24 @@ export class TauriBackend extends MockBackend {
     const r = useSettings.getState().relays.find((x) => x.id === id);
     if (!r) return null;
     return invoke<number | null>("relay_ping", { address: r.address });
+  }
+
+  /* ---------------- Sessions (Step 5) ---------------- */
+
+  override async listSessions() {
+    return invoke<MatchSummary[]>("sessions_list");
+  }
+
+  override async getSession(id: number) {
+    return invoke<MatchRecord | null>("session_get", { id });
+  }
+
+  override async deleteSession(id: number) {
+    await invoke<boolean>("session_delete", { id });
+  }
+
+  override async exportSession(id: number, format: "json" | "csv" | "html") {
+    return invoke<string>("session_export", { id, format });
   }
 
   /* ---------------- Library and Game Mode (Phase 5) ---------------- */

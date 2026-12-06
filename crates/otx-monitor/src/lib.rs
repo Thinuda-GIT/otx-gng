@@ -136,7 +136,7 @@ impl Monitor {
         let mb = |b: u64| b / 1_048_576;
 
         // PDH: GPU, disk, standby
-        let (gpu, disk_read, disk_write, disk_active, standby) = match &self.pdh {
+        let (gpu, disk_read, disk_write, disk_active, standby, disk_latency, hard_faults) = match &self.pdh {
             Some(p) => {
                 p.collect();
                 notes.extend(p.notes.iter().cloned());
@@ -145,11 +145,19 @@ impl Monitor {
                     self.gpu_by_pid = gpu::per_process(&samples);
                     gpu::system(&samples)
                 });
-                (gpu, p.disk_read_mbs(), p.disk_write_mbs(), p.disk_active_pct(), p.standby_mb())
+                (
+                    gpu,
+                    p.disk_read_mbs(),
+                    p.disk_write_mbs(),
+                    p.disk_active_pct(),
+                    p.standby_mb(),
+                    p.disk_latency_ms(),
+                    p.hard_faults(),
+                )
             }
             None => {
                 notes.push("Performance counters could not be opened; GPU and disk activity are unavailable.".into());
-                (None, None, None, None, None)
+                (None, None, None, None, None, None, None)
             }
         };
 
@@ -172,6 +180,8 @@ impl Monitor {
             disk_read_mbs: disk_read,
             disk_write_mbs: disk_write,
             disk_active_pct: disk_active,
+            disk_latency_ms: disk_latency,
+            hard_faults,
             net_down_kbps: down,
             net_up_kbps: up,
             notes,

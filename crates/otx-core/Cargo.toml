@@ -57,4 +57,5 @@ features = [
 ]
 
 [dev-dependencies]
+otx-sessions = { version = "0.2.0", path = "../otx-sessions" }
 tempfile = "3"

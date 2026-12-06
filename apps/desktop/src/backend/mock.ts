@@ -27,6 +27,7 @@ import type {
   Tweak,
   TweakApplyResult,
 } from "./types";
+import { MOCK_SESSIONS } from "./mockSessions";
 import { useSettings } from "../store/settings";
 import {
   MOCK_ADAPTERS,
@@ -585,6 +586,42 @@ export class MockBackend implements Backend {
     const c = MOCK_COMMUNITY.find((x) => x.id === id);
     if (!c || !c.signatureOk || c.kind === "dns") return null;
     return c.region === "Asia" ? jitter(190, 0.1) : jitter(24, 0.15);
+  }
+
+  /* ---------------- Sessions (Step 5) ---------------- */
+
+  private sessions = [...MOCK_SESSIONS];
+
+  async listSessions() {
+    await sleep(120);
+    return this.sessions.map((r) => r.summary);
+  }
+
+  async getSession(id: number) {
+    await sleep(150);
+    return this.sessions.find((r) => r.summary.id === id) ?? null;
+  }
+
+  async deleteSession(id: number) {
+    await sleep(100);
+    this.sessions = this.sessions.filter((r) => r.summary.id !== id);
+  }
+
+  /** The browser can't write files: it downloads the export instead. */
+  async exportSession(id: number, format: "json" | "csv" | "html") {
+    const r = this.sessions.find((x) => x.summary.id === id);
+    if (!r) throw new Error("This session no longer exists.");
+    const name = `OTX.GNG ${r.summary.name} session ${id}.${format}`;
+    const csv = ["t_s,cpu_pct", ...r.samples.map((x) => `${x.tMs / 1000},${x.cpu.toFixed(2)}`)].join("\n");
+    const body = format === "json" ? JSON.stringify(r, null, 2) : format === "csv" ? csv : `<!DOCTYPE html><title>${r.summary.name}</title><h1>${r.summary.name}</h1>`;
+    if (typeof document !== "undefined" && typeof URL.createObjectURL === "function") {
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(new Blob([body]));
+      a.download = name;
+      a.click();
+      URL.revokeObjectURL(a.href);
+    }
+    return name;
   }
 
   private log(c: Omit<ChangeRecord, "id" | "at">) {

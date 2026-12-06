@@ -14,6 +14,8 @@ pub struct Pdh {
     disk_idle: Option<PDH_HCOUNTER>,
     disk_read: Option<PDH_HCOUNTER>,
     disk_write: Option<PDH_HCOUNTER>,
+    disk_latency: Option<PDH_HCOUNTER>,
+    hard_faults: Option<PDH_HCOUNTER>,
     standby: Vec<PDH_HCOUNTER>,
     pub notes: Vec<String>,
 }
@@ -33,6 +35,8 @@ impl Pdh {
             disk_idle: None,
             disk_read: None,
             disk_write: None,
+            disk_latency: None,
+            hard_faults: None,
             standby: Vec::new(),
             notes: Vec::new(),
         };
@@ -44,6 +48,9 @@ impl Pdh {
         p.disk_idle = p.add(r"\PhysicalDisk(_Total)\% Idle Time");
         p.disk_read = p.add(r"\PhysicalDisk(_Total)\Disk Read Bytes/sec");
         p.disk_write = p.add(r"\PhysicalDisk(_Total)\Disk Write Bytes/sec");
+        p.disk_latency = p.add(r"\PhysicalDisk(_Total)\Avg. Disk sec/Transfer");
+        // Hard faults that had to read from disk (page-in operations).
+        p.hard_faults = p.add(r"\Memory\Page Reads/sec");
         for c in [
             r"\Memory\Standby Cache Core Bytes",
             r"\Memory\Standby Cache Normal Priority Bytes",
@@ -124,6 +131,12 @@ impl Pdh {
     }
     pub fn disk_write_mbs(&self) -> Option<f32> {
         Self::value(self.disk_write).map(|b| (b / 1_048_576.0) as f32)
+    }
+    pub fn disk_latency_ms(&self) -> Option<f32> {
+        Self::value(self.disk_latency).map(|s| (s * 1000.0) as f32)
+    }
+    pub fn hard_faults(&self) -> Option<f32> {
+        Self::value(self.hard_faults).map(|v| v as f32)
     }
     pub fn standby_mb(&self) -> Option<f64> {
         if self.standby.is_empty() {

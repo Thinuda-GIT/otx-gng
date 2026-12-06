@@ -10,6 +10,8 @@ export interface RunningGame {
   gameId: string;
   exe: string;
   process: ProcessRef;
+  /** Why it counts as a game, e.g. "in your game library". */
+  reason?: string;
 }
 
 /** Profile → what the Core needs. Priority is never above High (Realtime does not exist). */

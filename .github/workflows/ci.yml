@@ -17,7 +17,13 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
       - name: Test
-        run: cargo test --locked -p otx-protocol -p otx-sysinfo -p otx-monitor -p otx-tweaks -p otx-net -p otx-games -p otx-core -p otx-relay
+        run: cargo test --locked -p otx-protocol -p otx-sysinfo -p otx-monitor -p otx-tweaks -p otx-net -p otx-games -p otx-sessions -p otx-testgame -p otx-core -p otx-relay
+      - name: Frame capture with the test game (elevated runner)
+        run: |
+          cargo build --locked -p otx-testgame
+          cargo test --locked -p otx-core testgame_cap_and_hitches -- --nocapture
+        env:
+          OTX_ALLOW_SYSTEM_CHANGES: "1"
       - name: Generated TypeScript types are up to date
         run: git diff --exit-code -- apps/desktop/src/backend/generated
       - name: Hardware detection runs on the CI machine

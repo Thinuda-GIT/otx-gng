@@ -7,6 +7,8 @@ members = [
   "crates/otx-tweaks",
   "crates/otx-net",
   "crates/otx-games",
+  "crates/otx-sessions",
+  "tools/testgame",
   "crates/otx-relay",
   "crates/otx-core",
   "apps/desktop/src-tauri",

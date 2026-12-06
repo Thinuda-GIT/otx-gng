@@ -7,9 +7,11 @@
 mod automation;
 mod boost;
 mod core_client;
+mod foreground;
 mod games;
 mod net;
 mod quality;
+mod recorder;
 mod webview_memory;
 
 use core_client::CoreClient;
@@ -32,6 +34,7 @@ pub struct AppState {
     pub library: games::Library,
     pub traffic: net::TrafficState,
     pub automation: automation::Automation,
+    pub recorder: recorder::Recorder,
     /// Unprivileged live monitor (no handles to other processes are opened).
     monitor: std::sync::Arc<Mutex<Option<otx_monitor::Monitor>>>,
     close_to_tray: AtomicBool,
@@ -373,7 +376,11 @@ pub fn run() {
             quality::relay_ping,
             ui_visibility,
             automation::set_automation,
-            automation::running_game
+            automation::running_game,
+            recorder::sessions_list,
+            recorder::session_get,
+            recorder::session_delete,
+            recorder::session_export
         ])
         .setup(|app| {
             build_tray(app)?;

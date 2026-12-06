@@ -12,7 +12,8 @@ export type PageId =
   | "multi"
   | "shaper"
   | "settings"
-  | "benchmark";
+  | "benchmark"
+  | "sessions";
 
 export interface Toast {
   id: number;
