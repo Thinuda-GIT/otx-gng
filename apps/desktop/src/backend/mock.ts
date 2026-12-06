@@ -85,6 +85,8 @@ export class MockBackend implements Backend {
     return { link: "notRunning", message: "Browser preview: there is no Core service here.", status: null };
   }
 
+  async setUiVisible(_visible: boolean): Promise<void> {}
+
   async restartApp(): Promise<void> {
     window.location.reload();
   }

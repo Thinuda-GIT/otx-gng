@@ -9,6 +9,7 @@ pub mod gpu;
 pub mod nt;
 pub mod pdh;
 pub mod policy;
+pub mod sampling;
 
 use otx_protocol::{PriorityLevel, ProcessCategory, ProcessGroup, ProcessRef, SystemMetrics};
 use std::collections::HashMap;
@@ -224,7 +225,7 @@ impl Monitor {
 
     /// Per-app view (processes with the same exe merged). Rates are since the previous call.
     pub fn processes(&mut self) -> Vec<ProcessGroup> {
-        let raw = nt::processes().unwrap_or_default();
+        let raw = nt::snapshot(nt::SHARED_MAX_AGE).unwrap_or_default();
         let now = Instant::now();
         let wall_100ns = self
             .prev_procs_at
@@ -234,7 +235,7 @@ impl Monitor {
 
         let mut groups: HashMap<String, ProcessGroup> = HashMap::new();
         let mut next_prev = HashMap::with_capacity(raw.len());
-        for p in &raw {
+        for p in raw.iter() {
             if p.pid == 0 {
                 continue; // Idle "process" is just unused CPU
             }

@@ -75,9 +75,35 @@ pub struct RawProcess {
     pub write_bytes: u64,
 }
 
-/// Snapshot of all processes.
+/// Buffer size that fitted last time, so most calls need one kernel call (Step 2: reuse buffers).
+static LAST_SIZE: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(512 * 1024);
+
+/// One process snapshot per tick, shared by every consumer (Step 2). Returns the cached snapshot
+/// when it is younger than `max_age`, otherwise takes a new one.
+pub fn snapshot(max_age: std::time::Duration) -> windows::core::Result<std::sync::Arc<Vec<RawProcess>>> {
+    use std::sync::{Arc, Mutex, OnceLock};
+    use std::time::Instant;
+    type Cached = Option<(Instant, Arc<Vec<RawProcess>>)>;
+    static CACHE: OnceLock<Mutex<Cached>> = OnceLock::new();
+    let cache = CACHE.get_or_init(Default::default);
+    let mut c = cache.lock().unwrap_or_else(|p| p.into_inner());
+    if let Some((at, snap)) = c.as_ref() {
+        if at.elapsed() < max_age {
+            return Ok(snap.clone());
+        }
+    }
+    let snap = Arc::new(processes()?);
+    *c = Some((Instant::now(), snap.clone()));
+    Ok(snap)
+}
+
+/// How old a shared snapshot may be for periodic consumers (detection, watchdogs, process lists).
+pub const SHARED_MAX_AGE: std::time::Duration = std::time::Duration::from_millis(500);
+
+/// Fresh snapshot of all processes. Periodic consumers should use `snapshot` instead.
 pub fn processes() -> windows::core::Result<Vec<RawProcess>> {
-    let mut size: u32 = 512 * 1024;
+    use std::sync::atomic::Ordering;
+    let mut size: u32 = LAST_SIZE.load(Ordering::Relaxed);
     let buf = loop {
         let mut buf = vec![0u8; size as usize];
         let mut needed = 0u32;
@@ -87,6 +113,7 @@ pub fn processes() -> windows::core::Result<Vec<RawProcess>> {
             continue;
         }
         st.ok()?;
+        LAST_SIZE.store(size, Ordering::Relaxed);
         break buf;
     };
     let mut out = Vec::with_capacity(400);

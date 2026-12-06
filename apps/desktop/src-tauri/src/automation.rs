@@ -1,6 +1,7 @@
 //! Background automation that must keep working while the window is closed to the tray (the
 //! web view is destroyed then, to free its memory):
-//! * game watcher: detects library/known games starting and exiting (by exe name, every 3 s);
+//! * game watcher: detects library/known games starting and exiting (by exe name; every 5 s with
+//!   no window and no game, 1 s with the window visible, 2 s during a game — `sampling::rates`);
 //! * automatic Game Mode: starts a Core session with the game's profile when a game starts.
 //!
 //! The UI pushes its settings and profiles here with `set_automation`; events tell the UI (when
@@ -47,7 +48,7 @@ pub fn running_game(state: tauri::State<'_, AppState>) -> Option<Running> {
 
 /// Library games first (by the scanned exe), then known games from the offline knowledge file.
 pub fn detect(library: &[(String, String)]) -> Option<Running> {
-    let procs = otx_monitor::nt::processes().ok()?;
+    let procs = otx_monitor::nt::snapshot(otx_monitor::nt::SHARED_MAX_AGE).ok()?;
     procs.iter().find_map(|p| {
         let n = p.name.to_ascii_lowercase();
         let id = library.iter().find(|(_, e)| *e == n).map(|(id, _)| id.clone()).or_else(|| {
@@ -78,13 +79,22 @@ fn default_profile() -> SessionProfile {
 
 pub fn spawn(app: AppHandle) {
     std::thread::spawn(move || {
+        otx_monitor::sampling::below_normal_priority();
         // First library scan so library games are recognised even if the UI never opens.
         if let Some(st) = app.try_state::<AppState>() {
             let games = otx_games::scan();
             *st.library.games.lock().unwrap_or_else(|p| p.into_inner()) = games;
         }
         loop {
-            std::thread::sleep(Duration::from_secs(3));
+            let delay = app
+                .try_state::<AppState>()
+                .map(|st| {
+                    let visible = st.ui_visible.load(std::sync::atomic::Ordering::Relaxed);
+                    let game = st.automation.current.lock().unwrap_or_else(|p| p.into_inner()).is_some();
+                    otx_monitor::sampling::rates(otx_monitor::sampling::load(visible, game)).detect
+                })
+                .unwrap_or(Duration::from_secs(5));
+            std::thread::sleep(delay);
             let Some(st) = app.try_state::<AppState>() else { continue };
             let library: Vec<(String, String)> = st
                 .library

@@ -50,6 +50,10 @@ export class TauriBackend extends MockBackend {
     return invoke<CoreConnection>("core_connection");
   }
 
+  override async setUiVisible(visible: boolean): Promise<void> {
+    await invoke("ui_visibility", { visible });
+  }
+
   override async restartApp(): Promise<void> {
     await invoke("app_restart");
   }

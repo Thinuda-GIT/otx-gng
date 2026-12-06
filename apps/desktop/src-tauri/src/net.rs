@@ -26,10 +26,10 @@ pub struct AppTraffic {
 }
 
 fn exe_names() -> HashMap<u32, String> {
-    otx_monitor::nt::processes()
+    otx_monitor::nt::snapshot(otx_monitor::nt::SHARED_MAX_AGE)
         .unwrap_or_default()
-        .into_iter()
-        .map(|p| (p.pid, p.name))
+        .iter()
+        .map(|p| (p.pid, p.name.clone()))
         .collect()
 }
 

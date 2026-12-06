@@ -275,6 +275,8 @@ export interface Backend {
   getCoreConnection(): Promise<CoreConnection>;
   /** Relaunch the app (repair notice after a protocol mismatch). */
   restartApp(): Promise<void>;
+  /** Window hidden/minimized ↔ visible: drives sampling rates and the WebView2 memory target. */
+  setUiVisible(visible: boolean): Promise<void>;
   onMetrics(cb: (m: Metrics) => void, rateHz: number): () => void;
   getProcesses(): Promise<ProcessGroup[]>;
   getProcessDetails(g: ProcessGroup): Promise<ProcessDetails>;

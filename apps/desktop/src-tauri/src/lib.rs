@@ -10,6 +10,7 @@ mod core_client;
 mod games;
 mod net;
 mod quality;
+mod webview_memory;
 
 use core_client::CoreClient;
 use otx_protocol::{
@@ -38,6 +39,18 @@ pub struct AppState {
     keep_running: AtomicBool,
     /// Shortcut string → action id, so the global handler knows what was pressed.
     shortcuts: Mutex<Vec<(Shortcut, String)>>,
+    /// The window is open and not minimized (sent by the UI); drives the sampling rates.
+    pub ui_visible: AtomicBool,
+}
+
+/// The UI reports when it becomes hidden or visible: sampling slows down and WebView2 is asked to
+/// keep its memory low while hidden.
+#[tauri::command]
+fn ui_visibility(app: AppHandle, state: tauri::State<'_, AppState>, visible: bool) {
+    state.ui_visible.store(visible, Ordering::Relaxed);
+    if let Some(w) = app.get_webview_window("main") {
+        webview_memory::set_low(&w, !visible);
+    }
 }
 
 /// Shows the main window, recreating it (and its web view) if it was closed to the tray.
@@ -53,6 +66,7 @@ fn show_main(app: &AppHandle) {
         let _ = w.show();
         let _ = w.unminimize();
         let _ = w.set_focus();
+        app.state::<AppState>().ui_visible.store(true, Ordering::Relaxed);
     }
 }
 
@@ -61,6 +75,9 @@ fn show_main(app: &AppHandle) {
 fn attach_close_handler(app: &AppHandle, w: &tauri::WebviewWindow) {
     let handle = app.clone();
     w.on_window_event(move |e| {
+        if let WindowEvent::Destroyed = e {
+            handle.state::<AppState>().ui_visible.store(false, Ordering::Relaxed);
+        }
         if let WindowEvent::CloseRequested { .. } = e {
             if handle.state::<AppState>().close_to_tray.load(Ordering::Relaxed) {
                 handle.state::<AppState>().keep_running.store(true, Ordering::Relaxed);
@@ -343,6 +360,7 @@ pub fn run() {
             quality::net_vpn,
             quality::net_prefer,
             quality::relay_ping,
+            ui_visibility,
             automation::set_automation,
             automation::running_game
         ])
@@ -358,6 +376,7 @@ pub fn run() {
                 } else {
                     let _ = w.show();
                     attach_close_handler(app.handle(), &w);
+                    app.state::<AppState>().ui_visible.store(true, Ordering::Relaxed);
                 }
             }
             automation::spawn(app.handle().clone());

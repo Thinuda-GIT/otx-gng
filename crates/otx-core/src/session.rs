@@ -286,7 +286,8 @@ pub fn end(state: &CoreState) -> u32 {
 /// Polls (no handle) until `watched` exits, then ends the session if it is still the same one.
 fn spawn_watchdog(state: Arc<CoreState>, watched: ProcessRef, generation: u64, why: &'static str) {
     std::thread::spawn(move || loop {
-        std::thread::sleep(std::time::Duration::from_secs(2));
+        otx_monitor::sampling::below_normal_priority();
+        std::thread::sleep(otx_monitor::sampling::rates(otx_monitor::sampling::Load::Session).others);
         let current = state
             .session
             .lock()
@@ -296,7 +297,7 @@ fn spawn_watchdog(state: Arc<CoreState>, watched: ProcessRef, generation: u64, w
         if current != Some(generation) {
             return; // ended or replaced by a newer session
         }
-        let alive = otx_monitor::nt::processes()
+        let alive = otx_monitor::nt::snapshot(otx_monitor::nt::SHARED_MAX_AGE)
             .map(|ps| ps.iter().any(|p| p.pid == watched.pid && p.create_time == watched.create_time))
             .unwrap_or(true);
         if !alive {

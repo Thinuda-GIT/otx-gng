@@ -96,9 +96,9 @@ pub async fn games_running(state: tauri::State<'_, AppState>) -> Result<Vec<Runn
         .filter_map(|g| g.exe.clone().map(|e| (g.id.clone(), e.to_ascii_lowercase())))
         .collect();
     tokio::task::spawn_blocking(move || {
-        let procs = otx_monitor::nt::processes().unwrap_or_default();
+        let procs = otx_monitor::nt::snapshot(otx_monitor::nt::SHARED_MAX_AGE).unwrap_or_default();
         let mut out = Vec::new();
-        for p in procs {
+        for p in procs.iter() {
             let n = p.name.to_ascii_lowercase();
             // Library games first, then known games from the offline knowledge file.
             let id = lib.iter().find(|(_, e)| *e == n).map(|(id, _)| id.clone()).or_else(|| {

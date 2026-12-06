@@ -87,7 +87,7 @@ pub async fn net_adapters() -> Result<Vec<AdapterHealth>, String> {
 #[tauri::command]
 pub async fn net_vpn() -> Result<Option<String>, String> {
     tokio::task::spawn_blocking(|| {
-        let procs = otx_monitor::nt::processes().unwrap_or_default();
+        let procs = otx_monitor::nt::snapshot(otx_monitor::nt::SHARED_MAX_AGE).unwrap_or_default();
         otx_net::VPN_PROCESSES
             .iter()
             .find(|(exe, _)| procs.iter().any(|p| p.name.eq_ignore_ascii_case(exe)))

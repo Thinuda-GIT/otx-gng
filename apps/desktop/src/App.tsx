@@ -81,7 +81,11 @@ export default function App() {
     const coreTimer = setInterval(checkCore, 15_000);
     const onFocus = () => setFocused(true);
     const onBlur = () => setFocused(false);
-    const onVis = () => setHidden(document.hidden);
+    const onVis = () => {
+      setHidden(document.hidden);
+      // Slows the app's sampling and asks WebView2 to keep its memory low while hidden.
+      void backend.setUiVisible(!document.hidden).catch(() => undefined);
+    };
     window.addEventListener("focus", onFocus);
     window.addEventListener("blur", onBlur);
     document.addEventListener("visibilitychange", onVis);
@@ -114,7 +118,9 @@ export default function App() {
     live.setPaused(paused);
   }, [paused, live]);
   useEffect(() => setRootAttr("data-transparency", reduceTransparency ? "reduced" : null), [reduceTransparency]);
-  useEffect(() => setRootAttr("data-motion", reduceMotion ? "reduced" : null), [reduceMotion]);
+  // During a game session animations are off (Step 2), whatever the motion setting says.
+  const motionOff = reduceMotion || gameRunning;
+  useEffect(() => setRootAttr("data-motion", motionOff ? "reduced" : null), [motionOff]);
   useEffect(() => setRootAttr("data-accent", s.accent === "green" ? null : s.accent), [s.accent]);
   useEffect(() => setRootVar("--ui-scale", String(s.uiScale)), [s.uiScale]);
   useEffect(() => void applyWindowSize(s.windowSize), [s.windowSize]);
@@ -130,7 +136,7 @@ export default function App() {
   const Page = pages[page];
 
   return (
-    <MotionConfig reducedMotion={s.reduceMotion === "on" ? "always" : s.reduceMotion === "off" ? "never" : "user"}>
+    <MotionConfig reducedMotion={s.reduceMotion === "on" || gameRunning ? "always" : s.reduceMotion === "off" ? "never" : "user"}>
       <div className="otx-window" style={{ ["--sidebar-w" as string]: `${sidebarW}px` }}>
         <LensFilterDefs />
         {glass !== "off" && <Backdrop />}
