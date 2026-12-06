@@ -25,7 +25,7 @@ use ts_rs::TS;
 #[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq, PartialOrd, Ord, Hash, TS)]
 #[serde(rename_all = "camelCase")]
 #[ts(export)]
-pub enum Category {
+pub enum CheckCategory {
     Power,
     Display,
     Memory,
@@ -37,7 +37,7 @@ pub enum Category {
     Latency,
 }
 
-impl Category {
+impl CheckCategory {
     pub fn letter(self) -> char {
         (b'A' + self as u8) as char
     }
@@ -74,7 +74,7 @@ pub enum Fix {
 pub struct Finding {
     /// Stable id, e.g. `power.plan` (used for health scoring and "Fix all").
     pub id: String,
-    pub category: Category,
+    pub category: CheckCategory,
     pub title: String,
     pub status: CheckStatus,
     /// The measured value in plain words ("Power saver", "60 Hz of 144 Hz", "Not reported").
@@ -121,7 +121,7 @@ pub enum RepairId {
 #[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq, TS)]
 #[serde(rename_all = "camelCase")]
 #[ts(export)]
-pub enum Risk {
+pub enum RepairRisk {
     Safe,
     Moderate,
 }
@@ -132,7 +132,7 @@ pub enum Risk {
 pub struct Repair {
     pub id: RepairId,
     pub title: String,
-    pub risk: Risk,
+    pub risk: RepairRisk,
     /// Documented by Microsoft (the evidence label); community fixes are never in "Fix all".
     pub documented: bool,
     pub reboot: bool,
@@ -144,7 +144,7 @@ pub struct Repair {
 
 impl Repair {
     pub fn safe_documented(&self) -> bool {
-        self.risk == Risk::Safe && self.documented
+        self.risk == RepairRisk::Safe && self.documented
     }
 }
 
@@ -163,7 +163,7 @@ pub fn repairs() -> Vec<Repair> {
         r(
             TcpAutotuning,
             "TCP receive window auto-tuning back to normal",
-            Risk::Safe,
+            RepairRisk::Safe,
             false,
             false,
             "Sets the TCP auto-tuning level to Windows' default (normal). Undo restores the previous level.",
@@ -171,7 +171,7 @@ pub fn repairs() -> Vec<Repair> {
         r(
             Trim,
             "Re-enable SSD TRIM",
-            Risk::Safe,
+            RepairRisk::Safe,
             false,
             false,
             "Sets DisableDeleteNotification to 0 (Windows' default), so SSDs are told which blocks are free.",
@@ -179,7 +179,7 @@ pub fn repairs() -> Vec<Repair> {
         r(
             Pagefile,
             "System-managed page file",
-            Risk::Safe,
+            RepairRisk::Safe,
             true,
             false,
             "Lets Windows size the page file on the system drive. Takes effect after a restart.",
@@ -187,7 +187,7 @@ pub fn repairs() -> Vec<Repair> {
         r(
             Platformclock,
             "Remove the forced platform clock",
-            Risk::Moderate,
+            RepairRisk::Moderate,
             true,
             false,
             "Deletes the useplatformclock value from the boot configuration (Windows' default is to not have it). A restore point is created first. Takes effect after a restart.",
@@ -195,7 +195,7 @@ pub fn repairs() -> Vec<Repair> {
         r(
             Wuauserv,
             "Windows Update service back to its default start type",
-            Risk::Safe,
+            RepairRisk::Safe,
             false,
             false,
             "Sets the Windows Update service to Manual (trigger start), the Windows 10 and 11 default.",
@@ -203,7 +203,7 @@ pub fn repairs() -> Vec<Repair> {
         r(
             DnsAuto,
             "Automatic DNS",
-            Risk::Safe,
+            RepairRisk::Safe,
             false,
             false,
             "The configured DNS servers didn't answer. Switches the active adapter back to the DNS servers your network provides.",
@@ -211,7 +211,7 @@ pub fn repairs() -> Vec<Repair> {
         r(
             RefreshRate,
             "Use the monitor's highest refresh rate",
-            Risk::Safe,
+            RepairRisk::Safe,
             false,
             true,
             "Switches the display to its highest refresh rate at the current resolution. If you don't confirm within 15 seconds, the old mode comes back.",
@@ -219,7 +219,7 @@ pub fn repairs() -> Vec<Repair> {
         r(
             PowerSaver,
             "Leave the Power saver plan",
-            Risk::Safe,
+            RepairRisk::Safe,
             false,
             false,
             "Switches the active power plan from Power saver to Balanced.",
@@ -227,7 +227,7 @@ pub fn repairs() -> Vec<Repair> {
         r(
             GameMode,
             "Turn on Game Mode",
-            Risk::Safe,
+            RepairRisk::Safe,
             false,
             true,
             "Turns on Windows Game Mode (the Windows default), which lowers background activity while a game runs.",
@@ -235,7 +235,7 @@ pub fn repairs() -> Vec<Repair> {
         r(
             WindowedOptimizations,
             "Turn on optimizations for windowed games",
-            Risk::Safe,
+            RepairRisk::Safe,
             false,
             true,
             "DirectX 10 and 11 games in windowed or borderless mode use the flip model (lower latency; needed for Auto HDR and VRR). Other graphics settings are kept. Restart the game afterwards.",
@@ -465,7 +465,7 @@ pub struct SecurityFacts {
 #[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq, TS)]
 #[serde(rename_all = "camelCase")]
 #[ts(export)]
-pub enum LinkKind {
+pub enum NetLink {
     Ethernet,
     WiFi,
     Other,
@@ -475,7 +475,7 @@ pub enum LinkKind {
 #[serde(rename_all = "camelCase", default)]
 #[ts(export)]
 pub struct NetworkFacts {
-    pub link: Option<LinkKind>,
+    pub link: Option<NetLink>,
     /// "2.4 GHz", "5 GHz", "6 GHz".
     pub wifi_band: Option<String>,
     /// Signal quality 0–100.

@@ -2691,6 +2691,7 @@ dependencies = [
  "anyhow",
  "ferrisetw",
  "hex",
+ "otx-checkup",
  "otx-monitor",
  "otx-net",
  "otx-protocol",
@@ -2772,6 +2773,7 @@ dependencies = [
 name = "otx-protocol"
 version = "0.2.0"
 dependencies = [
+ "otx-checkup",
  "serde",
  "serde_json",
  "thiserror 2.0.21",

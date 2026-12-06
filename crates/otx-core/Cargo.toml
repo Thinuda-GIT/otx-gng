@@ -14,6 +14,7 @@ path = "src/main.rs"
 [dependencies]
 otx-protocol = { version = "0.2.0", path = "../otx-protocol" }
 otx-sysinfo = { version = "0.2.0", path = "../otx-sysinfo" }
+otx-checkup = { version = "0.2.0", path = "../otx-checkup" }
 anyhow = "1.0.104"
 hex = "0.4.3"
 sha2 = "0.10.9"
@@ -47,7 +48,9 @@ features = [
   "Win32_Networking_WinSock",
   "Win32_System_LibraryLoader",
   "Win32_System_Memory",
+  "Win32_System_Performance",
   "Win32_System_Pipes",
+  "Win32_System_Power",
   "Win32_System_ProcessStatus",
   "Win32_System_Diagnostics_Etw",
   "Win32_System_Restore",

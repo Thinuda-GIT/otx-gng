@@ -7,10 +7,11 @@ pub mod win;
 
 pub use card::{cards, TweakCard};
 pub use engine::{apply, check, revert, Applied, State, Status, Sys};
-pub use model::{manifests, Manifest, Prev, Scope};
+pub use model::{all_manifests, manifests, repair_manifests, Manifest, Prev, Scope};
 
+/// A tweak or a repair by id.
 pub fn find(id: &str) -> Option<Manifest> {
-    manifests().into_iter().find(|m| m.id == id)
+    all_manifests().into_iter().find(|m| m.id == id)
 }
 
 /// In-memory system for tests.
@@ -172,6 +173,50 @@ mod tests {
                 assert_eq!(check(&m, &sys).state, before, "{} not fully reverted", m.id);
             }
         }
+    }
+
+    /// PC Checkup repairs: start from the broken state an "FPS pack" leaves, repair, verify,
+    /// and undo back to exactly that state. They are never listed as tweaks.
+    #[test]
+    fn repairs_round_trip_from_the_broken_state() {
+        let ids: HashSet<_> = manifests().iter().map(|m| m.id.clone()).collect();
+        let repairs = repair_manifests();
+        assert_eq!(repairs.len(), 5);
+        for m in &repairs {
+            assert!(m.id.starts_with("repair-") && !ids.contains(&m.id));
+            assert_eq!(find(&m.id).as_ref(), Some(m));
+            let sys = FakeSys::new(m.scope);
+            let fs = r"SYSTEM\CurrentControlSet\Control\FileSystem";
+            let mm = r"SYSTEM\CurrentControlSet\Control\Session Manager\Memory Management";
+            sys.reg_set(Root::Hklm, fs, "DisableDeleteNotification", &RegValue::Dword(1))
+                .unwrap();
+            sys.reg_set(Root::Hklm, mm, "PagingFiles", &RegValue::MultiSz(vec![])).unwrap();
+            sys.reg_set(
+                Root::Hkcu,
+                r"Software\Microsoft\GameBar",
+                "AutoGameModeEnabled",
+                &RegValue::Dword(0),
+            )
+            .unwrap();
+            sys.services.borrow_mut().insert("wuauserv".into(), StartType::Disabled);
+            *sys.scheme.borrow_mut() = engine::SAVER.into();
+            assert_eq!(check(m, &sys).state, State::NotApplied, "{}", m.id);
+            let a = apply(m, &sys, false).unwrap_or_else(|e| panic!("{}: {e}", m.id));
+            assert_eq!(check(m, &sys).state, State::Applied, "{}", m.id);
+            engine::prev_matches_manifest(&m.id, &a.prev).unwrap();
+            revert(&sys, &a.prev).unwrap();
+            assert_eq!(check(m, &sys).state, State::NotApplied, "{} not reverted", m.id);
+        }
+        let sys = FakeSys::new(Scope::Machine);
+        sys.reg_set(
+            Root::Hklm,
+            r"SYSTEM\CurrentControlSet\Control\Session Manager\Memory Management",
+            "PagingFiles",
+            &RegValue::MultiSz(vec![]),
+        )
+        .unwrap();
+        let a = apply(&find("repair-pagefile").unwrap(), &sys, false).unwrap();
+        assert!(a.changes[0].contains("(empty list)"), "{}", a.changes[0]);
     }
 
     #[test]

@@ -68,6 +68,7 @@ fn op_applied(sys: &dyn Sys, op: &Op) -> Result<bool, String> {
             let s = sys.active_scheme()?.to_ascii_lowercase();
             s != BALANCED && s != SAVER
         }
+        Op::Scheme { guid } => sys.active_scheme()?.eq_ignore_ascii_case(guid),
         Op::Spi { setting, value } => sys.spi_get(*setting)? == *value,
     })
 }
@@ -136,7 +137,7 @@ fn snapshot(sys: &dyn Sys, op: &Op) -> Result<Prev, String> {
                 setting: setting.clone(),
             }
         }
-        Op::PerformanceScheme => Prev::Scheme {
+        Op::PerformanceScheme | Op::Scheme { .. } => Prev::Scheme {
             scheme: sys.active_scheme()?,
         },
         Op::Spi { setting, .. } => Prev::Spi {
@@ -157,6 +158,7 @@ fn describe(op: &Op, prev: &Prev) -> String {
         (Op::Service { name, start }, Prev::Service { start: old, .. }) => format!("Service {name}: {old:?} → {start:?}"),
         (Op::PowerAc { value, .. }, Prev::PowerAc { value: old, .. }) => format!("Active power plan setting: {old} → {value}"),
         (Op::PerformanceScheme, Prev::Scheme { scheme }) => format!("Power plan: {scheme} → high-performance plan"),
+        (Op::Scheme { guid }, Prev::Scheme { scheme }) => format!("Power plan: {scheme} → {guid}"),
         (Op::Spi { setting, value }, Prev::Spi { value: old, .. }) => format!("{setting:?}: {old:?} → {value:?}"),
         _ => "change".into(),
     }
@@ -166,6 +168,8 @@ fn show(v: &crate::model::RegValue) -> String {
     match v {
         crate::model::RegValue::Dword(d) => format!("0x{d:X}"),
         crate::model::RegValue::Sz(s) => format!("\"{s}\""),
+        crate::model::RegValue::MultiSz(v) if v.is_empty() => "(empty list)".into(),
+        crate::model::RegValue::MultiSz(v) => format!("{v:?}"),
     }
 }
 
@@ -178,6 +182,7 @@ fn write(sys: &dyn Sys, op: &Op, prev: &Prev) -> Result<(), String> {
             let s = sys.performance_scheme()?;
             sys.set_active_scheme(&s)
         }
+        (Op::Scheme { guid }, _) => sys.set_active_scheme(guid),
         (Op::Spi { setting, value }, _) => sys.spi_set(*setting, value),
         _ => Err("internal: snapshot does not match operation".into()),
     }
@@ -254,7 +259,7 @@ pub fn apply(m: &Manifest, sys: &dyn Sys, dry_run: bool) -> Result<Applied, Stri
 /// must name a setting the tweak's own manifest touches, so an edited journal cannot turn
 /// "revert" into an arbitrary registry, service or power write (Step 1 review; rule 3.1.11).
 pub fn prev_matches_manifest(id: &str, prev: &[Prev]) -> Result<(), String> {
-    let all = crate::model::manifests();
+    let all = crate::model::all_manifests();
     let m = all.iter().find(|m| m.id == id).ok_or_else(|| format!("unknown tweak {id}"))?;
     for p in prev {
         let ok = m.ops.iter().any(|op| match (op, p) {
@@ -274,7 +279,7 @@ pub fn prev_matches_manifest(id: &str, prev: &[Prev]) -> Result<(), String> {
                     subgroup: s2, setting: t2, ..
                 },
             ) => subgroup.eq_ignore_ascii_case(s2) && setting.eq_ignore_ascii_case(t2),
-            (Op::PerformanceScheme, Prev::Scheme { scheme }) => is_guid(scheme),
+            (Op::PerformanceScheme | Op::Scheme { .. }, Prev::Scheme { scheme }) => is_guid(scheme),
             (Op::Spi { setting, .. }, Prev::Spi { setting: s2, .. }) => setting == s2,
             _ => false,
         });

@@ -50,7 +50,7 @@ const SRC_GPU_PREF: &str = "https://support.microsoft.com/windows/manage-gpu-set
 
 struct F(Finding);
 
-fn f(id: &str, category: Category, title: &str) -> F {
+fn f(id: &str, category: CheckCategory, title: &str) -> F {
     F(Finding {
         id: id.into(),
         category,
@@ -152,7 +152,7 @@ pub fn evaluate(x: &Facts) -> Vec<Finding> {
 
 fn power(x: &Facts, out: &mut Vec<Finding>) {
     let p = &x.power;
-    let c = Category::Power;
+    let c = CheckCategory::Power;
     // Modern Standby systems use power modes, not plans.
     if p.modern_standby == Some(true) {
         let m = f("power.mode", c, "Power mode").src(SRC_POWER_MODE);
@@ -264,7 +264,7 @@ fn power(x: &Facts, out: &mut Vec<Finding>) {
 
 fn display(x: &Facts, out: &mut Vec<Finding>) {
     let d = &x.display;
-    let c = Category::Display;
+    let c = CheckCategory::Display;
     if d.displays.is_empty() {
         out.push(
             f("display.refresh", c, "Refresh rate")
@@ -360,7 +360,7 @@ pub fn speed_in_part(part: &str) -> Option<u32> {
 
 fn memory(x: &Facts, out: &mut Vec<Finding>) {
     let m = &x.memory;
-    let c = Category::Memory;
+    let c = CheckCategory::Memory;
     let speed = f("memory.speed", c, "Memory speed");
     let configured = m.modules.iter().filter_map(|r| r.configured_mts).min();
     out.push(
@@ -418,7 +418,7 @@ fn memory(x: &Facts, out: &mut Vec<Finding>) {
 
 fn storage(x: &Facts, out: &mut Vec<Finding>) {
     let s = &x.storage;
-    let c = Category::Storage;
+    let c = CheckCategory::Storage;
     if !s.games_on_hdd.is_empty() {
         out.push(
             f("storage.gamesOnHdd", c, "Games on a hard drive")
@@ -513,7 +513,7 @@ fn age_days(x: &Facts, d: &DriverFact) -> Option<u64> {
 
 fn drivers(x: &Facts, out: &mut Vec<Finding>) {
     let d = &x.drivers;
-    let c = Category::Drivers;
+    let c = CheckCategory::Drivers;
     let m = f("drivers.gpu", c, "Graphics driver age");
     out.push(
         match d.gpu.first() {
@@ -584,7 +584,7 @@ fn drivers(x: &Facts, out: &mut Vec<Finding>) {
 
 fn leftovers(x: &Facts, out: &mut Vec<Finding>) {
     let l = &x.leftovers;
-    let c = Category::Leftovers;
+    let c = CheckCategory::Leftovers;
     let m = f("leftovers.tcpAutotuning", c, "TCP receive window auto-tuning").src(SRC_TCP);
     out.push(
         match l.tcp_autotuning.as_deref() {
@@ -685,7 +685,7 @@ fn leftovers(x: &Facts, out: &mut Vec<Finding>) {
 
 fn security(x: &Facts, out: &mut Vec<Finding>) {
     let s = &x.security;
-    let c = Category::Security;
+    let c = CheckCategory::Security;
     let m = f("security.secureBoot", c, "Secure Boot").src(SRC_SECURE_BOOT);
     out.push(
         match (s.secure_boot, s.uefi) {
@@ -787,14 +787,14 @@ pub fn security_sources() -> [(&'static str, &'static str); 4] {
 
 fn network(x: &Facts, out: &mut Vec<Finding>) {
     let n = &x.network;
-    let c = Category::Network;
+    let c = CheckCategory::Network;
     let m = f("network.link", c, "Connection type");
     out.push(
         match n.link {
             None => m.why("No active connection was reported."),
-            Some(LinkKind::Ethernet) => m.s(Ok, "Ethernet").why("A cable gives the steadiest ping."),
-            Some(LinkKind::Other) => m.s(Info, "Other").why("Information only."),
-            Some(LinkKind::WiFi) => {
+            Some(NetLink::Ethernet) => m.s(Ok, "Ethernet").why("A cable gives the steadiest ping."),
+            Some(NetLink::Other) => m.s(Info, "Other").why("Information only."),
+            Some(NetLink::WiFi) => {
                 let band = n.wifi_band.clone().unwrap_or_else(|| "Wi-Fi".into());
                 let sig = n.wifi_signal.map(|s| format!(", signal {s}%")).unwrap_or_default();
                 let weak = n.wifi_signal.is_some_and(|s| s < WIFI_WEAK_SIGNAL);
@@ -862,7 +862,7 @@ fn latency(x: &Facts, out: &mut Vec<Finding>) {
     if !l.ran && l.error.is_none() {
         return;
     }
-    let mut m = f("latency.dpc", Category::Latency, "Driver latency (DPC/ISR)").src(SRC_LATENCYMON);
+    let mut m = f("latency.dpc", CheckCategory::Latency, "Driver latency (DPC/ISR)").src(SRC_LATENCYMON);
     m.0.experimental = true;
     let worst = l.drivers.first();
     out.push(
@@ -1166,7 +1166,7 @@ mod tests {
         assert_eq!(st(&v, "security.memoryIntegrity"), Info);
         assert!(find(&v, "security.memoryIntegrity").why.contains("OTX never changes it"));
         assert_eq!(st(&v, "security.windows"), Info);
-        for f in v.iter().filter(|f| f.category == Category::Security) {
+        for f in v.iter().filter(|f| f.category == CheckCategory::Security) {
             assert!(!matches!(f.fix, Some(Fix::Repair { .. })), "{} must be read-only", f.id);
         }
         x.security.uefi = Some(false);
@@ -1181,7 +1181,7 @@ mod tests {
     #[test]
     fn network_checks() {
         let mut x = base();
-        x.network.link = Some(LinkKind::WiFi);
+        x.network.link = Some(NetLink::WiFi);
         x.network.wifi_band = Some("5 GHz".into());
         x.network.wifi_signal = Some(35);
         x.network.bufferbloat_grade = Some("F".into());
@@ -1195,7 +1195,7 @@ mod tests {
         x.network.wifi_signal = Some(90);
         x.network.wifi_band = Some("2.4 GHz".into());
         assert_eq!(st(&evaluate(&x), "network.link"), CanImprove);
-        x.network.link = Some(LinkKind::Ethernet);
+        x.network.link = Some(NetLink::Ethernet);
         x.network.bufferbloat_grade = Some("A".into());
         let v = evaluate(&x);
         assert_eq!(st(&v, "network.link"), Ok);

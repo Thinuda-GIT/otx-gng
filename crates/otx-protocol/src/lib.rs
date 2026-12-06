@@ -178,6 +178,16 @@ pub enum Request {
     },
     /// Stop recording and return the frame times.
     StopCapture,
+    /// PC Checkup: read-only machine facts (deep = also the 60 s DPC/ISR trace).
+    GetCheckupFacts {
+        deep: bool,
+    },
+    /// PC Checkup: apply one machine-wide repair (journaled; never a security setting).
+    #[serde(rename_all = "camelCase")]
+    CheckupRepair {
+        repair: otx_checkup::RepairId,
+        dry_run: bool,
+    },
 }
 
 #[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq, TS)]
@@ -410,6 +420,7 @@ pub enum Response {
     /// Frame times in milliseconds.
     Capture(Vec<f32>),
     CoreMetrics(CoreMetrics),
+    CheckupFacts(Box<otx_checkup::Facts>),
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, TS)]

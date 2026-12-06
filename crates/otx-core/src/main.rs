@@ -16,6 +16,7 @@
 mod actions;
 mod boost;
 mod capture;
+mod checkup;
 mod dns;
 mod etw;
 mod install;

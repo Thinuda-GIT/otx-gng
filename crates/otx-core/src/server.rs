@@ -63,6 +63,7 @@ pub fn is_change(r: &Request) -> bool {
             | Request::ListTweaks
             | Request::GetTraffic
             | Request::GetCoreMetrics
+            | Request::GetCheckupFacts { .. }
     )
 }
 
@@ -255,6 +256,8 @@ pub fn dispatch(state: &Arc<CoreState>, f: RequestFrame, client_pid: u32) -> Res
         Request::StartSession { game, profile, dry_run } => result(f.id, crate::session::start(state, game, &profile, dry_run, client_pid)),
         Request::EndSession => ResponseFrame::ok(f.id, crate::session::handle_end(state)),
         Request::GetCoreMetrics => ResponseFrame::ok(f.id, Response::CoreMetrics(crate::selfmetrics::collect())),
+        Request::GetCheckupFacts { deep } => ResponseFrame::ok(f.id, Response::CheckupFacts(Box::new(crate::checkup::gather(state, deep)))),
+        Request::CheckupRepair { repair, dry_run } => result(f.id, crate::checkup::repair(state, repair, dry_run)),
         Request::GetTraffic => match crate::traffic::snapshot() {
             Ok(t) => ResponseFrame::ok(f.id, Response::Traffic(t)),
             Err(e) => ResponseFrame::err(f.id, ErrorCode::Unsupported, e),

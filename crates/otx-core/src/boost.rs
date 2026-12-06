@@ -11,7 +11,7 @@ use windows::Win32::System::Restore::{
     SRSetRestorePointW, BEGIN_SYSTEM_CHANGE, END_SYSTEM_CHANGE, MODIFY_SETTINGS, RESTOREPOINTINFOW, STATEMGRSTATUS,
 };
 
-fn err(code: ErrorCode, m: impl Into<String>) -> ActionError {
+pub(crate) fn err(code: ErrorCode, m: impl Into<String>) -> ActionError {
     ActionError { code, message: m.into() }
 }
 
@@ -170,8 +170,19 @@ pub fn set_tweak(state: &CoreState, id: &str, on: bool, dry_run: bool) -> Result
         }));
     }
 
+    apply_manifest(state, &m, &mut j, crate::journal::ChangeScope::Persistent, dry)
+}
+
+/// Snapshot, journal, then apply a tweak or repair manifest (shared by PC Boost and PC Checkup).
+pub fn apply_manifest(
+    state: &CoreState,
+    m: &otx_tweaks::Manifest,
+    j: &mut crate::journal::Journal,
+    scope: crate::journal::ChangeScope,
+    dry: bool,
+) -> Result<Response, ActionError> {
     if dry {
-        let a = on_tweaks(state, |sys| otx_tweaks::apply(&m, sys, true)).map_err(|e| err(ErrorCode::Unsupported, e))?;
+        let a = on_tweaks(state, |sys| otx_tweaks::apply(m, sys, true)).map_err(|e| err(ErrorCode::Unsupported, e))?;
         return Ok(Response::Action(ActionResult {
             dry_run: true,
             changes: a.changes,
@@ -180,21 +191,21 @@ pub fn set_tweak(state: &CoreState, id: &str, on: bool, dry_run: bool) -> Result
     }
     let note = restore_point(state);
     // Snapshot first (dry run), journal it, then apply for real.
-    let snap = on_tweaks(state, |sys| otx_tweaks::apply(&m, sys, true)).map_err(|e| err(ErrorCode::Unsupported, e))?;
+    let snap = on_tweaks(state, |sys| otx_tweaks::apply(m, sys, true)).map_err(|e| err(ErrorCode::Unsupported, e))?;
     let entry_id = crate::server::random_hex(8);
     j.record(Entry {
         id: entry_id.clone(),
         created_unix: crate::process::now_unix(),
         title: m.title.clone(),
         detail: snap.changes.join("; "),
-        scope: crate::journal::ChangeScope::Persistent,
+        scope,
         revert: RevertOp::Tweak {
             id: m.id.clone(),
             prev: snap.prev,
         },
     })
     .map_err(|e| err(ErrorCode::Internal, e.to_string()))?;
-    match on_tweaks(state, |sys| otx_tweaks::apply(&m, sys, false)) {
+    match on_tweaks(state, |sys| otx_tweaks::apply(m, sys, false)) {
         Ok(a) => {
             let mut changes = a.changes;
             changes.push(note);

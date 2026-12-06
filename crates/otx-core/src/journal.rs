@@ -50,6 +50,10 @@ pub enum RevertOp {
     InterfaceMetric { luid: String, automatic: bool, metric: u32 },
     /// Restore the Windows 11 power mode for AC or battery (Boost step 7).
     PowerMode { ac: bool, guid: String },
+    /// Restore the TCP receive-window auto-tuning level (PC Checkup repair).
+    TcpAutotuning { level: String },
+    /// Restore `useplatformclock` in the current boot entry (None = delete it again).
+    BcdPlatformClock { value: Option<String> },
 }
 
 /// The change class of a journal entry (see the module docs).

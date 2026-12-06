@@ -23,6 +23,8 @@ pub enum Root {
 pub enum RegValue {
     Dword(u32),
     Sz(String),
+    /// REG_MULTI_SZ (the page file list).
+    MultiSz(Vec<String>),
 }
 
 #[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq)]
@@ -68,6 +70,10 @@ pub enum Op {
     },
     /// Activate a high-performance scheme (Ultimate if it can be created, otherwise High).
     PerformanceScheme,
+    /// Activate a built-in scheme by GUID (PC Checkup: leave Power saver for Balanced).
+    Scheme {
+        guid: String,
+    },
     Spi {
         setting: SpiSetting,
         value: Vec<u32>,
@@ -120,6 +126,20 @@ pub struct Manifest {
     pub ops: Vec<Op>,
 }
 
+/// The PC Boost tweaks (shown as Tweak Cards).
 pub fn manifests() -> Vec<Manifest> {
     serde_json::from_str(include_str!("../data/manifests.json")).expect("embedded manifests are valid (checked by tests)")
+}
+
+/// PC Checkup repairs that are plain registry/service/power operations. Never listed as tweaks;
+/// applied through the same engine, so they get the same snapshot, journal and undo checks.
+pub fn repair_manifests() -> Vec<Manifest> {
+    serde_json::from_str(include_str!("../data/repairs.json")).expect("embedded repairs are valid (checked by tests)")
+}
+
+/// Tweaks and repairs.
+pub fn all_manifests() -> Vec<Manifest> {
+    let mut v = manifests();
+    v.extend(repair_manifests());
+    v
 }

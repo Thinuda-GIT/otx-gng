@@ -50,6 +50,15 @@ pub trait Platform: Send + Sync {
     // Windows 11 power mode (documented GUIDs only).
     fn power_mode_get(&self, ac: bool) -> Option<String>;
     fn power_mode_set(&self, ac: bool, guid: &str) -> Result<(), String>;
+    // PC Checkup repairs.
+    fn tcp_autotuning_get(&self) -> Result<String, String>;
+    fn tcp_autotuning_set(&self, level: &str) -> Result<(), String>;
+    /// `useplatformclock` in the current boot entry (None = not set).
+    fn bcd_platformclock_get(&self) -> Result<Option<String>, String>;
+    /// None deletes the value.
+    fn bcd_platformclock_set(&self, value: Option<&str>) -> Result<(), String>;
+    /// BitLocker protects the OS drive (None = couldn't tell).
+    fn bitlocker_os(&self) -> Option<bool>;
 }
 
 /// The real Windows implementation.
@@ -103,6 +112,21 @@ impl Platform for Windows {
     fn power_mode_set(&self, ac: bool, guid: &str) -> Result<(), String> {
         crate::power_mode::set(ac, guid)
     }
+    fn tcp_autotuning_get(&self) -> Result<String, String> {
+        crate::checkup::win::tcp_autotuning_get()
+    }
+    fn tcp_autotuning_set(&self, level: &str) -> Result<(), String> {
+        crate::checkup::win::tcp_autotuning_set(level)
+    }
+    fn bcd_platformclock_get(&self) -> Result<Option<String>, String> {
+        crate::checkup::win::bcd_platformclock_get()
+    }
+    fn bcd_platformclock_set(&self, value: Option<&str>) -> Result<(), String> {
+        crate::checkup::win::bcd_platformclock_set(value)
+    }
+    fn bitlocker_os(&self) -> Option<bool> {
+        crate::checkup::win::bitlocker_os()
+    }
     fn restore_point(&self, description: &str) -> RestorePoint {
         crate::boost::create_restore_point(description)
     }
@@ -154,6 +178,18 @@ impl Reverter for PlatformReverter<'_> {
                 p.dns_flush();
                 Ok(())
             }
+            RevertOp::TcpAutotuning { level } => {
+                if !crate::checkup::TCP_LEVELS.contains(&level.as_str()) {
+                    return Err(format!("journal auto-tuning level {level:?} is not a known level"));
+                }
+                p.tcp_autotuning_set(level)
+            }
+            RevertOp::BcdPlatformClock { value } => {
+                if value.as_deref().is_some_and(|v| !crate::checkup::BCD_BOOLS.contains(&v)) {
+                    return Err(format!("journal useplatformclock value {value:?} is not a boolean"));
+                }
+                p.bcd_platformclock_set(value.as_deref())
+            }
         }
     }
 }
@@ -177,6 +213,9 @@ pub mod fake {
         /// Power mode per power source (true = AC). Missing = Balanced.
         pub power_mode: BTreeMap<bool, String>,
         pub restore_points: Vec<String>,
+        pub tcp_autotuning: Option<String>,
+        pub platformclock: Option<String>,
+        pub bitlocker: Option<bool>,
         pub dns_flushes: u32,
         /// Operations whose name contains this text fail.
         pub fail_on: BTreeSet<String>,
@@ -291,6 +330,23 @@ pub mod fake {
         fn power_mode_set(&self, ac: bool, guid: &str) -> Result<(), String> {
             self.guard("power_mode")?.power_mode.insert(ac, guid.into());
             Ok(())
+        }
+        fn tcp_autotuning_get(&self) -> Result<String, String> {
+            Ok(self.guard("tcp_get")?.tcp_autotuning.clone().unwrap_or_else(|| "normal".into()))
+        }
+        fn tcp_autotuning_set(&self, level: &str) -> Result<(), String> {
+            self.guard("tcp_set")?.tcp_autotuning = Some(level.into());
+            Ok(())
+        }
+        fn bcd_platformclock_get(&self) -> Result<Option<String>, String> {
+            Ok(self.guard("bcd_get")?.platformclock.clone())
+        }
+        fn bcd_platformclock_set(&self, value: Option<&str>) -> Result<(), String> {
+            self.guard("bcd_set")?.platformclock = value.map(Into::into);
+            Ok(())
+        }
+        fn bitlocker_os(&self) -> Option<bool> {
+            self.state.lock().unwrap().bitlocker
         }
         fn restore_point(&self, description: &str) -> RestorePoint {
             let r = self.next_restore_point.lock().unwrap().clone();
