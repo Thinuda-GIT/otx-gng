@@ -2676,6 +2676,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "otx-checkup"
+version = "0.2.0"
+dependencies = [
+ "serde",
+ "serde_json",
+ "ts-rs",
+]
+
+[[package]]
 name = "otx-core"
 version = "0.2.0"
 dependencies = [
