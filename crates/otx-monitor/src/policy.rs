@@ -66,7 +66,12 @@ const PROTECTED: &[&str] = &[
     "amdfendrsr.exe",
     "igfxcuiservice.exe",
     "igfxem.exe",
-    // anti-cheat
+    // OTX.GNG Core
+    "otx-core.exe",
+];
+
+/// Anti-cheat processes: OTX.GNG never opens a handle to them at all.
+const ANTICHEAT: &[&str] = &[
     "vgc.exe",
     "vgtray.exe",
     "easyanticheat.exe",
@@ -80,13 +85,16 @@ const PROTECTED: &[&str] = &[
     "pnkbstrb.exe",
     "xigncode.exe",
     "gameguard.exe",
-    // OTX.GNG Core
-    "otx-core.exe",
 ];
+
+pub fn is_anticheat(exe: &str) -> bool {
+    let e = exe.to_ascii_lowercase();
+    ANTICHEAT.contains(&e.as_str()) || e.starts_with("easyanticheat") || e.starts_with("beservice") || e.contains("anticheat")
+}
 
 pub fn is_protected(exe: &str) -> bool {
     let e = exe.to_ascii_lowercase();
-    PROTECTED.contains(&e.as_str()) || e.starts_with("easyanticheat") || e.starts_with("beservice") || e.contains("anticheat")
+    PROTECTED.contains(&e.as_str()) || is_anticheat(&e)
 }
 
 pub fn category_of(exe: &str, session_id: u32, path: Option<&str>) -> ProcessCategory {

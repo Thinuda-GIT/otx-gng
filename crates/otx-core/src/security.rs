@@ -12,9 +12,7 @@ use windows::Win32::Security::{
 };
 use windows::Win32::System::Pipes::GetNamedPipeClientProcessId;
 use windows::Win32::System::RemoteDesktop::ProcessIdToSessionId;
-use windows::Win32::System::Threading::{
-    GetCurrentProcess, OpenProcess, OpenProcessToken, QueryFullProcessImageNameW, PROCESS_NAME_WIN32, PROCESS_QUERY_LIMITED_INFORMATION,
-};
+use windows::Win32::System::Threading::{GetCurrentProcess, OpenProcessToken, QueryFullProcessImageNameW, PROCESS_NAME_WIN32};
 
 /// Pipe DACL:
 /// * SYSTEM, Administrators and the pipe's owner: full control (needed to create instances).
@@ -109,18 +107,18 @@ pub struct ProcessIdentity {
 }
 
 pub fn identify_process(pid: u32) -> anyhow::Result<ProcessIdentity> {
-    let proc = Handle(unsafe { OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, false, pid)? });
+    let proc = otx_monitor::access::open(pid, otx_monitor::access::Purpose::Identify).map_err(|e| anyhow::anyhow!(e.user_message()))?;
 
     let mut buf = vec![0u16; 1024];
     let mut len = buf.len() as u32;
-    unsafe { QueryFullProcessImageNameW(proc.0, PROCESS_NAME_WIN32, PWSTR(buf.as_mut_ptr()), &mut len)? };
+    unsafe { QueryFullProcessImageNameW(proc.raw(), PROCESS_NAME_WIN32, PWSTR(buf.as_mut_ptr()), &mut len)? };
     let image = PathBuf::from(String::from_utf16_lossy(&buf[..len as usize]));
 
     let mut session_id = 0u32;
     unsafe { ProcessIdToSessionId(pid, &mut session_id)? };
 
     let mut token = HANDLE::default();
-    unsafe { OpenProcessToken(proc.0, TOKEN_QUERY, &mut token)? };
+    unsafe { OpenProcessToken(proc.raw(), TOKEN_QUERY, &mut token)? };
     let token = Handle(token);
     let mut needed = 0u32;
     unsafe {

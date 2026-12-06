@@ -1,0 +1,194 @@
+//! `ProcessAccess`: the ONLY place in OTX.GNG that opens a handle to another process.
+//!
+//! Rules (MASTER_PROMPT 3.1.1, 3.2, 3.4):
+//! * each operation asks for a fixed, minimal set of rights (`Purpose::rights`);
+//! * `PROCESS_VM_READ`, `PROCESS_VM_WRITE`, `PROCESS_VM_OPERATION`, `PROCESS_CREATE_THREAD`,
+//!   `PROCESS_DUP_HANDLE` and `PROCESS_ALL_ACCESS` can never be requested (tested below);
+//! * anti-cheat processes get no handle at all: their image name is read from the kernel
+//!   (`NtQuerySystemInformation`, no handle) before anything is opened;
+//! * access denied is final: report "Protected by anti-cheat — skipped (this is normal)" and
+//!   never retry or escalate;
+//! * open, use, close: the handle closes when `ProcessHandle` drops.
+//!
+//! A test scans the workspace and fails on any direct `OpenProcess` call outside this file.
+
+use windows::Win32::Foundation::{CloseHandle, ERROR_ACCESS_DENIED, HANDLE};
+use windows::Win32::System::Threading::{
+    OpenProcess, PROCESS_ACCESS_RIGHTS, PROCESS_QUERY_LIMITED_INFORMATION, PROCESS_SET_INFORMATION, PROCESS_SET_QUOTA, PROCESS_TERMINATE,
+};
+
+/// Why a handle is opened. Each purpose maps to exactly one set of rights.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Purpose {
+    /// Image path, creation time, session, exit code: reading only.
+    Identify,
+    /// Priority, I/O and memory priority, power throttling (EcoQoS), affinity.
+    Tune,
+    /// Trim a background app's working set.
+    TrimWorkingSet,
+    /// End task the user explicitly chose.
+    Terminate,
+}
+
+impl Purpose {
+    pub const ALL: [Purpose; 4] = [Purpose::Identify, Purpose::Tune, Purpose::TrimWorkingSet, Purpose::Terminate];
+
+    pub const fn rights(self) -> PROCESS_ACCESS_RIGHTS {
+        let q = PROCESS_QUERY_LIMITED_INFORMATION.0;
+        PROCESS_ACCESS_RIGHTS(match self {
+            Purpose::Identify => q,
+            Purpose::Tune => PROCESS_SET_INFORMATION.0 | q,
+            Purpose::TrimWorkingSet => PROCESS_SET_QUOTA.0 | q,
+            Purpose::Terminate => PROCESS_TERMINATE.0 | q,
+        })
+    }
+}
+
+/// VM_OPERATION 0x8, VM_READ 0x10, VM_WRITE 0x20, DUP_HANDLE 0x40, CREATE_THREAD 0x2.
+pub const FORBIDDEN_RIGHTS: u32 = 0x0002 | 0x0008 | 0x0010 | 0x0020 | 0x0040;
+/// PROCESS_ALL_ACCESS.
+pub const ALL_ACCESS: u32 = 0x001F_FFFF;
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum OpenError {
+    /// An anti-cheat process: no handle was opened.
+    AntiCheat(String),
+    /// Windows refused (often anti-cheat or a protected process). Never retried.
+    Denied,
+    /// The process has exited or the PID is invalid.
+    Gone,
+    Other(String),
+}
+
+impl OpenError {
+    pub fn user_message(&self) -> String {
+        match self {
+            OpenError::AntiCheat(exe) => format!("{exe} is anti-cheat software. OTX.GNG never touches it."),
+            OpenError::Denied => "Protected by anti-cheat — skipped (this is normal).".into(),
+            OpenError::Gone => "That process is no longer running.".into(),
+            OpenError::Other(e) => format!("Windows did not allow access to this process ({e})."),
+        }
+    }
+}
+
+/// An open process handle; closed on drop.
+pub struct ProcessHandle(HANDLE);
+
+impl ProcessHandle {
+    pub fn raw(&self) -> HANDLE {
+        self.0
+    }
+}
+
+impl Drop for ProcessHandle {
+    fn drop(&mut self) {
+        unsafe {
+            let _ = CloseHandle(self.0);
+        }
+    }
+}
+
+/// Exe file name from the kernel's image path, without opening the process.
+pub fn exe_name_without_handle(pid: u32) -> Option<String> {
+    let path = crate::nt::image_nt_path(pid)?;
+    Some(path.rsplit('\\').next().unwrap_or(&path).to_string())
+}
+
+pub fn open(pid: u32, purpose: Purpose) -> Result<ProcessHandle, OpenError> {
+    let rights = purpose.rights();
+    debug_assert!(rights.0 & FORBIDDEN_RIGHTS == 0 && rights.0 != ALL_ACCESS);
+    if pid == 0 {
+        return Err(OpenError::Gone);
+    }
+    // Anti-cheat gets no handle at all. The kernel name lookup needs no handle.
+    if let Some(exe) = exe_name_without_handle(pid) {
+        if crate::policy::is_anticheat(&exe) {
+            return Err(OpenError::AntiCheat(exe));
+        }
+    }
+    match unsafe { OpenProcess(rights, false, pid) } {
+        Ok(h) => Ok(ProcessHandle(h)),
+        Err(e) if e.code() == ERROR_ACCESS_DENIED.to_hresult() => Err(OpenError::Denied),
+        // ERROR_INVALID_PARAMETER: no such PID.
+        Err(e) if e.code().0 as u32 == 0x8007_0057 => Err(OpenError::Gone),
+        Err(e) => Err(OpenError::Other(e.message())),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn forbidden_rights_can_never_be_requested() {
+        use windows::Win32::System::Threading::{
+            PROCESS_ALL_ACCESS, PROCESS_CREATE_THREAD, PROCESS_DUP_HANDLE, PROCESS_VM_OPERATION, PROCESS_VM_READ, PROCESS_VM_WRITE,
+        };
+        let forbidden = [
+            PROCESS_VM_READ,
+            PROCESS_VM_WRITE,
+            PROCESS_VM_OPERATION,
+            PROCESS_CREATE_THREAD,
+            PROCESS_DUP_HANDLE,
+        ];
+        assert_eq!(forbidden.iter().fold(0, |a, r| a | r.0), FORBIDDEN_RIGHTS);
+        assert_eq!(PROCESS_ALL_ACCESS.0, ALL_ACCESS);
+        for p in Purpose::ALL {
+            let r = p.rights().0;
+            assert_eq!(r & FORBIDDEN_RIGHTS, 0, "{p:?} asks for a forbidden right");
+            assert_ne!(r, ALL_ACCESS);
+            // Only the rights MASTER_PROMPT 3.2 allows.
+            let allowed = PROCESS_QUERY_LIMITED_INFORMATION.0 | PROCESS_SET_INFORMATION.0 | PROCESS_SET_QUOTA.0 | PROCESS_TERMINATE.0;
+            assert_eq!(r & !allowed, 0, "{p:?} asks for a right outside the allow-list");
+        }
+    }
+
+    #[test]
+    fn identify_own_process_and_refuse_missing_pids() {
+        let h = open(std::process::id(), Purpose::Identify).unwrap();
+        assert!(!h.raw().is_invalid());
+        assert!(exe_name_without_handle(std::process::id()).is_some());
+        assert!(matches!(open(0, Purpose::Identify), Err(OpenError::Gone)));
+    }
+
+    #[test]
+    fn anticheat_names_are_recognised() {
+        for n in ["vgc.exe", "EasyAntiCheat_EOS.exe", "BEService_x64.exe", "FACEIT.exe"] {
+            assert!(crate::policy::is_anticheat(n), "{n}");
+            assert!(crate::policy::is_protected(n), "{n}");
+        }
+        assert!(!crate::policy::is_anticheat("notepad.exe"));
+    }
+
+    /// CI grep (3.4): no direct OpenProcess call anywhere in the workspace except this file.
+    #[test]
+    fn no_direct_open_process_calls_outside_process_access() {
+        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+        let mut offenders = Vec::new();
+        let mut stack = vec![root.join("crates"), root.join("apps/desktop/src-tauri/src")];
+        while let Some(dir) = stack.pop() {
+            let Ok(rd) = std::fs::read_dir(&dir) else { continue };
+            for e in rd.flatten() {
+                let p = e.path();
+                let name = p.file_name().and_then(|n| n.to_str()).unwrap_or("");
+                if p.is_dir() {
+                    if name != "target" && name != "node_modules" {
+                        stack.push(p);
+                    }
+                } else if name.ends_with(".rs") && !p.ends_with("otx-monitor/src/access.rs") {
+                    let src = std::fs::read_to_string(&p).unwrap_or_default();
+                    for (i, line) in src.lines().enumerate() {
+                        let code = line.split("//").next().unwrap_or("");
+                        if code.contains("OpenProcess(") || code.contains("OpenProcess,") || code.contains("OpenProcess}") {
+                            offenders.push(format!("{}:{}", p.display(), i + 1));
+                        }
+                    }
+                }
+            }
+        }
+        assert!(
+            offenders.is_empty(),
+            "direct OpenProcess calls (use otx_monitor::access): {offenders:#?}"
+        );
+    }
+}

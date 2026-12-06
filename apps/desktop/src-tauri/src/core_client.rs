@@ -16,9 +16,9 @@ use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::windows::named_pipe::{ClientOptions, NamedPipeClient};
 use tokio::sync::Mutex;
 use windows::core::PWSTR;
-use windows::Win32::Foundation::{CloseHandle, ERROR_PIPE_BUSY, HANDLE};
+use windows::Win32::Foundation::{ERROR_PIPE_BUSY, HANDLE};
 use windows::Win32::System::Pipes::GetNamedPipeServerProcessId;
-use windows::Win32::System::Threading::{OpenProcess, QueryFullProcessImageNameW, PROCESS_NAME_WIN32, PROCESS_QUERY_LIMITED_INFORMATION};
+use windows::Win32::System::Threading::{QueryFullProcessImageNameW, PROCESS_NAME_WIN32};
 
 const TIMEOUT: Duration = Duration::from_secs(5);
 
@@ -52,12 +52,10 @@ fn server_image(pipe: &NamedPipeClient) -> Result<PathBuf, String> {
     unsafe {
         let mut pid = 0u32;
         GetNamedPipeServerProcessId(HANDLE(pipe.as_raw_handle()), &mut pid).map_err(|e| e.to_string())?;
-        let h = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, false, pid).map_err(|e| e.to_string())?;
+        let h = otx_monitor::access::open(pid, otx_monitor::access::Purpose::Identify).map_err(|e| e.user_message())?;
         let mut buf = vec![0u16; 1024];
         let mut len = buf.len() as u32;
-        let r = QueryFullProcessImageNameW(h, PROCESS_NAME_WIN32, PWSTR(buf.as_mut_ptr()), &mut len);
-        let _ = CloseHandle(h);
-        r.map_err(|e| e.to_string())?;
+        QueryFullProcessImageNameW(h.raw(), PROCESS_NAME_WIN32, PWSTR(buf.as_mut_ptr()), &mut len).map_err(|e| e.to_string())?;
         Ok(PathBuf::from(String::from_utf16_lossy(&buf[..len as usize])))
     }
 }

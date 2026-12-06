@@ -20,7 +20,7 @@ use windows::Win32::System::ProcessStatus::EmptyWorkingSet;
 use windows::Win32::System::SystemInformation::{GlobalMemoryStatusEx, MEMORYSTATUSEX};
 use windows::Win32::System::Threading::{
     GetCurrentProcess, GetProcessInformation, OpenProcessToken, ProcessMemoryPriority, SetProcessInformation, MEMORY_PRIORITY,
-    MEMORY_PRIORITY_INFORMATION, MEMORY_PRIORITY_LOW, PROCESS_SET_INFORMATION, PROCESS_SET_QUOTA,
+    MEMORY_PRIORITY_INFORMATION, MEMORY_PRIORITY_LOW,
 };
 
 #[link(name = "ntdll")]
@@ -108,7 +108,7 @@ pub fn set_memory_priority(h: HANDLE, p: u32) -> Result<(), String> {
 /// Revert for one journaled memory-priority batch. Exited processes are skipped.
 pub fn restore_memory_priority(targets: &[(ProcessRef, u32)]) -> Result<(), String> {
     for (t, prio) in targets {
-        if let Ok(p) = crate::process::open(*t, PROCESS_SET_INFORMATION) {
+        if let Ok(p) = crate::process::open(*t, otx_monitor::access::Purpose::Tune) {
             let _ = set_memory_priority(p.handle(), *prio);
         }
     }
@@ -172,7 +172,7 @@ pub fn clean(methods: &[RamMethod], allow: &[String], skip: &[String], dry_run: 
         } else {
             let mut changed = Vec::new();
             for (r, _) in &procs {
-                if let Ok(t) = crate::process::open(*r, PROCESS_SET_INFORMATION) {
+                if let Ok(t) = crate::process::open(*r, otx_monitor::access::Purpose::Tune) {
                     if let Some(prev) = get_memory_priority(t.handle()) {
                         if prev > MEMORY_PRIORITY_LOW.0 && set_memory_priority(t.handle(), MEMORY_PRIORITY_LOW.0).is_ok() {
                             changed.push((*r, prev));
@@ -202,7 +202,7 @@ pub fn clean(methods: &[RamMethod], allow: &[String], skip: &[String], dry_run: 
         } else {
             let mut n = 0;
             for (r, _) in &procs {
-                if let Ok(t) = crate::process::open(*r, PROCESS_SET_QUOTA) {
+                if let Ok(t) = crate::process::open(*r, otx_monitor::access::Purpose::TrimWorkingSet) {
                     if unsafe { EmptyWorkingSet(t.handle()) }.is_ok() {
                         n += 1;
                     }
@@ -261,13 +261,7 @@ fn capitalize(s: &str) -> String {
 /// Test helper: open a process for memory-priority work.
 #[cfg(test)]
 pub fn open_for_priority(r: ProcessRef) -> Option<crate::process::Target> {
-    crate::process::open(
-        r,
-        windows::Win32::System::Threading::PROCESS_ACCESS_RIGHTS(
-            PROCESS_SET_INFORMATION.0 | windows::Win32::System::Threading::PROCESS_QUERY_LIMITED_INFORMATION.0,
-        ),
-    )
-    .ok()
+    crate::process::open(r, otx_monitor::access::Purpose::Tune).ok()
 }
 
 #[cfg(test)]
@@ -325,7 +319,7 @@ mod tests {
         assert_eq!(get_memory_priority(t.handle()), Some(MEMORY_PRIORITY_LOW.0));
         restore_memory_priority(&[(r, before)]).unwrap();
         assert_eq!(get_memory_priority(t.handle()), Some(before));
-        let q = crate::process::open(r, PROCESS_SET_QUOTA).unwrap();
+        let q = crate::process::open(r, otx_monitor::access::Purpose::TrimWorkingSet).unwrap();
         assert!(unsafe { EmptyWorkingSet(q.handle()) }.is_ok());
         child.kill().unwrap();
         let _ = child.wait();

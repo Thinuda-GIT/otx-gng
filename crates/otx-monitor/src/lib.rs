@@ -3,6 +3,7 @@
 //!
 //! Per-process network traffic needs ETW (elevated) and arrives with the Core in Phase 6.
 
+pub mod access;
 pub mod details;
 pub mod gpu;
 pub mod nt;

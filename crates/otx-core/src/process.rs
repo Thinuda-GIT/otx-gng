@@ -8,17 +8,16 @@
 //! * every reversible change is journaled BEFORE it is applied and verified afterwards.
 
 use crate::journal::{Entry, RevertOp};
+use otx_monitor::access::{self, OpenError, ProcessHandle, Purpose};
 use otx_protocol::{ErrorCode, PriorityLevel, ProcessRef};
 use windows::core::PWSTR;
-use windows::Win32::Foundation::{CloseHandle, FILETIME, HANDLE};
+use windows::Win32::Foundation::{FILETIME, HANDLE};
 use windows::Win32::System::RemoteDesktop::ProcessIdToSessionId;
 use windows::Win32::System::Threading::{
-    GetExitCodeProcess, GetPriorityClass, GetProcessInformation, GetProcessTimes, OpenProcess, ProcessPowerThrottling,
-    QueryFullProcessImageNameW, SetPriorityClass, SetProcessInformation, TerminateProcess, ABOVE_NORMAL_PRIORITY_CLASS,
-    BELOW_NORMAL_PRIORITY_CLASS, HIGH_PRIORITY_CLASS, IDLE_PRIORITY_CLASS, NORMAL_PRIORITY_CLASS, PROCESS_ACCESS_RIGHTS,
-    PROCESS_CREATION_FLAGS, PROCESS_NAME_WIN32, PROCESS_POWER_THROTTLING_CURRENT_VERSION, PROCESS_POWER_THROTTLING_EXECUTION_SPEED,
-    PROCESS_POWER_THROTTLING_STATE, PROCESS_QUERY_INFORMATION, PROCESS_QUERY_LIMITED_INFORMATION, PROCESS_SET_INFORMATION,
-    PROCESS_TERMINATE,
+    GetExitCodeProcess, GetPriorityClass, GetProcessInformation, GetProcessTimes, ProcessPowerThrottling, QueryFullProcessImageNameW,
+    SetPriorityClass, SetProcessInformation, TerminateProcess, ABOVE_NORMAL_PRIORITY_CLASS, BELOW_NORMAL_PRIORITY_CLASS,
+    HIGH_PRIORITY_CLASS, IDLE_PRIORITY_CLASS, NORMAL_PRIORITY_CLASS, PROCESS_CREATION_FLAGS, PROCESS_NAME_WIN32,
+    PROCESS_POWER_THROTTLING_CURRENT_VERSION, PROCESS_POWER_THROTTLING_EXECUTION_SPEED, PROCESS_POWER_THROTTLING_STATE,
 };
 
 #[derive(Debug)]
@@ -36,22 +35,15 @@ impl ActionError {
     }
 }
 
+/// An opened target process. The handle closes when this drops (open, apply, close).
 pub struct Target {
-    handle: HANDLE,
+    h: ProcessHandle,
     pub exe: String,
 }
 
 impl Target {
     pub fn handle(&self) -> HANDLE {
-        self.handle
-    }
-}
-
-impl Drop for Target {
-    fn drop(&mut self) {
-        unsafe {
-            let _ = CloseHandle(self.handle);
-        }
+        self.h.raw()
     }
 }
 
@@ -59,8 +51,9 @@ fn filetime_u64(f: FILETIME) -> u64 {
     ((f.dwHighDateTime as u64) << 32) | f.dwLowDateTime as u64
 }
 
-/// Opens the target with exactly the rights needed, after every safety check.
-pub fn open(target: ProcessRef, rights: PROCESS_ACCESS_RIGHTS) -> Result<Target, ActionError> {
+/// Opens the target through `ProcessAccess` with exactly the rights `purpose` needs, after
+/// every safety check.
+pub fn open(target: ProcessRef, purpose: Purpose) -> Result<Target, ActionError> {
     if target.pid <= 4 {
         return Err(ActionError::new(ErrorCode::ProtectedProcess, "System processes are never changed."));
     }
@@ -74,28 +67,27 @@ pub fn open(target: ProcessRef, rights: PROCESS_ACCESS_RIGHTS) -> Result<Target,
             "Windows services are not changed from the Usage Monitor.",
         ));
     }
-    let handle = unsafe { OpenProcess(rights | PROCESS_QUERY_LIMITED_INFORMATION, false, target.pid) }.map_err(|e| {
-        ActionError::new(
-            ErrorCode::ProtectedProcess,
-            format!("Windows did not allow access to this process ({e})."),
-        )
+    let h = access::open(target.pid, purpose).map_err(|e| {
+        let code = if e == OpenError::Gone {
+            ErrorCode::Validation
+        } else {
+            ErrorCode::ProtectedProcess
+        };
+        ActionError::new(code, e.user_message())
     })?;
     // Owns the handle from here on; every early return closes it exactly once.
-    let mut t = Target {
-        handle,
-        exe: String::new(),
-    };
+    let mut t = Target { h, exe: String::new() };
 
     // A process that has exited can still be openable while another program holds a handle
     // to it. Treat it as gone.
     const STILL_ACTIVE: u32 = 259;
     let mut code = 0u32;
-    if unsafe { GetExitCodeProcess(t.handle, &mut code) }.is_err() || code != STILL_ACTIVE {
+    if unsafe { GetExitCodeProcess(t.handle(), &mut code) }.is_err() || code != STILL_ACTIVE {
         return Err(ActionError::new(ErrorCode::Validation, "That process is no longer running."));
     }
 
     let (mut c, mut x, mut k, mut u) = (FILETIME::default(), FILETIME::default(), FILETIME::default(), FILETIME::default());
-    unsafe { GetProcessTimes(t.handle, &mut c, &mut x, &mut k, &mut u) }
+    unsafe { GetProcessTimes(t.handle(), &mut c, &mut x, &mut k, &mut u) }
         .map_err(|e| ActionError::new(ErrorCode::Internal, e.to_string()))?;
     if filetime_u64(c) != target.create_time {
         return Err(ActionError::new(
@@ -106,7 +98,7 @@ pub fn open(target: ProcessRef, rights: PROCESS_ACCESS_RIGHTS) -> Result<Target,
 
     let mut buf = vec![0u16; 1024];
     let mut len = buf.len() as u32;
-    unsafe { QueryFullProcessImageNameW(t.handle, PROCESS_NAME_WIN32, PWSTR(buf.as_mut_ptr()), &mut len) }
+    unsafe { QueryFullProcessImageNameW(t.handle(), PROCESS_NAME_WIN32, PWSTR(buf.as_mut_ptr()), &mut len) }
         .map_err(|e| ActionError::new(ErrorCode::Internal, e.to_string()))?;
     let path = String::from_utf16_lossy(&buf[..len as usize]);
     let exe = path.rsplit('\\').next().unwrap_or(&path).to_string();
@@ -144,11 +136,11 @@ pub fn level_of(class: u32) -> Option<PriorityLevel> {
 }
 
 pub fn current_priority(t: &Target) -> Option<PriorityLevel> {
-    level_of(unsafe { GetPriorityClass(t.handle) })
+    level_of(unsafe { GetPriorityClass(t.handle()) })
 }
 
 pub fn set_priority(t: &Target, level: PriorityLevel) -> Result<(), ActionError> {
-    unsafe { SetPriorityClass(t.handle, class_of(level)) }.map_err(|e| ActionError::new(ErrorCode::Internal, e.to_string()))?;
+    unsafe { SetPriorityClass(t.handle(), class_of(level)) }.map_err(|e| ActionError::new(ErrorCode::Internal, e.to_string()))?;
     // Verify it took effect.
     if current_priority(t) != Some(level) {
         return Err(ActionError::new(ErrorCode::Internal, "Windows did not apply the new priority."));
@@ -164,7 +156,7 @@ pub fn throttling(t: &Target) -> Option<(u32, u32)> {
     };
     unsafe {
         GetProcessInformation(
-            t.handle,
+            t.handle(),
             ProcessPowerThrottling,
             (&mut s as *mut PROCESS_POWER_THROTTLING_STATE).cast(),
             std::mem::size_of::<PROCESS_POWER_THROTTLING_STATE>() as u32,
@@ -182,7 +174,7 @@ pub fn set_throttling(t: &Target, control: u32, state: u32) -> Result<(), Action
     };
     unsafe {
         SetProcessInformation(
-            t.handle,
+            t.handle(),
             ProcessPowerThrottling,
             (&s as *const PROCESS_POWER_THROTTLING_STATE).cast(),
             std::mem::size_of::<PROCESS_POWER_THROTTLING_STATE>() as u32,
@@ -201,11 +193,11 @@ pub fn efficiency_masks(on: bool) -> (u32, u32) {
 }
 
 pub fn terminate(t: &Target) -> Result<(), ActionError> {
-    unsafe { TerminateProcess(t.handle, 1) }.map_err(|e| ActionError::new(ErrorCode::Internal, e.to_string()))
+    unsafe { TerminateProcess(t.handle(), 1) }.map_err(|e| ActionError::new(ErrorCode::Internal, e.to_string()))
 }
 
-pub const RIGHTS_SET: PROCESS_ACCESS_RIGHTS = PROCESS_ACCESS_RIGHTS(PROCESS_SET_INFORMATION.0 | PROCESS_QUERY_INFORMATION.0);
-pub const RIGHTS_END: PROCESS_ACCESS_RIGHTS = PROCESS_TERMINATE;
+pub const RIGHTS_SET: Purpose = Purpose::Tune;
+pub const RIGHTS_END: Purpose = Purpose::Terminate;
 
 pub fn now_unix() -> u64 {
     std::time::SystemTime::now()
@@ -263,12 +255,9 @@ mod tests {
     use std::os::windows::process::CommandExt;
 
     fn create_time_of(pid: u32) -> u64 {
-        let h = unsafe { OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, false, pid) }.unwrap();
+        let h = access::open(pid, Purpose::Identify).unwrap();
         let (mut c, mut x, mut k, mut u) = (FILETIME::default(), FILETIME::default(), FILETIME::default(), FILETIME::default());
-        unsafe { GetProcessTimes(h, &mut c, &mut x, &mut k, &mut u) }.unwrap();
-        unsafe {
-            let _ = CloseHandle(h);
-        }
+        unsafe { GetProcessTimes(h.raw(), &mut c, &mut x, &mut k, &mut u) }.unwrap();
         filetime_u64(c)
     }
 
@@ -299,7 +288,8 @@ mod tests {
         revert_priority(r, before).unwrap();
         assert_eq!(current_priority(&t), Some(before));
 
-        let prev = throttling(&t).unwrap_or((0, 0));
+        // Readable with the minimal Tune rights (SET_INFORMATION | QUERY_LIMITED_INFORMATION).
+        let prev = throttling(&t).expect("power throttling readable with minimal rights");
         let (c, s) = efficiency_masks(true);
         set_throttling(&t, c, s).unwrap();
         assert_eq!(throttling(&t), Some((c, s)));
