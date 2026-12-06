@@ -86,7 +86,7 @@
   },
   {
     "id": "ue-config", "scope": "user", "title": "Unreal Engine config tuner",
-    "unsupported": "Applied per game from the Library, after you launch the game once so its config file exists."
+    "unsupported": "Held back: OTX.GNG never modifies game files or game config files (safety rule 3.1.2)."
   },
   {
     "id": "bg-priority", "scope": "machine", "title": "Lower priority for background apps", "inHighPerformance": true,
