@@ -2727,6 +2727,7 @@ dependencies = [
 name = "otx-gng"
 version = "0.2.0"
 dependencies = [
+ "otx-checkup",
  "otx-games",
  "otx-monitor",
  "otx-net",

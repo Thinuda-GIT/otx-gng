@@ -308,6 +308,8 @@ pub fn gather(state: &CoreState, deep: bool) -> Facts {
             f.leftovers.hosts_update_blocks = hosts_update_blocks(&t);
         }
         f.leftovers.useplatformclock = state.platform.bcd_platformclock_get().ok().map(|v| v.is_some());
+        // Machine-wide Run entries; the app adds the user's own.
+        f.drivers.startup_apps = Some(state.system_info().startup_apps_machine);
         dns_facts(state, &mut f);
         if let Ok(Ok(v)) = cim.join() {
             apply_cim(&v, &mut f);

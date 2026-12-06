@@ -16,6 +16,7 @@ crate-type = ["rlib"]
 tauri-build = { version = "2", features = [] }
 
 [dependencies]
+otx-checkup = { version = "0.2.0", path = "../../../crates/otx-checkup" }
 otx-games = { version = "0.2.0", path = "../../../crates/otx-games" }
 otx-monitor = { version = "0.2.0", path = "../../../crates/otx-monitor" }
 otx-net = { version = "0.2.0", path = "../../../crates/otx-net" }
@@ -40,6 +41,7 @@ version = "0.61.3"
 features = [
   "Win32_Foundation",
   "Win32_Graphics_Gdi",
+  "Win32_NetworkManagement_WiFi",
   "Win32_System_Pipes",
   "Win32_System_Threading",
   "Win32_UI_Shell",

@@ -984,6 +984,7 @@ mod tests {
         let mut x = base();
         x.display.displays = vec![
             DisplayFact {
+                device: "D1".into(),
                 name: "Main".into(),
                 width: 2560,
                 height: 1440,
@@ -993,6 +994,7 @@ mod tests {
                 on_integrated: Some(false),
             },
             DisplayFact {
+                device: "D2".into(),
                 name: "Side".into(),
                 width: 1920,
                 height: 1080,

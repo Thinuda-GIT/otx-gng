@@ -6,6 +6,7 @@
 
 mod automation;
 mod boost;
+mod checkup;
 mod core_client;
 mod foreground;
 mod games;
@@ -349,6 +350,9 @@ pub fn run() {
             core_revert,
             boost::tweaks_status,
             boost::tweak_set,
+            checkup::checkup_run,
+            checkup::checkup_repair,
+            checkup::display_refresh_set,
             boost::user_changes,
             boost::user_revert,
             boost::ram_clean,

@@ -96,6 +96,8 @@ pub struct CheckupReport {
     #[ts(type = "number")]
     pub duration_ms: u64,
     pub findings: Vec<Finding>,
+    /// The facts behind the findings (the refresh-rate repair needs the display's device name).
+    pub facts: Facts,
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -293,6 +295,8 @@ pub struct PowerFacts {
 #[serde(rename_all = "camelCase", default)]
 #[ts(export)]
 pub struct DisplayFact {
+    /// GDI device name (for example `\\.\DISPLAY1`), used by the refresh-rate repair.
+    pub device: String,
     pub name: String,
     pub width: u32,
     pub height: u32,

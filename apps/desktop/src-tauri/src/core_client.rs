@@ -188,6 +188,28 @@ impl CoreClient {
         Err(ClientError::new(CoreLink::Error, "could not reach the Core"))
     }
 
+    /// One long request (PC Checkup's deep scan) on its own pipe connection, so the shared
+    /// connection stays free for status and metrics while it runs.
+    pub async fn call_long(&self, request: Request, timeout: Duration) -> Result<Response, ClientError> {
+        let mut conn = tokio::time::timeout(TIMEOUT, connect())
+            .await
+            .map_err(|_| ClientError::new(CoreLink::Error, "timed out connecting to the Core"))??;
+        let id = conn.next_id;
+        let round_trip = async {
+            write_frame(&mut conn.pipe, &RequestFrame { id, request }).await?;
+            read_frame(&mut conn.pipe).await
+        };
+        match tokio::time::timeout(timeout, round_trip).await {
+            Ok(Ok(f)) if f.id == id => match f.body {
+                ResponseBody::Ok(r) => Ok(r),
+                ResponseBody::Err(e) => Err(ClientError::new(CoreLink::Connected, format!("{:?}: {}", e.code, e.message))),
+            },
+            Ok(Ok(_)) => Err(ClientError::new(CoreLink::Error, "response id mismatch")),
+            Ok(Err(e)) => Err(e),
+            Err(_) => Err(ClientError::new(CoreLink::Error, "the Core did not answer in time")),
+        }
+    }
+
     pub async fn connection(&self) -> CoreConnection {
         match self.call(Request::GetStatus).await {
             Ok(Response::Status(s)) => CoreConnection {
