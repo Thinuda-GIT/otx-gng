@@ -146,7 +146,7 @@ pub fn set_tweak(state: &CoreState, id: &str, on: bool, dry_run: bool) -> Result
         created_unix: crate::process::now_unix(),
         title: m.title.clone(),
         detail: snap.changes.join("; "),
-        temporary: false,
+        scope: crate::journal::ChangeScope::Persistent,
         revert: RevertOp::Tweak {
             id: m.id.clone(),
             prev: snap.prev,
@@ -252,7 +252,7 @@ pub fn set_dns(state: &CoreState, servers: &[String], dry_run: bool) -> Result<R
             created_unix: crate::process::now_unix(),
             title: format!("DNS set to {}", if new4.is_empty() { &new6 } else { &new4 }),
             detail: format!("previous: {}", show(&orig4)),
-            temporary: false,
+            scope: crate::journal::ChangeScope::Persistent,
             revert: RevertOp::Dns {
                 adapter: adapter.clone(),
                 v4: orig4,

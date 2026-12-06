@@ -6,7 +6,9 @@
 //!                                      Run in the foreground for development. No elevation
 //!                                      needed; with --dev any process in your session may connect.
 //!   otx-core install | uninstall | start | stop | status
-//!   otx-core revert-all                Undo every journaled change (used by the uninstaller).
+//!   otx-core revert-all [--include-kept]
+//!                                      Undo every session change and tweak (used by the uninstaller).
+//!                                      Repairs and user choices are kept unless --include-kept.
 //!
 //! Safe Mode (`--safe-mode` or env OTX_SAFE_MODE=1) disables every privileged module; the
 //! Core still answers status and read-only queries. Dry run (`--dry-run`) logs what would change.
@@ -60,7 +62,7 @@ fn main() {
         "start" => install::start(),
         "stop" => install::stop(),
         "status" => install::status().map(|s| println!("{s}")),
-        "revert-all" => revert_all(),
+        "revert-all" => revert_all(args.iter().any(|a| a == "--include-kept")),
         _ => {
             println!("usage: otx-core <service|console [--dev] [--safe-mode] [--dry-run]|install|uninstall|start|stop|status|revert-all>");
             Ok(())
@@ -115,7 +117,7 @@ fn build_state(mode: CoreMode, flags: Flags, dir: PathBuf) -> anyhow::Result<Arc
     let reverter = SystemReverter { dry_run: flags.dry_run };
     let recovered = journal.recover(&reverter)?;
     if recovered > 0 {
-        tracing::warn!(recovered, "watchdog reverted temporary changes left from a previous session");
+        tracing::warn!(recovered, "watchdog reverted session changes left from a previous session");
     }
     let elevated = security::is_elevated();
     tracing::info!(?mode, dev = flags.dev, safe_mode = flags.safe_mode, dry_run = flags.dry_run, elevated, data = %dir.display(), "OTX.GNG Core {} starting", env!("CARGO_PKG_VERSION"));
@@ -150,11 +152,13 @@ fn run_console(flags: Flags) -> anyhow::Result<()> {
     })
 }
 
-fn revert_all() -> anyhow::Result<()> {
+fn revert_all(include_kept: bool) -> anyhow::Result<()> {
     let dir = data_dir(true)?;
     let _guard = init_logging(&dir, true);
     let mut j = Journal::open(&dir)?;
-    let (ok, failed) = j.revert_where(&SystemReverter { dry_run: false }, |_| true)?;
+    let (ok, failed) = j.revert_where(&SystemReverter { dry_run: false }, |e| {
+        include_kept || e.scope.reverted_by_default()
+    })?;
     println!(
         "Reverted {ok} change(s); {failed} failed (see the log in {}).",
         dir.join("logs").display()

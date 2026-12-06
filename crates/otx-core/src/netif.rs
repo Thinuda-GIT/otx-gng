@@ -81,7 +81,7 @@ pub fn prefer(state: &CoreState, luid: &str, dry_run: bool) -> Result<Response, 
             created_unix: crate::process::now_unix(),
             title: format!("{name}: interface metric {metric}"),
             detail: if auto { "was automatic".into() } else { format!("was {prev}") },
-            temporary: false,
+            scope: crate::journal::ChangeScope::Persistent,
             revert: RevertOp::InterfaceMetric {
                 luid: l.to_string(),
                 automatic: auto,

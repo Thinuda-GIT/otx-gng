@@ -116,7 +116,7 @@ pub fn list_changes(state: &CoreState) -> Response {
                 created_unix: e.created_unix,
                 title: e.title.clone(),
                 detail: e.detail.clone(),
-                temporary: e.temporary,
+                temporary: e.is_session(),
             })
             .collect(),
     )
@@ -127,7 +127,7 @@ pub fn revert(state: &CoreState, id: Option<&str>) -> Result<Response, ActionErr
     let titles: Vec<String> = j
         .entries()
         .iter()
-        .filter(|e| id.is_none_or(|i| e.id == i))
+        .filter(|e| id.map_or(e.scope.reverted_by_default(), |i| e.id == i))
         .map(|e| e.title.clone())
         .collect();
     if id.is_some() && titles.is_empty() {
@@ -137,7 +137,9 @@ pub fn revert(state: &CoreState, id: Option<&str>) -> Result<Response, ActionErr
         });
     }
     let r = SystemReverter { dry_run: state.dry_run };
-    let (ok, failed) = j.revert_where(&r, |e| id.is_none_or(|i| e.id == i)).map_err(journal_err)?;
+    // "Revert everything" keeps repairs and user choices (they are reverted one by one, by choice).
+    let pick = |e: &crate::journal::Entry| id.map_or(e.scope.reverted_by_default(), |i| e.id == i);
+    let (ok, failed) = j.revert_where(&r, pick).map_err(journal_err)?;
     if failed > 0 {
         return Err(ActionError {
             code: ErrorCode::Internal,

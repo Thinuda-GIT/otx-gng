@@ -172,7 +172,7 @@ pub fn start(
                             created_unix: process::now_unix(),
                             title: "Power plan: high performance (session)".into(),
                             detail: format!("was {prev}"),
-                            temporary: true,
+                            scope: crate::journal::ChangeScope::Session,
                             revert: RevertOp::Tweak {
                                 id: "session-power".into(),
                                 prev: vec![Prev::Scheme { scheme: prev }],

@@ -212,7 +212,7 @@ pub fn apply(state: &CoreState, rules: &[ShaperRuleSpec], dry_run: bool) -> Resu
                             created_unix: crate::process::now_unix(),
                             title: format!("Blocked {} ({})", r.exe, if inbound { "in" } else { "out" }),
                             detail: path.clone(),
-                            temporary: true,
+                            scope: crate::journal::ChangeScope::Session,
                             revert: RevertOp::FirewallRule { name: name.clone() },
                         })
                         .map_err(|e| err(ErrorCode::Internal, e.to_string()))?;
@@ -238,7 +238,7 @@ pub fn apply(state: &CoreState, rules: &[ShaperRuleSpec], dry_run: bool) -> Resu
                     created_unix: crate::process::now_unix(),
                     title: format!("Limited {} upload to {up} kbps", r.exe),
                     detail: "Policy-based QoS (experimental)".into(),
-                    temporary: true,
+                    scope: crate::journal::ChangeScope::Session,
                     revert: RevertOp::QosPolicy { exe: r.exe.clone() },
                 })
                 .map_err(|e| err(ErrorCode::Internal, e.to_string()))?;

@@ -190,7 +190,7 @@ pub fn clean(methods: &[RamMethod], allow: &[String], skip: &[String], dry_run: 
                     created_unix: crate::process::now_unix(),
                     title: "Background apps: low memory priority".into(),
                     detail: format!("{} processes", changed.len()),
-                    temporary: true,
+                    scope: crate::journal::ChangeScope::Session,
                     revert: RevertOp::MemoryPriority { targets: changed },
                 });
             }

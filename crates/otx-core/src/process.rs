@@ -220,7 +220,7 @@ pub fn priority_entry(id: String, target: ProcessRef, exe: &str, previous: Prior
         created_unix: now_unix(),
         title: format!("{exe}: priority {}", otx_monitor::priority_class_name(new)),
         detail: format!("was {} (PID {})", otx_monitor::priority_class_name(previous), target.pid),
-        temporary: true,
+        scope: crate::journal::ChangeScope::Session,
         revert: RevertOp::ProcessPriority { target, level: previous },
     }
 }
@@ -231,7 +231,7 @@ pub fn efficiency_entry(id: String, target: ProcessRef, exe: &str, on: bool, pre
         created_unix: now_unix(),
         title: format!("{exe}: efficiency mode {}", if on { "on" } else { "off" }),
         detail: format!("PID {}", target.pid),
-        temporary: true,
+        scope: crate::journal::ChangeScope::Session,
         revert: RevertOp::ProcessEfficiency {
             target,
             control: previous.0,
