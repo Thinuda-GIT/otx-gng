@@ -50,6 +50,10 @@ export class TauriBackend extends MockBackend {
     return invoke<CoreConnection>("core_connection");
   }
 
+  override async restartApp(): Promise<void> {
+    await invoke("app_restart");
+  }
+
   /** Real system metrics from the unprivileged monitor (Phase 3). */
   override onMetrics(cb: (m: Metrics) => void, rateHz: number): () => void {
     let alive = true;

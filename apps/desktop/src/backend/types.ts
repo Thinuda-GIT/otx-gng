@@ -273,6 +273,8 @@ export interface Backend {
   readonly kind: "mock" | "tauri";
   getSystemInfo(): Promise<SystemSnapshot>;
   getCoreConnection(): Promise<CoreConnection>;
+  /** Relaunch the app (repair notice after a protocol mismatch). */
+  restartApp(): Promise<void>;
   onMetrics(cb: (m: Metrics) => void, rateHz: number): () => void;
   getProcesses(): Promise<ProcessGroup[]>;
   getProcessDetails(g: ProcessGroup): Promise<ProcessDetails>;

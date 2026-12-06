@@ -1,4 +1,4 @@
-//! OTX.GNG IPC protocol, version 1.
+//! OTX.GNG IPC protocol, version 2.
 //!
 //! Transport: a Windows named pipe (`PIPE_NAME`) in byte mode carrying frames of
 //! `u32 little-endian length` + `UTF-8 JSON`. Every frame is at most `MAX_FRAME` bytes.
@@ -11,6 +11,9 @@
 //!   client from what the kernel reports about the pipe client (process id → token user SID,
 //!   session, and executable path), not from anything the client claims.
 //! * Processes are always identified by PID + creation time so a recycled PID can never be hit.
+//! * v2: requests are decoded strictly (unknown fields anywhere in a request are rejected), and
+//!   the Core rate-limits each connection. A client with another protocol version gets
+//!   `VERSION_MISMATCH`; the app then shows "OTX needs to be repaired or restarted".
 //!
 //! TypeScript bindings: `cargo test -p otx-protocol` writes them to
 //! `apps/desktop/src/backend/generated/` (configured in `.cargo/config.toml`).
@@ -19,7 +22,7 @@ use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
 /// Protocol version. The Core refuses a Hello with a different major version.
-pub const PROTOCOL_VERSION: u32 = 1;
+pub const PROTOCOL_VERSION: u32 = 2;
 /// The pipe the Core service listens on.
 pub const PIPE_NAME: &str = r"\\.\pipe\otx-gng-core-v1";
 /// Largest frame either side accepts (1 MiB). Larger frames close the connection.
@@ -32,8 +35,8 @@ pub const SERVICE_DISPLAY_NAME: &str = "OTX.GNG Core";
 // Envelope
 // ---------------------------------------------------------------------------------------------
 
-/// A client → Core frame.
-#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, TS)]
+/// A client → Core frame. Wire shape: `{"id":1,"method":"…","params":{…}}`.
+#[derive(Debug, Clone, Serialize, PartialEq, TS)]
 #[ts(export)]
 pub struct RequestFrame {
     /// Client-chosen id echoed in the response.
@@ -42,10 +45,33 @@ pub struct RequestFrame {
     pub request: Request,
 }
 
+/// Strict decoding: `serde(flatten)` cannot deny unknown fields, so the envelope is checked
+/// here and the request is decoded with `deny_unknown_fields` on every request type.
+impl<'de> Deserialize<'de> for RequestFrame {
+    fn deserialize<D: serde::Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
+        #[derive(Deserialize)]
+        #[serde(deny_unknown_fields)]
+        struct Wire {
+            id: u32,
+            method: String,
+            #[serde(default)]
+            params: Option<serde_json::Value>,
+        }
+        let w = Wire::deserialize(d)?;
+        let mut v = serde_json::Map::new();
+        v.insert("method".into(), serde_json::Value::String(w.method));
+        if let Some(p) = w.params {
+            v.insert("params".into(), p);
+        }
+        let request = Request::deserialize(serde_json::Value::Object(v)).map_err(serde::de::Error::custom)?;
+        Ok(RequestFrame { id: w.id, request })
+    }
+}
+
 /// Every request the Core accepts. Adding a capability means adding a variant here, which keeps
 /// the allow-list in one reviewed place.
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, TS)]
-#[serde(tag = "method", content = "params", rename_all = "camelCase")]
+#[serde(tag = "method", content = "params", rename_all = "camelCase", deny_unknown_fields)]
 #[ts(export)]
 pub enum Request {
     /// Must be the first frame. `client_nonce` is echoed so the client can match the session.
@@ -159,7 +185,7 @@ pub enum ShaperAction {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, TS)]
-#[serde(rename_all = "camelCase")]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
 #[ts(export)]
 pub struct ShaperRuleSpec {
     /// Plain exe name, e.g. "OneDrive.exe".
@@ -182,7 +208,7 @@ pub struct PidTraffic {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, TS)]
-#[serde(rename_all = "camelCase")]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
 #[ts(export)]
 pub struct SessionProfile {
     /// Game priority (High at most).
@@ -275,7 +301,7 @@ pub struct RamCleanReport {
 
 /// A process identified by PID AND creation time, so a recycled PID can never be targeted.
 #[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq, Hash, TS)]
-#[serde(rename_all = "camelCase")]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
 #[ts(export)]
 pub struct ProcessRef {
     pub pid: u32,
@@ -535,6 +561,8 @@ pub enum ErrorCode {
     AntiCheatActive,
     /// The target process is protected and is never touched.
     ProtectedProcess,
+    /// Too many requests on this connection; slow down and retry.
+    RateLimited,
     /// Anything else (details are in the Core log).
     Internal,
 }
@@ -752,8 +780,10 @@ pub enum CoreLink {
     NotRunning,
     /// The pipe exists but its server is not the installed otx-core.exe (possible squatting).
     Untrusted,
-    /// The Core refused us (wrong exe location, protocol mismatch).
+    /// The Core refused us (wrong exe location).
     Rejected,
+    /// The app and the Core speak different protocol versions: repair or restart needed.
+    NeedsRepair,
     /// Any other failure.
     Error,
 }
@@ -856,6 +886,49 @@ mod tests {
             serde_json::to_string(&h).unwrap(),
             r#"{"id":1,"method":"hello","params":{"protocol":1,"clientNonce":"ab"}}"#
         );
+    }
+
+    #[test]
+    fn v2_rejects_unknown_fields_everywhere_in_a_request() {
+        let ok = br#"{"id":1,"method":"setTweak","params":{"id":"x","on":true,"dryRun":true}}"#;
+        assert!(decode::<RequestFrame>(ok).is_ok());
+        assert!(decode::<RequestFrame>(br#"{"id":1,"method":"ping"}"#).is_ok());
+        for bad in [
+            &br#"{"id":1,"method":"ping","extra":1}"#[..],
+            br#"{"id":1,"method":"setTweak","params":{"id":"x","on":true,"dryRun":true,"path":"HKLM"}}"#,
+            br#"{"id":1,"method":"setProcessPriority","params":{"target":{"pid":5,"createTime":"1","x":0},"level":"high","dryRun":false}}"#,
+            br#"{"id":1,"method":"setProcessPriority","params":{"target":{"pid":5,"createTime":"1"},"level":"realtime","dryRun":false}}"#,
+            br#"{"id":1,"method":"setTweak","params":{"id":"x","on":true}}"#,
+        ] {
+            assert!(decode::<RequestFrame>(bad).is_err(), "{}", String::from_utf8_lossy(bad));
+        }
+    }
+
+    #[test]
+    fn every_request_round_trips_through_the_strict_decoder() {
+        let r = ProcessRef {
+            pid: 9,
+            create_time: 1 << 60,
+        };
+        for request in [
+            Request::Ping,
+            Request::RevertAll,
+            Request::SetProcessPriority {
+                target: r,
+                level: PriorityLevel::AboveNormal,
+                dry_run: true,
+            },
+            Request::CleanMemory {
+                methods: vec![],
+                allow: vec!["a.exe".into()],
+                skip: vec![],
+                dry_run: false,
+            },
+            Request::StartCapture { target: r },
+        ] {
+            let f = RequestFrame { id: 4, request };
+            assert_eq!(decode::<RequestFrame>(&serde_json::to_vec(&f).unwrap()).unwrap(), f);
+        }
     }
 
     #[test]

@@ -63,6 +63,7 @@ describe("Core badge", () => {
     expect(coreLabel(null).text).toBe("Checking…");
     expect(coreLabel({ link: "notRunning", message: null, status: null }).tone).toBe("neutral");
     expect(coreLabel({ link: "untrusted", message: "x", status: null }).tone).toBe("danger");
+    expect(coreLabel({ link: "needsRepair", message: "x", status: null }).text).toBe("OTX needs to be repaired or restarted");
     const st = { coreVersion: "0.2.0", protocol: 1, mode: "service" as const, elevated: true, safeMode: false, dryRun: false, recoveredChanges: 0, uptimeSecs: 1 };
     expect(coreLabel({ link: "connected", message: null, status: st })).toEqual({ text: "Connected", tone: "ok" });
     expect(coreLabel({ link: "connected", message: null, status: { ...st, safeMode: true } }).tone).toBe("warn");

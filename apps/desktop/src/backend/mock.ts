@@ -85,6 +85,10 @@ export class MockBackend implements Backend {
     return { link: "notRunning", message: "Browser preview: there is no Core service here.", status: null };
   }
 
+  async restartApp(): Promise<void> {
+    window.location.reload();
+  }
+
   onMetrics(cb: (m: Metrics) => void, rateHz: number): () => void {
     const threads = MOCK_SYSTEM.info.cpu.threads;
     let cpu = 14;

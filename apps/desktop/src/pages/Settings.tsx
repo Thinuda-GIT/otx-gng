@@ -10,6 +10,7 @@ import { exportSettings, useSettings, type Accent } from "../store/settings";
 import { useUi } from "../store/ui";
 import { APP_VERSION } from "../shell/Sidebar";
 import { CoreBadge } from "../shell/CoreBadge";
+import { backend } from "../backend";
 import type { CoreConnection, SystemSnapshot } from "../backend/types";
 import { isTauri } from "../lib/tauri";
 
@@ -349,7 +350,14 @@ function CoreDetails({ core, system }: { core: CoreConnection | null; system: Sy
         <p>
           {core?.link === "notRunning"
             ? "The Core service is not installed or not running. Read-only features still work; changes to Windows need the Core. Reinstalling OTX.GNG installs it."
-            : core?.message ?? "Checking…"}
+            : core?.link === "needsRepair"
+              ? "OTX needs to be repaired or restarted: the app and the Core service are from different versions (usually after an interrupted update). Restart OTX.GNG; if this stays, run the latest installer again (your settings and change history are kept)."
+              : core?.message ?? "Checking…"}
+          {core?.link === "needsRepair" && (
+            <button type="button" className="ml-2 text-t1 underline underline-offset-2 hover:text-t1" onClick={() => void backend.restartApp()}>
+              Restart OTX.GNG
+            </button>
+          )}
         </p>
       )}
       {system && (

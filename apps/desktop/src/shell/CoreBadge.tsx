@@ -17,6 +17,8 @@ export function coreLabel(core: CoreConnection | null): { text: string; tone: "o
       return { text: "Untrusted pipe: not connected", tone: "danger" };
     case "rejected":
       return { text: "Refused by the Core", tone: "danger" };
+    case "needsRepair":
+      return { text: "OTX needs to be repaired or restarted", tone: "warn" };
     default:
       return { text: "Error", tone: "danger" };
   }

@@ -135,7 +135,8 @@ async fn connect() -> Result<Conn, ClientError> {
         ResponseBody::Ok(_) => Err(ClientError::new(CoreLink::Error, "unexpected handshake reply")),
         ResponseBody::Err(e) => {
             let link = match e.code {
-                ErrorCode::Unauthorized | ErrorCode::VersionMismatch => CoreLink::Rejected,
+                ErrorCode::VersionMismatch => CoreLink::NeedsRepair,
+                ErrorCode::Unauthorized => CoreLink::Rejected,
                 _ => CoreLink::Error,
             };
             Err(ClientError::new(link, e.message))

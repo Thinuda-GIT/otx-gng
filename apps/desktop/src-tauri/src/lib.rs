@@ -90,6 +90,12 @@ async fn get_system_info(state: tauri::State<'_, AppState>) -> Result<SystemSnap
     })
 }
 
+/// "Restart OTX.GNG" from the repair notice (protocol mismatch after a partial update).
+#[tauri::command]
+fn app_restart(app: tauri::AppHandle) {
+    app.restart();
+}
+
 #[tauri::command]
 async fn core_connection(state: tauri::State<'_, AppState>) -> Result<CoreConnection, String> {
     Ok(state.core.connection().await)
@@ -299,6 +305,7 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             get_system_info,
             core_connection,
+            app_restart,
             set_close_to_tray,
             set_shortcuts,
             monitor_system,

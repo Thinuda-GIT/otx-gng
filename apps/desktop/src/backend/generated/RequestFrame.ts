@@ -6,7 +6,7 @@ import type { SessionProfile } from "./SessionProfile";
 import type { ShaperRuleSpec } from "./ShaperRuleSpec";
 
 /**
- * A client → Core frame.
+ * A client → Core frame. Wire shape: `{"id":1,"method":"…","params":{…}}`.
  */
 export type RequestFrame = { 
 /**

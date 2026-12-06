@@ -7,7 +7,7 @@ use otx_protocol::{
 };
 use std::os::windows::io::AsRawHandle;
 use std::sync::Arc;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::windows::named_pipe::{NamedPipeServer, ServerOptions};
 use tokio::sync::{watch, Semaphore};
@@ -17,6 +17,53 @@ use windows::Win32::Foundation::HANDLE;
 const MAX_CLIENTS: usize = 8;
 /// A client must send Hello within this time.
 const HELLO_TIMEOUT: Duration = Duration::from_secs(5);
+
+/// Token bucket for per-connection rate limits (IPC v2). The UI polls a few requests per
+/// second and a preset applies up to ~20 tweaks at once, so these limits never bind in
+/// normal use; they stop a runaway or hostile client from hammering the Core.
+pub struct Bucket {
+    tokens: f64,
+    cap: f64,
+    per_sec: f64,
+    last: Instant,
+}
+
+impl Bucket {
+    pub fn new(cap: f64, per_sec: f64) -> Self {
+        Self {
+            tokens: cap,
+            cap,
+            per_sec,
+            last: Instant::now(),
+        }
+    }
+
+    pub fn take_at(&mut self, now: Instant) -> bool {
+        let dt = now.saturating_duration_since(self.last).as_secs_f64();
+        self.last = now;
+        self.tokens = (self.tokens + dt * self.per_sec).min(self.cap);
+        if self.tokens >= 1.0 {
+            self.tokens -= 1.0;
+            true
+        } else {
+            false
+        }
+    }
+}
+
+/// Requests that change the system (or start/stop privileged work) use a tighter bucket.
+pub fn is_change(r: &Request) -> bool {
+    !matches!(
+        r,
+        Request::Hello { .. }
+            | Request::Ping
+            | Request::GetStatus
+            | Request::GetSystemInfo
+            | Request::ListChanges
+            | Request::ListTweaks
+            | Request::GetTraffic
+    )
+}
 
 fn create_instance(name: &str, sd: &SecurityDescriptor, first: bool) -> std::io::Result<NamedPipeServer> {
     let mut attrs = sd.attributes();
@@ -140,12 +187,18 @@ async fn handle_client(mut pipe: NamedPipeServer, state: Arc<CoreState>) -> anyh
     write_frame(&mut pipe, &ResponseFrame::ok(hello.id, Response::Welcome(welcome))).await?;
 
     // 3) Request loop. Anything that is not in the Request enum fails to decode → NOT_ALLOWED.
+    let mut all = Bucket::new(120.0, 60.0);
+    let mut changes = Bucket::new(40.0, 10.0);
     loop {
         let body = match read_frame(&mut pipe).await {
             Ok(b) => b,
             Err(_) => return Ok(()), // client disconnected
         };
         let reply = match decode::<RequestFrame>(&body) {
+            Ok(f) if !all.take_at(Instant::now()) || (is_change(&f.request) && !changes.take_at(Instant::now())) => {
+                tracing::warn!(pid = identity.pid, "rate limit hit");
+                ResponseFrame::err(f.id, ErrorCode::RateLimited, "too many requests; slow down")
+            }
             Ok(f) => {
                 let id = f.id;
                 // Blocking Win32 queries run off the async reactor.
@@ -304,7 +357,7 @@ mod tests {
         let (name, stop, _dir) = start(true).await;
         let mut c = ClientOptions::new().open(&name).unwrap();
 
-        send(&mut c, br#"{"id":1,"method":"hello","params":{"protocol":1,"clientNonce":"n1"}}"#).await;
+        send(&mut c, br#"{"id":1,"method":"hello","params":{"protocol":2,"clientNonce":"n1"}}"#).await;
         match recv(&mut c).await.body {
             ResponseBody::Ok(Response::Welcome(w)) => assert_eq!(w.client_nonce, "n1"),
             other => panic!("expected welcome, got {other:?}"),
@@ -346,7 +399,7 @@ mod tests {
         assert!(matches!(recv(&mut c).await.body, ResponseBody::Err(ref e) if e.code == ErrorCode::Unauthorized));
 
         let mut c = ClientOptions::new().open(&name).unwrap();
-        send(&mut c, br#"{"id":1,"method":"hello","params":{"protocol":99,"clientNonce":"x"}}"#).await;
+        send(&mut c, br#"{"id":1,"method":"hello","params":{"protocol":1,"clientNonce":"x"}}"#).await;
         assert!(matches!(recv(&mut c).await.body, ResponseBody::Err(ref e) if e.code == ErrorCode::VersionMismatch));
         let _ = stop.send(true);
     }
@@ -364,7 +417,7 @@ mod tests {
     async fn oversized_frames_are_refused() {
         let (name, stop, _dir) = start(true).await;
         let mut c = ClientOptions::new().open(&name).unwrap();
-        send(&mut c, br#"{"id":1,"method":"hello","params":{"protocol":1,"clientNonce":"n"}}"#).await;
+        send(&mut c, br#"{"id":1,"method":"hello","params":{"protocol":2,"clientNonce":"n"}}"#).await;
         let _ = recv(&mut c).await;
         // Claim a 2 MiB body: the Core must drop the connection without allocating it.
         c.write_all(&((2 * 1024 * 1024) as u32).to_le_bytes()).await.unwrap();
