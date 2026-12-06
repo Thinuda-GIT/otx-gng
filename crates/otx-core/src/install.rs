@@ -29,7 +29,7 @@ pub fn install() -> anyhow::Result<()> {
         ServiceAccess::CHANGE_CONFIG | ServiceAccess::START | ServiceAccess::QUERY_STATUS,
     )?;
     svc.set_description("Applies and reverts OTX.GNG optimizations. Accepts only typed requests from the OTX.GNG app on this PC.")?;
-    // Restart after a crash (the watchdog then reverts temporary changes on startup).
+    // Restart after a crash (start-up recovery then reverts session changes).
     svc.update_failure_actions(ServiceFailureActions {
         reset_period: ServiceFailureResetPeriod::After(Duration::from_secs(24 * 3600)),
         reboot_msg: None,
@@ -49,6 +49,8 @@ pub fn install() -> anyhow::Result<()> {
             },
         ]),
     })?;
+    // Time Windows waits at shutdown while the Core reverts session changes.
+    svc.set_preshutdown_timeout(Duration::from_secs(15))?;
     svc.start::<&str>(&[])?;
     println!("{SERVICE_DISPLAY_NAME} installed and started.");
     Ok(())

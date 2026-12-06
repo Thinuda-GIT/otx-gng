@@ -19,6 +19,7 @@ mod capture;
 mod dns;
 mod install;
 mod journal;
+mod lifecycle;
 mod netif;
 mod process;
 mod ram;
@@ -203,13 +204,38 @@ mod service {
     }
 
     fn run_service() -> anyhow::Result<()> {
+        use windows_service::service::{PowerEventParam, SessionChangeReason};
         let (tx, rx) = watch::channel(false);
+        // The handler runs on the SCM's thread; the state exists only after start-up finishes.
+        let shared: Arc<std::sync::OnceLock<Arc<CoreState>>> = Arc::default();
+        let st = shared.clone();
+        let event = move |ev: lifecycle::Event| {
+            if let Some(state) = st.get() {
+                lifecycle::handle(state, ev);
+            }
+        };
         let handler = move |c: ServiceControl| match c {
-            ServiceControl::Stop | ServiceControl::Shutdown => {
+            ServiceControl::Stop | ServiceControl::Preshutdown | ServiceControl::Shutdown => {
+                // Revert synchronously: Windows waits for PRESHUTDOWN handlers (bounded timeout).
+                event(if c == ServiceControl::Stop {
+                    lifecycle::Event::Stop
+                } else {
+                    lifecycle::Event::Preshutdown
+                });
                 let _ = tx.send(true);
                 ServiceControlHandlerResult::NoError
             }
-            ServiceControl::Interrogate => ServiceControlHandlerResult::NoError,
+            ServiceControl::SessionChange(p) if p.reason == SessionChangeReason::SessionLogoff => {
+                event(lifecycle::Event::SignOut);
+                ServiceControlHandlerResult::NoError
+            }
+            ServiceControl::PowerEvent(PowerEventParam::ResumeAutomatic) => {
+                event(lifecycle::Event::Resume);
+                ServiceControlHandlerResult::NoError
+            }
+            ServiceControl::Interrogate | ServiceControl::SessionChange(_) | ServiceControl::PowerEvent(_) => {
+                ServiceControlHandlerResult::NoError
+            }
             _ => ServiceControlHandlerResult::NotImplemented,
         };
         let status = service_control_handler::register(SERVICE_NAME, handler)?;
@@ -234,10 +260,15 @@ mod service {
             dry_run: false,
         };
         let state = build_state(CoreMode::Service, flags, dir)?;
+        let _ = shared.set(state.clone());
 
         set(
             ServiceState::Running,
-            ServiceControlAccept::STOP | ServiceControlAccept::SHUTDOWN,
+            ServiceControlAccept::STOP
+                | ServiceControlAccept::PRESHUTDOWN
+                | ServiceControlAccept::SHUTDOWN
+                | ServiceControlAccept::SESSION_CHANGE
+                | ServiceControlAccept::POWER_EVENT,
             0,
         )?;
         let rt = tokio::runtime::Runtime::new()?;
