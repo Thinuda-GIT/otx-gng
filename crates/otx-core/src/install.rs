@@ -116,3 +116,17 @@ fn wait_for(svc: &windows_service::service::Service, want: ServiceState, max: Du
         std::thread::sleep(Duration::from_millis(250));
     }
 }
+
+#[cfg(test)]
+mod tests {
+    /// 3.5: the installer is per-machine (Program Files, which standard users cannot write), so the
+    /// service binary cannot be replaced by a standard user. The service command line is quoted by
+    /// `windows-service` (`shell_escape::escape` quotes any path containing a space), so
+    /// `C:\Program Files\...` is never an unquoted service path. A VM check of the installed
+    /// ImagePath is in docs/v0.3/MANUAL_CHECKS.md.
+    #[test]
+    fn installer_is_per_machine() {
+        let conf: serde_json::Value = serde_json::from_str(include_str!("../../../apps/desktop/src-tauri/tauri.conf.json")).unwrap();
+        assert_eq!(conf["bundle"]["windows"]["nsis"]["installMode"], "perMachine");
+    }
+}

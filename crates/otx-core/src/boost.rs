@@ -91,13 +91,21 @@ pub fn create_restore_point(description: &str) -> RestorePoint {
 
 /// The user-facing line for a restore-point outcome (Step 1.10).
 pub fn restore_point_message(r: &RestorePoint) -> String {
+    const JOURNAL: &str = "OTX.GNG's own journal still records this change and can undo it.";
     match r {
-        RestorePoint::Created => "System Restore point created".into(),
-        RestorePoint::ProtectionOff => "No restore point: System Protection is off for the system drive. You can turn it on in              System Properties › System Protection (your choice). OTX.GNG's own journal still records this change and can undo it."
-            .into(),
-        RestorePoint::TooSoon => "No new restore point: Windows creates at most one every 24 hours and one was made recently.              OTX.GNG's own journal still records this change and can undo it."
-            .into(),
-        RestorePoint::Failed(e) => format!("No restore point ({e}). OTX.GNG's own journal still records this change and can undo it."),
+        // SRSetRestorePointW also reports success when Windows skips the point because another
+        // one was made in the last 24 hours, so OTX says "requested", never more (3.6).
+        // https://learn.microsoft.com/en-us/windows/win32/api/srrestoreptapi/nf-srrestoreptapi-srsetrestorepointw
+        RestorePoint::Created => format!(
+            "System Restore point requested. Windows skips it if another restore point was made in the last 24 hours. {JOURNAL}"
+        ),
+        RestorePoint::ProtectionOff => format!(
+            "No restore point: System Protection is off for the system drive. You can turn it on in System Properties › System Protection (your choice). {JOURNAL}"
+        ),
+        RestorePoint::TooSoon => format!(
+            "No new restore point: OTX.GNG already requested one today, and Windows makes at most one every 24 hours. {JOURNAL}"
+        ),
+        RestorePoint::Failed(e) => format!("No restore point ({e}). {JOURNAL}"),
     }
 }
 

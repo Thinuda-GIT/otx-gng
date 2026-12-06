@@ -296,7 +296,12 @@ mod tests {
                     let src = std::fs::read_to_string(&p).unwrap_or_default();
                     for (i, line) in src.lines().enumerate() {
                         let code = line.split("//").next().unwrap_or("");
-                        if code.contains("OpenProcess(") || code.contains("OpenProcess,") || code.contains("OpenProcess}") {
+                        if code.contains("OpenProcess(")
+                            || code.contains("OpenProcess,")
+                            || code.contains("OpenProcess}")
+                            || code.contains("OpenProcess as")
+                            || code.contains("OpenProcess;")
+                        {
                             offenders.push(format!("{}:{}", p.display(), i + 1));
                         }
                     }

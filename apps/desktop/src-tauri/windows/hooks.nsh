@@ -27,7 +27,10 @@
   ClearErrors
   ${GetOptions} $CMDLINE "/UPDATE" $1
   ${If} ${Errors}
-    ; Real uninstall: undo every OTX.GNG change, then remove the service.
+    ; Real uninstall: stop the service first (its stop handler saves its in-memory journal),
+    ; then undo every OTX.GNG change from the saved journal, then remove the service.
+    nsExec::ExecToLog '"$INSTDIR\otx-core.exe" stop'
+    Pop $0
     nsExec::ExecToLog '"$INSTDIR\otx-core.exe" revert-all'
     Pop $0
     nsExec::ExecToLog '"$INSTDIR\otx-core.exe" uninstall'

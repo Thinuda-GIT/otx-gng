@@ -23,7 +23,9 @@ use ts_rs::TS;
 
 /// Protocol version. The Core refuses a Hello with a different major version.
 pub const PROTOCOL_VERSION: u32 = 2;
-/// The pipe the Core service listens on.
+/// The pipe the Core service listens on. The "-v1" is the transport generation, not the protocol
+/// version (that is negotiated in Hello); renaming it would make an old app unable to reach a new
+/// Core to learn that it needs repair.
 pub const PIPE_NAME: &str = r"\\.\pipe\otx-gng-core-v1";
 /// Largest frame either side accepts (1 MiB). Larger frames close the connection.
 pub const MAX_FRAME: usize = 1024 * 1024;

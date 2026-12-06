@@ -18,12 +18,12 @@ Resume rule: re-read `CLAUDE.md`, the master prompt and this file, then continue
 - [x] 1.3 Journal v2 (schema version, checksums, scopes, migration from v0.2.0, fault-injection property tests) — 9600b2e
 - [x] 1.4 Change classes (session/persistent/repair/user_choice); Revert everything + uninstall skip repair/user_choice unless asked (`--include-kept`) — 9600b2e (UI checkboxes land with repairs in Step 7)
 - [x] 1.5 Session lifecycle (end, sign-out, PRESHUTDOWN, start/resume recovery) — 8ffeead
-- [x] 1.6 Core security (3.5): data-dir ACL, privilege drop (no SeDebugPrivilege) + test, System32 absolute paths, log rotation — c257b97. Remaining 3.5 items tracked later: IPC fuzz (Step 17), threat model in SECURITY.md (Step 18), dev-vs-release signature check of the pipe client (Step 17)
+- [~] 1.6 Core security (3.5): data-dir owner + ACL + junction refusal, privilege drop (no SeDebugPrivilege), log rotation + redaction, rate-limit and pipe tests, per-machine installer test, manual checks in MANUAL_CHECKS.md — c257b97, b1c6d0b, review-fix commit. **Still open:** IPC fuzz + CI smoke (Step 17), update verification (Step 17), dev-vs-release signature check of the pipe client (Step 17), threat model in SECURITY.md (Step 18)
 - [x] 1.7 IPC v2 (versioned handshake, deny_unknown_fields, rate limits, repair UI on mismatch) — 0c158e1
 - [x] 1.8 ProcessAccess wrapper + forbidden-rights test + CI grep for direct OpenProcess — ab3e128 (name-based anti-cheat check until 1.9 adds path+signer)
 - [x] 1.9 Data files with JSON Schemas: processes (≈200), protected, anticheat, games, services_pausable, updaters — 6d67130 (246 processes; ajv schema test; signer-based never-touch)
 - [x] 1.10 Restore points: System Protection off / frequency limit handled honestly — 73fe4f6 (Turn-on button lands with the PC Boost 2.0 UI, Step 8)
-- [ ] Step 1 independent review (2.10)
+- [x] Step 1 independent review (2.10) — 2 blockers + 10 should-fix + 6 nits; all fixed or decided (D-v3-05), see log
 
 ## Step 2 — Make OTX lighter
 - [ ] Core sampling states (idle event-driven / window 1 s / session), shared snapshot, ETW on demand, below-normal samplers
@@ -66,7 +66,7 @@ Resume rule: re-read `CLAUDE.md`, the master prompt and this file, then continue
 - [ ] 8.2 Pressure-aware RAM Cleaner
 - [ ] 8.3 DNS honest label
 - [ ] 8.4 Startup tab (StartupApproved, Task Scheduler)
-- [ ] 8.5 Background apps & services tab (close during play, pause services)
+- [ ] 8.5 Background apps & services tab (close during play, pause services) + the user's "keep untouched" list (3.3, enforced in the Core)
 - [ ] Step 8 independent review (2.10)
 
 ## Step 9 — Sensors without drivers
@@ -140,4 +140,6 @@ Resume rule: re-read `CLAUDE.md`, the master prompt and this file, then continue
 | 2026-12-06 | 1.5 | 8ffeead | Stop/PRESHUTDOWN/sign-out/resume revert session scope; decision-table tests |
 | 2026-12-06 | 1.2 | 4407a8d | 20 Tweak Cards; card/manifest agreement + no-FPS-promise tests; TWEAKS.md generated |
 | 2026-12-06 | 1.1, 1.10 | 73fe4f6 | Platform trait + FakePlatform; restore point ProtectionOff/TooSoon honest text |
+| 2026-12-06 | Step 2 (part) | 385f144 | Shared process snapshot, sampling states, WebView2 memory target Low when hidden, bundle budget |
+| 2026-12-06 | Step 1 review | b1c6d0b + next | Blockers: publisher signers made CS2 "anti-cheat" (fixed: vendor-only signers + test); data folder takeover → HKLM writes (fixed: owner + junction refusal + undo data bound to manifest). Should-fix: sleep/sign-out wiped shaper rules (prune-only, shaper persistent), uninstall order, fail-closed ProcessAccess, restore-point wording ("requested"), dry-run recovery kept undo data, STOP_PENDING + start-up failure status, log redaction, rate-limit/pipe/log/installer tests, foreign Hello → version mismatch. Decided: name-or-signer protection (D-v3-05), app-only restart (copy already points to the installer), card power default (FakeSys default value, not a real write) |
 | 2026-12-06 | 1.9 | 6d67130 | data/*.json + schemas; never-touch by signer; voice/streaming/peripheral tools now protected |

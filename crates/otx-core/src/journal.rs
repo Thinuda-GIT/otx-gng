@@ -130,6 +130,10 @@ fn checksum(entries: &[Entry]) -> std::io::Result<String> {
 pub trait Reverter {
     /// Undo one change. Errors are logged and the entry is kept so it can be retried.
     fn revert(&self, op: &RevertOp) -> Result<(), String>;
+    /// A dry-run reverter changes nothing, so the journal must keep every entry.
+    fn dry_run(&self) -> bool {
+        false
+    }
 }
 
 /// Reverter on the real Windows platform (start-up recovery and `otx-core revert-all`, where
@@ -145,6 +149,9 @@ impl Reverter for SystemReverter {
             dry_run: self.dry_run,
         }
         .revert(op)
+    }
+    fn dry_run(&self) -> bool {
+        self.dry_run
     }
 }
 
@@ -247,6 +254,12 @@ impl Journal {
     /// Returns (reverted, failed).
     pub fn revert_where(&mut self, r: &dyn Reverter, filter: impl Fn(&Entry) -> bool) -> std::io::Result<(u32, u32)> {
         let (mut ok, mut failed) = (0u32, 0u32);
+        if r.dry_run() {
+            // Nothing is undone in dry run, so nothing may leave the journal (review finding).
+            let n = self.entries.iter().filter(|e| filter(e)).count() as u32;
+            tracing::info!(entries = n, "dry run: would revert; journal unchanged");
+            return Ok((n, 0));
+        }
         // Newest first: undo in reverse order of application.
         let mut i = self.entries.len();
         while i > 0 {
@@ -274,6 +287,34 @@ impl Journal {
     pub fn recover(&mut self, r: &dyn Reverter) -> std::io::Result<u32> {
         let (ok, _) = self.revert_where(r, |e| e.is_session())?;
         Ok(ok)
+    }
+
+    /// Sign-out and resume: drops session-scope process changes whose processes have all exited
+    /// (there is nothing left to undo). Everything else stays. Returns how many were dropped.
+    pub fn prune_exited(&mut self, alive: &dyn Fn(&ProcessRef) -> bool) -> std::io::Result<u32> {
+        let before = self.entries.len();
+        let kept: Vec<Entry> = self
+            .entries
+            .iter()
+            .filter(|e| {
+                let targets: Vec<&ProcessRef> = match &e.revert {
+                    RevertOp::ProcessPriority { target, .. } | RevertOp::ProcessEfficiency { target, .. } => vec![target],
+                    RevertOp::MemoryPriority { targets } => targets.iter().map(|(t, _)| t).collect(),
+                    _ => return true,
+                };
+                !e.is_session() || targets.iter().any(|t| alive(t))
+            })
+            .cloned()
+            .collect();
+        let dropped = (before - kept.len()) as u32;
+        if dropped > 0 {
+            let old = std::mem::replace(&mut self.entries, kept);
+            if let Err(e) = self.save() {
+                self.entries = old;
+                return Err(e);
+            }
+        }
+        Ok(dropped)
     }
 
     fn save(&self) -> std::io::Result<()> {

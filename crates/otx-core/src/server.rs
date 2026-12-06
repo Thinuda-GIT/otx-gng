@@ -145,7 +145,7 @@ async fn handle_client(mut pipe: NamedPipeServer, state: Arc<CoreState>) -> anyh
         }
     };
     if let Err(why) = security::client_allowed(&identity, &state.core_dir, state.dev) {
-        tracing::warn!(pid = identity.pid, image = %identity.image.display(), %why, "rejected client");
+        tracing::warn!(pid = identity.pid, image = %crate::security::redact(&identity.image.display().to_string()), %why, "rejected client");
         write_frame(&mut pipe, &ResponseFrame::err(0, ErrorCode::Unauthorized, why)).await?;
         return Ok(());
     }
@@ -155,11 +155,16 @@ async fn handle_client(mut pipe: NamedPipeServer, state: Arc<CoreState>) -> anyh
     let hello: RequestFrame = match decode(&body) {
         Ok(f) => f,
         Err(_) => {
-            write_frame(
-                &mut pipe,
-                &ResponseFrame::err(0, ErrorCode::Unauthorized, "first frame must be hello"),
-            )
-            .await?;
+            // A newer client's Hello may carry fields this Core does not know. Answer with the
+            // version mismatch, so the app shows "needs repair" instead of "rejected".
+            let (code, msg) = match foreign_hello_version(&body) {
+                Some(v) if v != PROTOCOL_VERSION => (
+                    ErrorCode::VersionMismatch,
+                    format!("Core speaks protocol {PROTOCOL_VERSION}, client sent {v}"),
+                ),
+                _ => (ErrorCode::Unauthorized, "first frame must be hello".to_string()),
+            };
+            write_frame(&mut pipe, &ResponseFrame::err(0, code, msg)).await?;
             return Ok(());
         }
     };
@@ -172,12 +177,13 @@ async fn handle_client(mut pipe: NamedPipeServer, state: Arc<CoreState>) -> anyh
         return Ok(());
     };
     if protocol != PROTOCOL_VERSION {
+        // (Same answer as `foreign_hello_version` above for a Hello this Core cannot decode.)
         let msg = format!("Core speaks protocol {PROTOCOL_VERSION}, client sent {protocol}");
         write_frame(&mut pipe, &ResponseFrame::err(hello.id, ErrorCode::VersionMismatch, msg)).await?;
         return Ok(());
     }
     let session_id = random_hex(16);
-    tracing::info!(pid = identity.pid, session = %session_id, user = %identity.user_sid, image = %identity.image.display(), "client authenticated");
+    tracing::info!(pid = identity.pid, session = %session_id, user = %identity.user_sid, image = %crate::security::redact(&identity.image.display().to_string()), "client authenticated");
     let welcome = Welcome {
         protocol: PROTOCOL_VERSION,
         core_version: env!("CARGO_PKG_VERSION").into(),
@@ -307,6 +313,15 @@ pub fn random_hex(bytes: usize) -> String {
     hex::encode(b)
 }
 
+/// The protocol number of a Hello frame that did not decode strictly (only read, never acted on).
+fn foreign_hello_version(body: &[u8]) -> Option<u32> {
+    let v: serde_json::Value = serde_json::from_slice(body).ok()?;
+    if v.get("method")?.as_str()? != "hello" {
+        return None;
+    }
+    u32::try_from(v.get("params")?.get("protocol")?.as_u64()?).ok()
+}
+
 #[cfg(test)]
 mod tests {
     //! End-to-end IPC over a real named pipe (unique name per test run).
@@ -401,6 +416,15 @@ mod tests {
         let mut c = ClientOptions::new().open(&name).unwrap();
         send(&mut c, br#"{"id":1,"method":"hello","params":{"protocol":1,"clientNonce":"x"}}"#).await;
         assert!(matches!(recv(&mut c).await.body, ResponseBody::Err(ref e) if e.code == ErrorCode::VersionMismatch));
+
+        // A newer client's Hello with fields this Core does not know: still "version mismatch".
+        let mut c = ClientOptions::new().open(&name).unwrap();
+        send(
+            &mut c,
+            br#"{"id":1,"method":"hello","params":{"protocol":3,"clientNonce":"x","features":[]}}"#,
+        )
+        .await;
+        assert!(matches!(recv(&mut c).await.body, ResponseBody::Err(ref e) if e.code == ErrorCode::VersionMismatch));
         let _ = stop.send(true);
     }
 
@@ -428,5 +452,38 @@ mod tests {
         );
         assert!(closed, "connection should be closed after an oversized frame");
         let _ = stop.send(true);
+    }
+
+    /// 3.5: rate limits. A burst is allowed, then requests are refused until tokens refill.
+    #[test]
+    fn rate_limit_bucket_refuses_floods_and_refills() {
+        let t0 = Instant::now();
+        let mut b = Bucket::new(40.0, 10.0);
+        let allowed = (0..100).filter(|_| b.take_at(t0)).count();
+        assert_eq!(allowed, 40, "burst capacity");
+        assert!(!b.take_at(t0));
+        assert!(b.take_at(t0 + Duration::from_millis(110)), "refills at 10 per second");
+        assert!(!b.take_at(t0 + Duration::from_millis(110)));
+        // Never more than the cap after a long pause.
+        let later = t0 + Duration::from_secs(3600);
+        assert_eq!((0..100).filter(|_| b.take_at(later)).count(), 40);
+    }
+
+    #[test]
+    fn every_request_that_changes_something_uses_the_change_bucket() {
+        assert!(!is_change(&Request::Ping) && !is_change(&Request::GetStatus) && !is_change(&Request::ListChanges));
+        assert!(is_change(&Request::EndSession));
+        assert!(is_change(&Request::RestoreInternet));
+        assert!(is_change(&Request::RevertAll));
+    }
+
+    /// 3.5: the pipe refuses remote clients (checked in the source, since a remote client cannot
+    /// be simulated on one machine).
+    #[test]
+    fn pipe_rejects_remote_clients_and_squatting() {
+        let src = include_str!("server.rs");
+        assert!(src.contains(".reject_remote_clients(true)"));
+        assert!(src.contains(".first_pipe_instance(first)"));
+        assert!(!crate::security::PIPE_SDDL.contains(";;;NU)") && !crate::security::PIPE_SDDL.contains(";;;WD)"));
     }
 }

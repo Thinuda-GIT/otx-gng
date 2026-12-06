@@ -106,6 +106,9 @@ pub struct PlatformReverter<'a> {
 }
 
 impl Reverter for PlatformReverter<'_> {
+    fn dry_run(&self) -> bool {
+        self.dry_run
+    }
     fn revert(&self, op: &RevertOp) -> Result<(), String> {
         let p = self.platform;
         match op {
@@ -427,7 +430,16 @@ mod tests {
     #[test]
     fn restore_point_outcomes_are_reported_honestly() {
         use crate::boost::restore_point_message as msg;
-        assert_eq!(msg(&RestorePoint::Created), "System Restore point created");
+        // Never claims more than Windows confirms (it may skip a point within 24 hours).
+        assert!(msg(&RestorePoint::Created).starts_with("System Restore point requested"));
+        for r in [
+            RestorePoint::Created,
+            RestorePoint::ProtectionOff,
+            RestorePoint::TooSoon,
+            RestorePoint::Failed("x".into()),
+        ] {
+            assert!(!msg(&r).contains("  "), "no stray runs of spaces: {r:?}");
+        }
         for r in [RestorePoint::ProtectionOff, RestorePoint::TooSoon, RestorePoint::Failed("x".into())] {
             assert!(msg(&r).contains("journal still records this change"), "{r:?}");
         }

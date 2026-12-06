@@ -1,7 +1,7 @@
 {
   "$schema": "./schemas/protected.schema.json",
   "version": 1,
-  "note": "Never-touch list (MASTER_PROMPT 3.3). A process is protected if its name matches a rule, if its signer is a protected signer, or if processes.json puts it in a protected category. Matching by name is kept only as an extra safety net: protecting too much is the safe failure.",
+  "note": "Never-touch list (MASTER_PROMPT 3.3). A process is protected if its name matches a rule, if its signer is a protected signer, or if processes.json puts it in a protected category. Matching by name is kept only as an extra safety net: protecting too much is the safe failure. `pathPrefix` records where the genuine file lives (documentation and logging); it never narrows protection (DECISIONS D-v3-05).",
   "groups": [
     {
       "id": "windows-critical",

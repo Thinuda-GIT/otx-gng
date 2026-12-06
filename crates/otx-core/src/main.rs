@@ -97,17 +97,30 @@ fn data_dir(service_mode: bool) -> anyhow::Result<PathBuf> {
     }
 }
 
-fn init_logging(dir: &std::path::Path, to_stdout: bool) -> tracing_appender::non_blocking::WorkerGuard {
-    use tracing_subscriber::prelude::*;
-    // Daily files, the last 7 kept. Logs hold no secrets (no tokens or keys ever reach the Core).
-    let file = tracing_appender::rolling::RollingFileAppender::builder()
+/// Daily files `logs/core.YYYY-MM-DD.log`, the last `KEPT_LOG_FILES` kept (3.5). Logs hold no
+/// secrets (no tokens or keys ever reach the Core) and user names in paths are redacted.
+const KEPT_LOG_FILES: usize = 7;
+
+fn log_file(dir: &std::path::Path) -> Result<tracing_appender::rolling::RollingFileAppender, tracing_appender::rolling::InitError> {
+    tracing_appender::rolling::RollingFileAppender::builder()
         .rotation(tracing_appender::rolling::Rotation::DAILY)
         .filename_prefix("core")
         .filename_suffix("log")
-        .max_log_files(7)
+        .max_log_files(KEPT_LOG_FILES)
         .build(dir.join("logs"))
-        .expect("log directory is writable");
-    let (writer, guard) = tracing_appender::non_blocking(file);
+}
+
+fn init_logging(dir: &std::path::Path, to_stdout: bool) -> tracing_appender::non_blocking::WorkerGuard {
+    use tracing_subscriber::prelude::*;
+    let file = log_file(dir);
+    // A log folder that cannot be written must not stop the Core: log to nowhere instead.
+    let (writer, guard) = match file {
+        Ok(f) => tracing_appender::non_blocking(Box::new(f) as Box<dyn std::io::Write + Send>),
+        Err(e) => {
+            eprintln!("logging disabled: {e}");
+            tracing_appender::non_blocking(Box::new(std::io::sink()) as Box<dyn std::io::Write + Send>)
+        }
+    };
     let filter = tracing_subscriber::EnvFilter::try_from_env("OTX_LOG").unwrap_or_else(|_| "info".into());
     let file_layer = tracing_subscriber::fmt::layer().with_ansi(false).with_writer(writer);
     let stdout_layer = to_stdout.then(|| tracing_subscriber::fmt::layer().with_target(false));
@@ -136,7 +149,7 @@ fn build_state(mode: CoreMode, flags: Flags, dir: PathBuf) -> anyhow::Result<Arc
         tracing::warn!(recovered, "watchdog reverted session changes left from a previous session");
     }
     let elevated = security::is_elevated();
-    tracing::info!(?mode, dev = flags.dev, safe_mode = flags.safe_mode, dry_run = flags.dry_run, elevated, data = %dir.display(), "OTX.GNG Core {} starting", env!("CARGO_PKG_VERSION"));
+    tracing::info!(?mode, dev = flags.dev, safe_mode = flags.safe_mode, dry_run = flags.dry_run, elevated, data = %security::redact(&dir.display().to_string()), "OTX.GNG Core {} starting", env!("CARGO_PKG_VERSION"));
     if flags.dev {
         tracing::warn!("DEV MODE: any process in an interactive session may connect. Never use --dev on a normal install.");
     }
@@ -215,14 +228,19 @@ mod service {
                 lifecycle::handle(state, ev);
             }
         };
+        // Stop and shutdown: the handler only records why and wakes the main thread, which
+        // reports STOP_PENDING and then reverts (Windows waits up to the preshutdown timeout).
+        let stopping: Arc<std::sync::Mutex<Option<lifecycle::Event>>> = Arc::default();
+        let why = stopping.clone();
         let handler = move |c: ServiceControl| match c {
             ServiceControl::Stop | ServiceControl::Preshutdown | ServiceControl::Shutdown => {
-                // Revert synchronously: Windows waits for PRESHUTDOWN handlers (bounded timeout).
-                event(if c == ServiceControl::Stop {
-                    lifecycle::Event::Stop
-                } else {
-                    lifecycle::Event::Preshutdown
-                });
+                why.lock()
+                    .unwrap_or_else(|p| p.into_inner())
+                    .get_or_insert(if c == ServiceControl::Stop {
+                        lifecycle::Event::Stop
+                    } else {
+                        lifecycle::Event::Preshutdown
+                    });
                 let _ = tx.send(true);
                 ServiceControlHandlerResult::NoError
             }
@@ -247,20 +265,31 @@ mod service {
                 controls_accepted: accept,
                 exit_code: ServiceExitCode::Win32(code),
                 checkpoint: 0,
-                wait_hint: Duration::from_secs(10),
+                wait_hint: Duration::from_secs(15),
                 process_id: None,
             })
         };
         set(ServiceState::StartPending, ServiceControlAccept::empty(), 0)?;
 
-        let dir = data_dir(true)?;
-        let _guard = init_logging(&dir, false);
-        let flags = Flags {
-            dev: false,
-            safe_mode: std::env::var("OTX_SAFE_MODE").map(|v| v == "1").unwrap_or(false),
-            dry_run: false,
+        // A failed start-up must still tell the SCM the service stopped (review finding).
+        let started = (|| {
+            let dir = data_dir(true)?;
+            let guard = init_logging(&dir, false);
+            let flags = Flags {
+                dev: false,
+                safe_mode: std::env::var("OTX_SAFE_MODE").map(|v| v == "1").unwrap_or(false),
+                dry_run: false,
+            };
+            anyhow::Ok((build_state(CoreMode::Service, flags, dir)?, guard))
+        })();
+        let (state, _guard) = match started {
+            Ok(s) => s,
+            Err(e) => {
+                tracing::error!(error = %e, "start-up failed");
+                set(ServiceState::Stopped, ServiceControlAccept::empty(), 1064)?; // ERROR_EXCEPTION_IN_SERVICE
+                return Err(e);
+            }
         };
-        let state = build_state(CoreMode::Service, flags, dir)?;
         let _ = shared.set(state.clone());
 
         set(
@@ -273,15 +302,52 @@ mod service {
             0,
         )?;
         let rt = tokio::runtime::Runtime::new()?;
-        let result = rt.block_on(server::serve(state, rx));
+        let result = rt.block_on(server::serve(state.clone(), rx));
         if let Err(e) = &result {
             tracing::error!(error = %e, "pipe server stopped with an error");
         }
+        set(ServiceState::StopPending, ServiceControlAccept::empty(), 0)?;
+        let ev = stopping
+            .lock()
+            .unwrap_or_else(|p| p.into_inner())
+            .take()
+            .unwrap_or(lifecycle::Event::Stop);
+        lifecycle::handle(&state, ev);
         set(
             ServiceState::Stopped,
             ServiceControlAccept::empty(),
             if result.is_ok() { 0 } else { 1 },
         )?;
         Ok(())
+    }
+}
+
+#[cfg(test)]
+mod log_tests {
+    /// 3.5: logs rotate daily and old files are deleted beyond the limit.
+    #[test]
+    fn logs_rotate_and_keep_a_bounded_number_of_files() {
+        use std::io::Write;
+        let d = tempfile::tempdir().unwrap();
+        let logs = d.path().join("logs");
+        std::fs::create_dir_all(&logs).unwrap();
+        // Ten old daily files from earlier runs.
+        for day in 1..=10 {
+            std::fs::write(logs.join(format!("core.2026-01-{day:02}.log")), "old").unwrap();
+        }
+        let mut f = super::log_file(d.path()).unwrap();
+        f.write_all(
+            b"hello
+",
+        )
+        .unwrap();
+        f.flush().unwrap();
+        let files: Vec<_> = std::fs::read_dir(&logs)
+            .unwrap()
+            .flatten()
+            .map(|e| e.file_name().into_string().unwrap())
+            .collect();
+        assert!(files.iter().all(|n| n.starts_with("core.") && n.ends_with(".log")), "{files:?}");
+        assert!(files.len() <= super::KEPT_LOG_FILES, "kept {} files: {files:?}", files.len());
     }
 }

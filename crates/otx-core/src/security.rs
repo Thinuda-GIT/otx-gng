@@ -280,6 +280,26 @@ pub fn secure_directory(dir: &Path) -> anyhow::Result<()> {
     Ok(())
 }
 
+/// Log redaction (3.5): replaces the user-name folder in a path (`C:\Users\<name>\...`) with
+/// `<user>`, so logs and diagnostics never carry account names.
+pub fn redact(text: &str) -> String {
+    const USERS: &str = r"\users\";
+    let mut out = String::with_capacity(text.len());
+    let mut rest = text;
+    while let Some(pos) = rest.to_ascii_lowercase().find(USERS) {
+        let start = pos + USERS.len();
+        out.push_str(&rest[..start]);
+        let tail = &rest[start..];
+        let end = tail.find(['\\', '/', '"', '\'']).unwrap_or(tail.len());
+        let name = &tail[..end];
+        let shared = ["public", "default", "all users"].iter().any(|s| name.eq_ignore_ascii_case(s));
+        out.push_str(if shared || name.is_empty() { name } else { "<user>" });
+        rest = &tail[end..];
+    }
+    out.push_str(rest);
+    out
+}
+
 struct Handle(HANDLE);
 impl Drop for Handle {
     fn drop(&mut self) {
@@ -506,6 +526,24 @@ mod tests {
             .success();
         assert!(ok);
         assert!(secure_directory(&link).is_err());
+    }
+
+    #[test]
+    fn redaction_removes_user_names_from_paths() {
+        assert_eq!(
+            redact(r"C:\Users\Thinuda\AppData\Local\OTX.GNG\OTX.GNG.exe"),
+            r"C:\Users\<user>\AppData\Local\OTX.GNG\OTX.GNG.exe"
+        );
+        // Names with spaces, upper-case USERS, several paths in one line.
+        assert_eq!(
+            redact(r"D:\USERS\Jane Doe\x and C:\Users\Bob"),
+            r"D:\USERS\<user>\x and C:\Users\<user>"
+        );
+        assert_eq!(redact(r"C:\Users\Public\Desktop"), r"C:\Users\Public\Desktop");
+        assert_eq!(
+            redact(r"C:\Program Files\OTX.GNG\OTX.GNG.exe"),
+            r"C:\Program Files\OTX.GNG\OTX.GNG.exe"
+        );
     }
 
     /// Read-only: the owner of a folder this test creates is the current user.

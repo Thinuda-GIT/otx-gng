@@ -30,3 +30,23 @@ Format: date · decision · why · alternatives considered.
 - **Why:** these are the only privileges the code enables or needs. Restore points, firewall, QoS, registry,
   services and DNS rely on SYSTEM's group memberships and ACLs, not on token privileges. If a CI or manual test
   shows a feature failing after the drop, add that privilege back here with its reason.
+
+## 2026-12-06 — D-v3-05: Step 1 review fixes that change behaviour
+- **Shaper rules are `persistent`, sleep and sign-out revert nothing that is still in effect.** Supersedes the
+  "removed after sleep" part of D-v3-03. Stop and shutdown revert session changes; sign-out and resume only drop
+  session process changes whose processes have exited (`Journal::prune_exited`). A Traffic Shaper rule stays until
+  the user removes it, uses Revert everything, or uninstalls. **Why:** the review showed a laptop silently losing
+  Block rules on wake while the UI still listed them. **Alternatives:** filter SessionLogoff by session id and
+  re-apply rules after resume (more moving parts, same result).
+- **Anti-cheat signers are vendor-only.** Game publishers (Valve, Riot, Epic, EA, Activision, Tencent, Roblox) sign
+  their games too, so their certificates are `publisherSigners` and identify an anti-cheat only together with its
+  process name. **Why:** v0.2.0 regression — CS2 could not be prioritised.
+- **Never-touch matching is name OR signer (union).** 3.3 asks for path plus signer instead of name alone, because a
+  name alone can be faked. For a never-touch list a fake name only makes OTX protect more, so name matching stays as
+  a safety net and the signer check (in `ProcessAccess::open`) catches renamed files. `pathPrefix` documents where
+  the genuine file lives; it never narrows protection. **Alternatives:** require path and signer (a renamed or
+  moved protected process would lose protection).
+- **The user's "keep untouched" list** (3.3) is implemented with the Background apps tab (Step 8.5), where the user
+  manages it; until then Game Mode only touches the apps the user picked.
+- **The data folder must be owned by SYSTEM or Administrators.** A folder someone else created is moved aside unread;
+  a junction is refused. Journal tweak undo data must match the tweak's manifest before the Core writes it.
