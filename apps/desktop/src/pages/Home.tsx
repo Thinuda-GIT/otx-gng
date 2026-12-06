@@ -42,9 +42,13 @@ export function Home() {
   const [focusOn, setFocusOn] = useState(false);
 
   const realGame = useLive((s) => s.runningGame);
-  const running =
-    games.find((g) => g.id === simulateGameId) ??
-    (realGame ? games.find((g) => g.id === realGame.gameId) ?? { ...(games[0] ?? FALLBACK_GAME), id: realGame.gameId, name: realGame.exe.replace(/\.exe$/i, ""), exe: realGame.exe, antiCheat: null } : null);
+  // Memoised: a new object on every render would re-run the tint effect below on every render.
+  const running = useMemo(
+    () =>
+      games.find((g) => g.id === simulateGameId) ??
+      (realGame ? games.find((g) => g.id === realGame.gameId) ?? { ...(games[0] ?? FALLBACK_GAME), id: realGame.gameId, name: realGame.exe.replace(/\.exe$/i, ""), exe: realGame.exe, antiCheat: null } : null),
+    [games, simulateGameId, realGame],
+  );
 
   const refreshChanges = () => void backend.getChanges().then(setChanges);
   useEffect(() => {
@@ -95,6 +99,7 @@ export function Home() {
       startupApps: system.startupApps,
     });
     // Recompute every 5 samples so the ring is calm, not jittery
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- deliberately keyed on every 5th sample, not on `latest`
   }, [Math.floor(history.length / 5), system, running]);
 
   const scoreColor = !health ? "var(--rgb-green)" : health.score >= 75 ? "var(--rgb-green)" : health.score >= 50 ? "var(--rgb-amber)" : "var(--rgb-red)";

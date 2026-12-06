@@ -68,6 +68,7 @@ export function UsageMonitor() {
       alive = false;
     };
     // Details depend on the selected app, not on every refresh of its numbers.
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- keyed on the selection id on purpose
   }, [sel]);
 
   const last = (f: (m: (typeof history)[number]) => number) => history.map(f);

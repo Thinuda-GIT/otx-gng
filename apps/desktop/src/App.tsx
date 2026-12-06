@@ -91,12 +91,14 @@ export default function App() {
       window.removeEventListener("blur", onBlur);
       document.removeEventListener("visibilitychange", onVis);
     };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- `live` holds stable store actions; run once
   }, []);
 
   // Metrics: 1 Hz normally; stopped entirely while paused (the Core keeps sampling at 1 Hz itself).
   useEffect(() => {
     if (paused) return;
     return backend.onMetrics(live.push, 1);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- `live.push` is a stable store action
   }, [paused]);
 
   // Mock-only: simulated foreground game
