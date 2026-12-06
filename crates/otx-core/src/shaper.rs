@@ -61,7 +61,7 @@ pub fn rule_name(exe: &str, path_index: usize, inbound: bool) -> String {
     format!("{GROUP}: block {exe} #{path_index} {}", if inbound { "in" } else { "out" })
 }
 
-fn add_block(name: &str, path: &str, inbound: bool) -> Result<(), String> {
+pub fn add_block(name: &str, path: &str, inbound: bool) -> Result<(), String> {
     let rules = unsafe { policy()?.Rules() }.map_err(|e| e.to_string())?;
     let rule: INetFwRule = unsafe { CoCreateInstance(&NetFwRule, None, CLSCTX_INPROC_SERVER) }.map_err(|e| e.to_string())?;
     unsafe {
@@ -216,7 +216,7 @@ pub fn apply(state: &CoreState, rules: &[ShaperRuleSpec], dry_run: bool) -> Resu
                             revert: RevertOp::FirewallRule { name: name.clone() },
                         })
                         .map_err(|e| err(ErrorCode::Internal, e.to_string()))?;
-                        match add_block(&name, path, inbound) {
+                        match state.platform.firewall_add_block(&name, path, inbound) {
                             Ok(()) => changes.push(format!("Blocked {} {}", r.exe, if inbound { "inbound" } else { "outbound" })),
                             Err(e) => {
                                 let _ = j.forget(&id);
@@ -242,7 +242,7 @@ pub fn apply(state: &CoreState, rules: &[ShaperRuleSpec], dry_run: bool) -> Resu
                     revert: RevertOp::QosPolicy { exe: r.exe.clone() },
                 })
                 .map_err(|e| err(ErrorCode::Internal, e.to_string()))?;
-                match add_qos(&r.exe, up) {
+                match state.platform.qos_add(&r.exe, up) {
                     Ok(()) => changes.push(format!("Limited {} upload to {up} kbps", r.exe)),
                     Err(e) => {
                         let _ = j.forget(&id);
@@ -263,7 +263,7 @@ pub fn apply(state: &CoreState, rules: &[ShaperRuleSpec], dry_run: bool) -> Resu
 pub fn restore(state: &CoreState) -> u32 {
     let mut j = state.journal.lock().unwrap_or_else(|p| p.into_inner());
     let (ok, _) = j
-        .revert_where(&crate::journal::SystemReverter { dry_run: false }, |e| {
+        .revert_where(&state.reverter(), |e| {
             matches!(e.revert, RevertOp::FirewallRule { .. } | RevertOp::QosPolicy { .. })
         })
         .unwrap_or((0, 0));
@@ -299,6 +299,10 @@ mod tests {
     #[test]
     #[ignore]
     fn firewall_rule_round_trip() {
+        if !crate::platform::system_changes_allowed() {
+            eprintln!("skipped: changes the real firewall; set OTX_ALLOW_SYSTEM_CHANGES=1 (CI runners only)");
+            return;
+        }
         let name = "OTX.GNG: test rule (safe to delete)";
         add_block(name, r"C:\otx-gng-test\does-not-exist.exe", false).unwrap();
         assert!(rule_exists(name));

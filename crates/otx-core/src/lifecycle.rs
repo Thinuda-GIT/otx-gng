@@ -6,7 +6,6 @@
 //! Windows never restarts the Core and so start-up recovery would not run. Start-up recovery
 //! itself is `Journal::recover` in main.rs.
 
-use crate::journal::SystemReverter;
 use crate::state::CoreState;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -49,7 +48,7 @@ pub fn handle(state: &CoreState, ev: Event) -> u32 {
                 .journal
                 .lock()
                 .unwrap_or_else(|p| p.into_inner())
-                .recover(&SystemReverter { dry_run: state.dry_run })
+                .recover(&state.reverter())
                 .unwrap_or_else(|e| {
                     tracing::error!(error = %e, "could not save the journal while reverting");
                     0
@@ -148,7 +147,7 @@ mod tests {
         let (st, dir) = state_with(&[("s1", ChangeScope::Session), ("p1", ChangeScope::Persistent)], true);
         drop(st); // the Core dies without ending the session
         let mut j = Journal::open(dir.path()).unwrap();
-        assert_eq!(j.recover(&SystemReverter { dry_run: false }).unwrap(), 1);
+        assert_eq!(j.recover(&crate::journal::SystemReverter { dry_run: false }).unwrap(), 1);
         assert_eq!(j.entries().len(), 1);
     }
 }

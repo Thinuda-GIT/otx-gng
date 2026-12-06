@@ -132,43 +132,19 @@ pub trait Reverter {
     fn revert(&self, op: &RevertOp) -> Result<(), String>;
 }
 
-/// The real reverter.
+/// Reverter on the real Windows platform (start-up recovery and `otx-core revert-all`, where
+/// no `CoreState` exists yet). Everything else uses `CoreState::reverter()`.
 pub struct SystemReverter {
     pub dry_run: bool,
 }
 
 impl Reverter for SystemReverter {
     fn revert(&self, op: &RevertOp) -> Result<(), String> {
-        match op {
-            RevertOp::Marker { note } => {
-                tracing::info!(note, dry_run = self.dry_run, "revert marker");
-                Ok(())
-            }
-            _ if self.dry_run => {
-                tracing::info!(?op, "dry run: would revert");
-                Ok(())
-            }
-            RevertOp::ProcessPriority { target, level } => crate::process::revert_priority(*target, *level),
-            RevertOp::ProcessEfficiency { target, control, state } => crate::process::revert_efficiency(*target, *control, *state),
-            RevertOp::MemoryPriority { targets } => crate::ram::restore_memory_priority(targets),
-            RevertOp::Tweak { prev, .. } => otx_tweaks::revert(
-                &otx_tweaks::win::WinSys {
-                    scope: otx_tweaks::Scope::Machine,
-                },
-                prev,
-            ),
-            RevertOp::FirewallRule { name } => crate::shaper::remove_rule(name),
-            RevertOp::QosPolicy { exe } => crate::shaper::remove_qos(exe),
-            RevertOp::InterfaceMetric { luid, automatic, metric } => {
-                crate::netif::set(luid.parse().map_err(|_| "bad luid".to_string())?, *automatic, *metric)
-            }
-            RevertOp::Dns { adapter, v4, v6 } => {
-                crate::dns::set(adapter, false, v4)?;
-                let _ = crate::dns::set(adapter, true, v6);
-                crate::dns::flush_cache();
-                Ok(())
-            }
+        crate::platform::PlatformReverter {
+            platform: &crate::platform::Windows,
+            dry_run: self.dry_run,
         }
+        .revert(op)
     }
 }
 

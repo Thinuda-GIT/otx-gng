@@ -24,6 +24,8 @@ pub struct CoreState {
     sysinfo_cache: Mutex<Option<(Instant, SystemInfo)>>,
     /// The running Game Mode session, if any.
     pub session: Mutex<Option<crate::session::Active>>,
+    /// The system layer: real Windows, or a fake in tests.
+    pub platform: std::sync::Arc<dyn crate::platform::Platform>,
 }
 
 const SYSINFO_TTL: Duration = Duration::from_secs(30);
@@ -54,6 +56,22 @@ impl CoreState {
             journal: Mutex::new(journal),
             sysinfo_cache: Mutex::new(None),
             session: Mutex::new(None),
+            platform: std::sync::Arc::new(crate::platform::Windows),
+        }
+    }
+
+    /// Tests: run against a fake system layer.
+    #[cfg(test)]
+    pub fn with_platform(mut self, p: std::sync::Arc<dyn crate::platform::Platform>) -> Self {
+        self.platform = p;
+        self
+    }
+
+    /// Undo operations run on this state's platform, honouring dry run.
+    pub fn reverter(&self) -> crate::platform::PlatformReverter<'_> {
+        crate::platform::PlatformReverter {
+            platform: self.platform.as_ref(),
+            dry_run: self.dry_run,
         }
     }
 

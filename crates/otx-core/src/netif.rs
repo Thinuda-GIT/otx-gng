@@ -74,7 +74,7 @@ pub fn prefer(state: &CoreState, luid: &str, dry_run: bool) -> Result<Response, 
         .chain(others.iter().filter_map(|o| o.luid.parse().ok().map(|l| (l, o.name.clone(), 50))))
         .collect();
     for (l, name, metric) in plan {
-        let (auto, prev) = get(l).map_err(|e| err(ErrorCode::Internal, e))?;
+        let (auto, prev) = state.platform.metric_get(l).map_err(|e| err(ErrorCode::Internal, e))?;
         let id = crate::server::random_hex(8);
         j.record(Entry {
             id: id.clone(),
@@ -89,7 +89,7 @@ pub fn prefer(state: &CoreState, luid: &str, dry_run: bool) -> Result<Response, 
             },
         })
         .map_err(|e| err(ErrorCode::Internal, e.to_string()))?;
-        if let Err(e) = set(l, false, metric) {
+        if let Err(e) = state.platform.metric_set(l, false, metric) {
             let _ = j.forget(&id);
             return Err(err(ErrorCode::Internal, e));
         }
@@ -104,11 +104,9 @@ pub fn prefer(state: &CoreState, luid: &str, dry_run: bool) -> Result<Response, 
 /// Restores automatic metrics (removes the preference).
 pub fn unprefer(state: &CoreState) -> u32 {
     let mut j = state.journal.lock().unwrap_or_else(|p| p.into_inner());
-    j.revert_where(&crate::journal::SystemReverter { dry_run: false }, |e| {
-        matches!(e.revert, RevertOp::InterfaceMetric { .. })
-    })
-    .map(|(ok, _)| ok)
-    .unwrap_or(0)
+    j.revert_where(&state.reverter(), |e| matches!(e.revert, RevertOp::InterfaceMetric { .. }))
+        .map(|(ok, _)| ok)
+        .unwrap_or(0)
 }
 
 #[cfg(test)]

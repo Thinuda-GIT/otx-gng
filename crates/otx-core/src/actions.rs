@@ -1,6 +1,5 @@
 //! Request handlers for privileged actions and the change journal.
 
-use crate::journal::SystemReverter;
 use crate::process::{self, ActionError};
 use crate::server::random_hex;
 use crate::state::CoreState;
@@ -136,7 +135,7 @@ pub fn revert(state: &CoreState, id: Option<&str>) -> Result<Response, ActionErr
             message: "That change is no longer in the journal.".into(),
         });
     }
-    let r = SystemReverter { dry_run: state.dry_run };
+    let r = state.reverter();
     // "Revert everything" keeps repairs and user choices (they are reverted one by one, by choice).
     let pick = |e: &crate::journal::Entry| id.map_or(e.scope.reverted_by_default(), |i| e.id == i);
     let (ok, failed) = j.revert_where(&r, pick).map_err(journal_err)?;

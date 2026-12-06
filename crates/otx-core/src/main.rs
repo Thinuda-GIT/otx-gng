@@ -21,6 +21,7 @@ mod install;
 mod journal;
 mod lifecycle;
 mod netif;
+mod platform;
 mod process;
 mod ram;
 mod security;

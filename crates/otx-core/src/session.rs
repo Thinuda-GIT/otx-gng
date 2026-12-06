@@ -7,7 +7,7 @@
 //! The watchdog polls the process list every 2 s instead of holding a handle to the game, so the
 //! game process is never opened just to wait on it.
 
-use crate::journal::{Entry, RevertOp, SystemReverter};
+use crate::journal::{Entry, RevertOp};
 use crate::process::{self, ActionError};
 use crate::state::CoreState;
 use otx_protocol::{ErrorCode, PriorityLevel, ProcessRef, RamMethod, Response, SessionProfile, SessionReport, SessionStep, StepStatus};
@@ -274,7 +274,7 @@ pub fn end(state: &CoreState) -> u32 {
     };
     let mut j = state.journal.lock().unwrap_or_else(|p| p.into_inner());
     let (ok, failed) = j
-        .revert_where(&SystemReverter { dry_run: false }, |e| active.entries.contains(&e.id))
+        .revert_where(&state.reverter(), |e| active.entries.contains(&e.id))
         .unwrap_or((0, 0));
     if failed > 0 {
         tracing::warn!(failed, "some session changes could not be reverted; kept for retry");

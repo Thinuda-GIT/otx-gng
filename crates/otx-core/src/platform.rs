@@ -1,0 +1,477 @@
+//! System layer (MASTER_PROMPT Step 1.1): every OS side effect the Core makes goes through
+//! `Platform`, which has a real Windows implementation (`Windows`) and an in-memory fake
+//! (`fake::FakePlatform`) for tests. Tweak operations (registry, services, power plans, SPI)
+//! use the `otx_tweaks::Sys` trait, which `Platform::with_tweaks` exposes.
+//!
+//! Display settings, BCD, WLAN, WMI and scheduled tasks get their methods with the features
+//! that need them (PC Checkup, Network 2.0); none of those features exist yet.
+
+use crate::journal::{RevertOp, Reverter};
+use otx_protocol::{PriorityLevel, ProcessRef};
+
+/// Tests that change the real system (firewall rules, services…) refuse to run unless
+/// `OTX_ALLOW_SYSTEM_CHANGES=1`. CI's disposable runners set it; local runs never do (rule 2.6).
+#[cfg(test)]
+pub fn system_changes_allowed() -> bool {
+    std::env::var("OTX_ALLOW_SYSTEM_CHANGES").as_deref() == Ok("1")
+}
+
+/// Outcome of a System Restore request, reported honestly (Step 1.10).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum RestorePoint {
+    Created,
+    /// System Protection is off for the system drive.
+    ProtectionOff,
+    /// Windows refused because a restore point was created recently (frequency limit).
+    TooSoon,
+    Failed(String),
+}
+
+pub trait Platform: Send + Sync {
+    // Processes (a process that has exited counts as reverted).
+    fn set_priority(&self, t: ProcessRef, level: PriorityLevel) -> Result<(), String>;
+    fn set_throttling(&self, t: ProcessRef, control: u32, state: u32) -> Result<(), String>;
+    fn set_memory_priorities(&self, targets: &[(ProcessRef, u32)]) -> Result<(), String>;
+    // Tweaks (registry, services, power, SPI) through the engine's Sys trait.
+    fn with_tweaks(&self, f: &mut dyn FnMut(&dyn otx_tweaks::Sys) -> Result<(), String>) -> Result<(), String>;
+    // Firewall and QoS (always in the OTX.GNG rule group / key).
+    fn firewall_add_block(&self, name: &str, path: &str, inbound: bool) -> Result<(), String>;
+    fn firewall_remove(&self, name: &str) -> Result<(), String>;
+    fn qos_add(&self, exe: &str, up_kbps: u32) -> Result<(), String>;
+    fn qos_remove(&self, exe: &str) -> Result<(), String>;
+    // DNS and interface metrics.
+    fn dns_get(&self, adapter: &str, ipv6: bool) -> Result<String, String>;
+    fn dns_set(&self, adapter: &str, ipv6: bool, servers: &str) -> Result<(), String>;
+    fn dns_flush(&self) -> bool;
+    fn metric_get(&self, luid: u64) -> Result<(bool, u32), String>;
+    fn metric_set(&self, luid: u64, automatic: bool, metric: u32) -> Result<(), String>;
+    // System Restore.
+    fn restore_point(&self, description: &str) -> RestorePoint;
+}
+
+/// The real Windows implementation.
+pub struct Windows;
+
+impl Platform for Windows {
+    fn set_priority(&self, t: ProcessRef, level: PriorityLevel) -> Result<(), String> {
+        crate::process::revert_priority(t, level)
+    }
+    fn set_throttling(&self, t: ProcessRef, control: u32, state: u32) -> Result<(), String> {
+        crate::process::revert_efficiency(t, control, state)
+    }
+    fn set_memory_priorities(&self, targets: &[(ProcessRef, u32)]) -> Result<(), String> {
+        crate::ram::restore_memory_priority(targets)
+    }
+    fn with_tweaks(&self, f: &mut dyn FnMut(&dyn otx_tweaks::Sys) -> Result<(), String>) -> Result<(), String> {
+        f(&otx_tweaks::win::WinSys {
+            scope: otx_tweaks::Scope::Machine,
+        })
+    }
+    fn firewall_add_block(&self, name: &str, path: &str, inbound: bool) -> Result<(), String> {
+        crate::shaper::add_block(name, path, inbound)
+    }
+    fn firewall_remove(&self, name: &str) -> Result<(), String> {
+        crate::shaper::remove_rule(name)
+    }
+    fn qos_add(&self, exe: &str, up_kbps: u32) -> Result<(), String> {
+        crate::shaper::add_qos(exe, up_kbps)
+    }
+    fn qos_remove(&self, exe: &str) -> Result<(), String> {
+        crate::shaper::remove_qos(exe)
+    }
+    fn dns_get(&self, adapter: &str, ipv6: bool) -> Result<String, String> {
+        crate::dns::get(adapter, ipv6)
+    }
+    fn dns_set(&self, adapter: &str, ipv6: bool, servers: &str) -> Result<(), String> {
+        crate::dns::set(adapter, ipv6, servers)
+    }
+    fn dns_flush(&self) -> bool {
+        crate::dns::flush_cache()
+    }
+    fn metric_get(&self, luid: u64) -> Result<(bool, u32), String> {
+        crate::netif::get(luid)
+    }
+    fn metric_set(&self, luid: u64, automatic: bool, metric: u32) -> Result<(), String> {
+        crate::netif::set(luid, automatic, metric)
+    }
+    fn restore_point(&self, description: &str) -> RestorePoint {
+        crate::boost::create_restore_point(description)
+    }
+}
+
+/// Executes journal undo operations on a platform.
+pub struct PlatformReverter<'a> {
+    pub platform: &'a dyn Platform,
+    pub dry_run: bool,
+}
+
+impl Reverter for PlatformReverter<'_> {
+    fn revert(&self, op: &RevertOp) -> Result<(), String> {
+        let p = self.platform;
+        match op {
+            RevertOp::Marker { note } => {
+                tracing::info!(note, dry_run = self.dry_run, "revert marker");
+                Ok(())
+            }
+            _ if self.dry_run => {
+                tracing::info!(?op, "dry run: would revert");
+                Ok(())
+            }
+            RevertOp::ProcessPriority { target, level } => p.set_priority(*target, *level),
+            RevertOp::ProcessEfficiency { target, control, state } => p.set_throttling(*target, *control, *state),
+            RevertOp::MemoryPriority { targets } => p.set_memory_priorities(targets),
+            RevertOp::Tweak { prev, .. } => p.with_tweaks(&mut |sys| otx_tweaks::revert(sys, prev)),
+            RevertOp::FirewallRule { name } => p.firewall_remove(name),
+            RevertOp::QosPolicy { exe } => p.qos_remove(exe),
+            RevertOp::InterfaceMetric { luid, automatic, metric } => {
+                p.metric_set(luid.parse().map_err(|_| "bad luid".to_string())?, *automatic, *metric)
+            }
+            RevertOp::Dns { adapter, v4, v6 } => {
+                p.dns_set(adapter, false, v4)?;
+                let _ = p.dns_set(adapter, true, v6);
+                p.dns_flush();
+                Ok(())
+            }
+        }
+    }
+}
+
+#[cfg(test)]
+pub mod fake {
+    //! In-memory system for tests. Every method records into plain maps; nothing touches Windows.
+    use super::*;
+    use std::collections::{BTreeMap, BTreeSet};
+    use std::sync::Mutex;
+
+    #[derive(Default, Debug, Clone, PartialEq)]
+    pub struct FakeState {
+        pub priority: BTreeMap<u32, PriorityLevel>,
+        pub throttling: BTreeMap<u32, (u32, u32)>,
+        pub mem_priority: BTreeMap<u32, u32>,
+        pub firewall: BTreeMap<String, (String, bool)>,
+        pub qos: BTreeMap<String, u32>,
+        pub dns: BTreeMap<(String, bool), String>,
+        pub metrics: BTreeMap<u64, (bool, u32)>,
+        pub restore_points: Vec<String>,
+        pub dns_flushes: u32,
+        /// Operations whose name contains this text fail.
+        pub fail_on: BTreeSet<String>,
+    }
+
+    pub struct FakePlatform {
+        pub state: Mutex<FakeState>,
+        pub tweaks: Mutex<TweakStore>,
+        pub next_restore_point: Mutex<RestorePoint>,
+    }
+
+    /// Owned copy of the tweak fake's data so it can live behind a Mutex (FakeSys uses RefCell).
+    #[derive(Default)]
+    pub struct TweakStore(pub Option<otx_tweaks::fake::FakeSys>);
+    // SAFETY: only ever accessed while holding the Mutex.
+    unsafe impl Send for TweakStore {}
+
+    impl Default for FakePlatform {
+        fn default() -> Self {
+            Self {
+                state: Mutex::default(),
+                tweaks: Mutex::new(TweakStore(Some(otx_tweaks::fake::FakeSys::new(otx_tweaks::Scope::Machine)))),
+                next_restore_point: Mutex::new(RestorePoint::Created),
+            }
+        }
+    }
+
+    impl FakePlatform {
+        pub fn snapshot(&self) -> FakeState {
+            let mut s = self.state.lock().unwrap().clone();
+            s.restore_points.clear();
+            s.dns_flushes = 0;
+            s
+        }
+        fn guard(&self, op: &str) -> Result<std::sync::MutexGuard<'_, FakeState>, String> {
+            let s = self.state.lock().unwrap();
+            if s.fail_on.iter().any(|f| op.contains(f.as_str())) {
+                return Err(format!("injected failure: {op}"));
+            }
+            Ok(s)
+        }
+    }
+
+    impl Platform for FakePlatform {
+        fn set_priority(&self, t: ProcessRef, level: PriorityLevel) -> Result<(), String> {
+            self.guard("priority")?.priority.insert(t.pid, level);
+            Ok(())
+        }
+        fn set_throttling(&self, t: ProcessRef, control: u32, state: u32) -> Result<(), String> {
+            self.guard("throttling")?.throttling.insert(t.pid, (control, state));
+            Ok(())
+        }
+        fn set_memory_priorities(&self, targets: &[(ProcessRef, u32)]) -> Result<(), String> {
+            let mut s = self.guard("memory")?;
+            for (t, p) in targets {
+                s.mem_priority.insert(t.pid, *p);
+            }
+            Ok(())
+        }
+        fn with_tweaks(&self, f: &mut dyn FnMut(&dyn otx_tweaks::Sys) -> Result<(), String>) -> Result<(), String> {
+            let g = self.tweaks.lock().unwrap();
+            f(g.0.as_ref().unwrap())
+        }
+        fn firewall_add_block(&self, name: &str, path: &str, inbound: bool) -> Result<(), String> {
+            self.guard("firewall_add")?.firewall.insert(name.into(), (path.into(), inbound));
+            Ok(())
+        }
+        fn firewall_remove(&self, name: &str) -> Result<(), String> {
+            self.guard("firewall_remove")?.firewall.remove(name);
+            Ok(())
+        }
+        fn qos_add(&self, exe: &str, up_kbps: u32) -> Result<(), String> {
+            self.guard("qos_add")?.qos.insert(exe.into(), up_kbps);
+            Ok(())
+        }
+        fn qos_remove(&self, exe: &str) -> Result<(), String> {
+            self.guard("qos_remove")?.qos.remove(exe);
+            Ok(())
+        }
+        fn dns_get(&self, adapter: &str, ipv6: bool) -> Result<String, String> {
+            Ok(self.guard("dns_get")?.dns.get(&(adapter.into(), ipv6)).cloned().unwrap_or_default())
+        }
+        fn dns_set(&self, adapter: &str, ipv6: bool, servers: &str) -> Result<(), String> {
+            let mut s = self.guard(if ipv6 { "dns_set_v6" } else { "dns_set_v4" })?;
+            if servers.is_empty() {
+                s.dns.remove(&(adapter.into(), ipv6));
+            } else {
+                s.dns.insert((adapter.into(), ipv6), servers.into());
+            }
+            Ok(())
+        }
+        fn dns_flush(&self) -> bool {
+            self.state.lock().unwrap().dns_flushes += 1;
+            true
+        }
+        fn metric_get(&self, luid: u64) -> Result<(bool, u32), String> {
+            Ok(*self.guard("metric_get")?.metrics.get(&luid).unwrap_or(&(true, 25)))
+        }
+        fn metric_set(&self, luid: u64, automatic: bool, metric: u32) -> Result<(), String> {
+            let mut s = self.guard("metric_set")?;
+            if automatic {
+                s.metrics.remove(&luid);
+            } else {
+                s.metrics.insert(luid, (false, metric));
+            }
+            Ok(())
+        }
+        fn restore_point(&self, description: &str) -> RestorePoint {
+            let r = self.next_restore_point.lock().unwrap().clone();
+            if r == RestorePoint::Created {
+                self.state.lock().unwrap().restore_points.push(description.into());
+            }
+            r
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::fake::FakePlatform;
+    use super::*;
+
+    fn r(pid: u32) -> ProcessRef {
+        ProcessRef { pid, create_time: 1 }
+    }
+
+    /// Every RevertOp variant undoes exactly what it describes on the fake system.
+    #[test]
+    fn every_revert_op_restores_the_fake_system() {
+        let p = FakePlatform::default();
+        let rev = PlatformReverter {
+            platform: &p,
+            dry_run: false,
+        };
+        p.set_priority(r(10), PriorityLevel::High).unwrap();
+        p.firewall_add_block("OTX.GNG x out", r"C:\x.exe", false).unwrap();
+        p.qos_add("x.exe", 500).unwrap();
+        p.dns_set("{A}", false, "1.1.1.1").unwrap();
+        p.metric_set(7, false, 5).unwrap();
+        let ops = [
+            RevertOp::ProcessPriority {
+                target: r(10),
+                level: PriorityLevel::Normal,
+            },
+            RevertOp::ProcessEfficiency {
+                target: r(10),
+                control: 0,
+                state: 0,
+            },
+            RevertOp::MemoryPriority { targets: vec![(r(11), 5)] },
+            RevertOp::FirewallRule {
+                name: "OTX.GNG x out".into(),
+            },
+            RevertOp::QosPolicy { exe: "x.exe".into() },
+            RevertOp::Dns {
+                adapter: "{A}".into(),
+                v4: String::new(),
+                v6: String::new(),
+            },
+            RevertOp::InterfaceMetric {
+                luid: "7".into(),
+                automatic: true,
+                metric: 0,
+            },
+        ];
+        for op in &ops {
+            rev.revert(op).unwrap();
+        }
+        let s = p.snapshot();
+        assert_eq!(s.priority[&10], PriorityLevel::Normal);
+        assert_eq!(s.throttling[&10], (0, 0));
+        assert_eq!(s.mem_priority[&11], 5);
+        assert!(s.firewall.is_empty() && s.qos.is_empty() && s.dns.is_empty() && s.metrics.is_empty());
+        assert_eq!(p.state.lock().unwrap().dns_flushes, 1);
+    }
+
+    #[test]
+    fn dry_run_reverter_changes_nothing() {
+        let p = FakePlatform::default();
+        p.qos_add("x.exe", 500).unwrap();
+        let before = p.snapshot();
+        PlatformReverter {
+            platform: &p,
+            dry_run: true,
+        }
+        .revert(&RevertOp::QosPolicy { exe: "x.exe".into() })
+        .unwrap();
+        assert_eq!(p.snapshot(), before);
+    }
+
+    #[test]
+    fn tweak_reverts_run_on_the_fake_tweak_system() {
+        let p = FakePlatform::default();
+        let m = otx_tweaks::find("fg-boost").unwrap();
+        let mut prev = Vec::new();
+        p.with_tweaks(&mut |sys| {
+            prev = otx_tweaks::apply(&m, sys, false)?.prev;
+            Ok(())
+        })
+        .unwrap();
+        PlatformReverter {
+            platform: &p,
+            dry_run: false,
+        }
+        .revert(&RevertOp::Tweak {
+            id: m.id.clone(),
+            prev: prev.clone(),
+        })
+        .unwrap();
+        p.with_tweaks(&mut |sys| {
+            assert_eq!(otx_tweaks::check(&m, sys).state, otx_tweaks::State::NotApplied);
+            Ok(())
+        })
+        .unwrap();
+    }
+
+    // ----- Whole feature flows on the fake system layer ----------------------------------------
+
+    use crate::state::CoreState;
+    use otx_protocol::{CoreMode, Response, ShaperAction, ShaperRuleSpec};
+    use std::sync::Arc;
+
+    fn fake_state() -> (CoreState, Arc<FakePlatform>, tempfile::TempDir) {
+        let dir = tempfile::tempdir().unwrap();
+        let j = crate::journal::Journal::open(dir.path()).unwrap();
+        let p = Arc::new(FakePlatform::default());
+        let st = CoreState::new(
+            CoreMode::Console,
+            true,
+            false,
+            false,
+            false,
+            Default::default(),
+            dir.path().into(),
+            0,
+            j,
+        )
+        .with_platform(p.clone());
+        (st, p, dir)
+    }
+
+    #[test]
+    fn tweak_apply_and_revert_through_the_core_on_the_fake() {
+        let (st, p, _d) = fake_state();
+        *p.next_restore_point.lock().unwrap() = RestorePoint::ProtectionOff;
+        let Response::Action(a) = crate::boost::set_tweak(&st, "fg-boost", true, false).unwrap() else {
+            panic!()
+        };
+        assert!(a.changes.iter().any(|c| c.contains("System Protection is off")), "{:?}", a.changes);
+        assert_eq!(st.journal.lock().unwrap().entries().len(), 1);
+        let Response::Tweaks(list) = crate::boost::list_tweaks(&st) else {
+            panic!()
+        };
+        let fg = list.iter().find(|t| t.id == "fg-boost").unwrap();
+        assert!(fg.by_otx && fg.state == otx_protocol::TweakState::Applied);
+        crate::boost::set_tweak(&st, "fg-boost", false, false).unwrap();
+        assert!(st.journal.lock().unwrap().entries().is_empty());
+        p.with_tweaks(&mut |sys| {
+            assert_eq!(
+                otx_tweaks::check(&otx_tweaks::find("fg-boost").unwrap(), sys).state,
+                otx_tweaks::State::NotApplied
+            );
+            Ok(())
+        })
+        .unwrap();
+    }
+
+    #[test]
+    fn restore_point_outcomes_are_reported_honestly() {
+        use crate::boost::restore_point_message as msg;
+        assert_eq!(msg(&RestorePoint::Created), "System Restore point created");
+        for r in [RestorePoint::ProtectionOff, RestorePoint::TooSoon, RestorePoint::Failed("x".into())] {
+            assert!(msg(&r).contains("journal still records this change"), "{r:?}");
+        }
+        assert!(msg(&RestorePoint::TooSoon).contains("24 hours"));
+        // A second change the same day does not ask Windows again.
+        let (st, p, _d) = fake_state();
+        crate::boost::set_tweak(&st, "fg-boost", true, false).unwrap();
+        let Response::Action(a) = crate::boost::set_tweak(&st, "mmcss-games", true, false).unwrap() else {
+            panic!()
+        };
+        assert_eq!(p.state.lock().unwrap().restore_points.len(), 1);
+        assert!(a.changes.iter().any(|c| c.contains("24 hours")));
+    }
+
+    #[test]
+    fn dns_keeps_the_oldest_original_and_reverts_to_it() {
+        let Some(adapter) = otx_sysinfo::primary_adapter_guid() else {
+            return;
+        }; // read-only lookup
+        let (st, p, _d) = fake_state();
+        p.dns_set(&adapter, false, "192.168.1.1").unwrap();
+        crate::boost::set_dns(&st, &["1.1.1.1".into()], false).unwrap();
+        crate::boost::set_dns(&st, &["8.8.8.8".into()], false).unwrap();
+        assert_eq!(p.dns_get(&adapter, false).unwrap(), "8.8.8.8");
+        assert_eq!(st.journal.lock().unwrap().entries().len(), 1, "one DNS entry, holding the original");
+        let id = st.journal.lock().unwrap().entries()[0].id.clone();
+        crate::actions::revert(&st, Some(&id)).unwrap();
+        assert_eq!(p.dns_get(&adapter, false).unwrap(), "192.168.1.1");
+    }
+
+    #[test]
+    fn shaper_rules_are_journaled_and_restore_removes_them() {
+        // Block this test binary itself: it is running, so its full path is found.
+        let exe = std::env::current_exe().unwrap().file_name().unwrap().to_string_lossy().to_string();
+        let (st, p, _d) = fake_state();
+        let rules = [ShaperRuleSpec {
+            exe: exe.clone(),
+            action: ShaperAction::Block,
+            up_kbps: None,
+        }];
+        crate::shaper::apply(&st, &rules, false).unwrap();
+        assert_eq!(p.snapshot().firewall.len(), 2, "outbound and inbound");
+        assert_eq!(st.journal.lock().unwrap().entries().len(), 2);
+        assert_eq!(crate::shaper::restore(&st), 2);
+        assert!(p.snapshot().firewall.is_empty());
+        // A failed rule is not left in the journal.
+        p.state.lock().unwrap().fail_on.insert("firewall_add".into());
+        crate::shaper::apply(&st, &rules, false).unwrap();
+        assert!(st.journal.lock().unwrap().entries().is_empty());
+    }
+}

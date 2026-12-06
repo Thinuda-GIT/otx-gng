@@ -6,10 +6,13 @@ OTX.GNG never promises FPS gains. Each tweak explains what it changes and how to
 
 | Tweak | Category | Risk | Evidence | Status | Restart |
 |---|---|---|---|---|---|
+| [Unreal Engine config tuner](#ue-config) | Game | Advanced | Experimental | Held back | None |
+| [High-performance GPU for games](#gpu-pref) | Game | Safe | Documented | Works | None |
 | [Hardware-accelerated GPU scheduling](#hags) | Input | Moderate | Community-reported | Works | Reboot |
 | [Faster key repeat](#key-repeat) | Input | Safe | Documented | Works | None |
 | [Turn off third-party performance counters](#perf-counters) | System | Advanced | Experimental | Held back | None |
 | [Foreground priority boost](#fg-boost) | System | Safe | Community-reported | Works | None |
+| [Lower priority for background apps](#bg-priority) | System | Safe | Documented | Works | None |
 | [Network adapter power saving off](#nic-power) | Network | Safe | Documented | Works | Reboot |
 | [Background game capture off](#game-dvr) | Game | Safe | Documented | Works | None |
 | [Keep all CPU cores awake](#core-unpark) | Power | Moderate | Community-reported | Works | None |
@@ -23,9 +26,38 @@ OTX.GNG never promises FPS gains. Each tweak explains what it changes and how to
 | [Faster TCP acknowledgements](#nagle) | Network | Moderate | Experimental | Works | Reboot |
 | [Multimedia scheduler Games profile](#mmcss-games) | Game | Moderate | Experimental | Works | None |
 | [Timer resolution](#timer-res) | System | Advanced | Experimental | Held back | None |
-| [High-performance GPU for games](#gpu-pref) | Game | Safe | Documented | Works | None |
-| [Unreal Engine config tuner](#ue-config) | Game | Advanced | Experimental | Held back | None |
-| [Lower priority for background apps](#bg-priority) | System | Safe | Documented | Works | None |
+
+## Unreal Engine config tuner <a id="ue-config"></a>
+
+Would edit a game's Engine.ini. Held back: OTX.GNG never modifies game files.
+
+- **Problem it solves:** Unreal Engine games ship conservative streaming settings.
+- **Mechanism:** Would edit the game's Engine.ini in the user profile. ([documentation](https://dev.epicgames.com/documentation/en-us/unreal-engine/configuration-files-in-unreal-engine))
+  - `%LOCALAPPDATA%\<Game>\Saved\Config\Windows\Engine.ini`
+- **Helps when:** Unreal Engine games with streaming stutter
+- **Does not help when:** Games whose rules forbid config edits; most anti-cheat games
+- **Risk:** Advanced — side effects: Can break a game or violate its rules
+- **Evidence:** Experimental — sources: https://dev.epicgames.com/documentation/en-us/unreal-engine/configuration-files-in-unreal-engine
+- **Success metric:** FPS and smoothness — 1% low FPS. Test plan: Benchmark Lab A/B: 5 runs off vs 5 runs on, same scene; compare 1% low FPS and frame-time variance (Mann-Whitney U).
+- **Scope:** Persistent · **Restart:** None · **Applied from:** Game profile
+- **Preconditions:** Windows 10 22H2 or Windows 11
+- **Status:** Held back — Held back: OTX.GNG never modifies game files or game config files (safety rule 3.1.2).
+
+## High-performance GPU for games <a id="gpu-pref"></a>
+
+Runs a game on the discrete GPU on laptops with two GPUs.
+
+- **Problem it solves:** A game runs on the integrated GPU.
+- **Mechanism:** Sets the per-app GPU preference Windows uses for that game. ([documentation](https://learn.microsoft.com/en-us/windows/win32/api/dxgi1_6/ne-dxgi1_6-dxgi_gpu_preference))
+  - `HKCU\Software\Microsoft\DirectX\UserGpuPreferences\<game exe> = GpuPreference=2;`
+- **Helps when:** Laptops with an integrated and a discrete GPU
+- **Does not help when:** PCs with one GPU
+- **Risk:** Safe — side effects: More power use on laptops
+- **Evidence:** Documented — sources: https://learn.microsoft.com/en-us/windows/win32/api/dxgi1_6/ne-dxgi1_6-dxgi_gpu_preference
+- **Success metric:** FPS and smoothness — Average FPS. Test plan: Benchmark Lab A/B: 5 runs off vs 5 runs on, same scene; compare 1% low FPS and frame-time variance (Mann-Whitney U).
+- **Scope:** Persistent · **Restart:** None · **Applied from:** Game profile
+- **Preconditions:** Windows 10 22H2 or Windows 11
+- **Status:** Works — Applied per game: set it in each game's profile in the Library.
 
 ## Hardware-accelerated GPU scheduling <a id="hags"></a>
 
@@ -92,6 +124,22 @@ Gives the app in focus (your game) longer CPU time slices than background apps.
 - **Scope:** Persistent · **Restart:** None · **Applied from:** PC Boost
 - **Preconditions:** Windows 10 22H2 or Windows 11
 - **Status:** Works
+
+## Lower priority for background apps <a id="bg-priority"></a>
+
+During game sessions, background apps run at Below Normal priority in efficiency mode. Undone when the game closes.
+
+- **Problem it solves:** Background apps compete with the game for CPU time.
+- **Mechanism:** Sets Below Normal priority and EcoQoS on background apps for the length of a game session. ([documentation](https://learn.microsoft.com/en-us/windows/win32/api/processthreadsapi/nf-processthreadsapi-setpriorityclass))
+  - `SetPriorityClass(BELOW_NORMAL) and EcoQoS power throttling on non-protected background apps (session only)`
+- **Helps when:** CPU-limited games with busy background apps
+- **Does not help when:** GPU-limited games
+- **Risk:** Safe — side effects: Background downloads and encodes run slower during play
+- **Evidence:** Documented — sources: https://learn.microsoft.com/en-us/windows/win32/api/processthreadsapi/nf-processthreadsapi-setpriorityclass
+- **Success metric:** FPS and smoothness — 1% low FPS while background apps are busy. Test plan: Benchmark Lab A/B: 5 runs off vs 5 runs on, same scene; compare 1% low FPS and frame-time variance (Mann-Whitney U).
+- **Scope:** Session · **Restart:** None · **Applied from:** Game session
+- **Preconditions:** Windows 10 22H2 or Windows 11
+- **Status:** Works — Part of Game Mode: applied while a game runs and undone when it closes. Turn it on in a game's profile.
 
 ## Network adapter power saving off <a id="nic-power"></a>
 
@@ -303,51 +351,3 @@ Requests a finer system timer. Windows 10 2004+ and Windows 11 changed how this 
 - **Scope:** Session · **Restart:** None · **Applied from:** PC Boost
 - **Preconditions:** Windows 10 22H2 or Windows 11
 - **Status:** Held back — Hidden until a Benchmark Lab run on this PC shows a measurable gain. On Windows 11 the request has no effect on other apps unless an extra system setting is changed.
-
-## High-performance GPU for games <a id="gpu-pref"></a>
-
-Runs a game on the discrete GPU on laptops with two GPUs.
-
-- **Problem it solves:** A game runs on the integrated GPU.
-- **Mechanism:** Sets the per-app GPU preference Windows uses for that game. ([documentation](https://learn.microsoft.com/en-us/windows/win32/api/dxgi1_6/ne-dxgi1_6-dxgi_gpu_preference))
-  - `HKCU\Software\Microsoft\DirectX\UserGpuPreferences\<game exe> = GpuPreference=2;`
-- **Helps when:** Laptops with an integrated and a discrete GPU
-- **Does not help when:** PCs with one GPU
-- **Risk:** Safe — side effects: More power use on laptops
-- **Evidence:** Documented — sources: https://learn.microsoft.com/en-us/windows/win32/api/dxgi1_6/ne-dxgi1_6-dxgi_gpu_preference
-- **Success metric:** FPS and smoothness — Average FPS. Test plan: Benchmark Lab A/B: 5 runs off vs 5 runs on, same scene; compare 1% low FPS and frame-time variance (Mann-Whitney U).
-- **Scope:** Persistent · **Restart:** None · **Applied from:** Game profile
-- **Preconditions:** Windows 10 22H2 or Windows 11
-- **Status:** Works — Applied per game: set it in each game's profile in the Library.
-
-## Unreal Engine config tuner <a id="ue-config"></a>
-
-Would edit a game's Engine.ini. Held back: OTX.GNG never modifies game files.
-
-- **Problem it solves:** Unreal Engine games ship conservative streaming settings.
-- **Mechanism:** Would edit the game's Engine.ini in the user profile. ([documentation](https://dev.epicgames.com/documentation/en-us/unreal-engine/configuration-files-in-unreal-engine))
-  - `%LOCALAPPDATA%\<Game>\Saved\Config\Windows\Engine.ini`
-- **Helps when:** Unreal Engine games with streaming stutter
-- **Does not help when:** Games whose rules forbid config edits; most anti-cheat games
-- **Risk:** Advanced — side effects: Can break a game or violate its rules
-- **Evidence:** Experimental — sources: https://dev.epicgames.com/documentation/en-us/unreal-engine/configuration-files-in-unreal-engine
-- **Success metric:** FPS and smoothness — 1% low FPS. Test plan: Benchmark Lab A/B: 5 runs off vs 5 runs on, same scene; compare 1% low FPS and frame-time variance (Mann-Whitney U).
-- **Scope:** Persistent · **Restart:** None · **Applied from:** Game profile
-- **Preconditions:** Windows 10 22H2 or Windows 11
-- **Status:** Held back — Held back: OTX.GNG never modifies game files or game config files (safety rule 3.1.2).
-
-## Lower priority for background apps <a id="bg-priority"></a>
-
-During game sessions, background apps run at Below Normal priority in efficiency mode. Undone when the game closes.
-
-- **Problem it solves:** Background apps compete with the game for CPU time.
-- **Mechanism:** Sets Below Normal priority and EcoQoS on background apps for the length of a game session. ([documentation](https://learn.microsoft.com/en-us/windows/win32/api/processthreadsapi/nf-processthreadsapi-setpriorityclass))
-  - `SetPriorityClass(BELOW_NORMAL) and EcoQoS power throttling on non-protected background apps (session only)`
-- **Helps when:** CPU-limited games with busy background apps
-- **Does not help when:** GPU-limited games
-- **Risk:** Safe — side effects: Background downloads and encodes run slower during play
-- **Evidence:** Documented — sources: https://learn.microsoft.com/en-us/windows/win32/api/processthreadsapi/nf-processthreadsapi-setpriorityclass
-- **Success metric:** FPS and smoothness — 1% low FPS while background apps are busy. Test plan: Benchmark Lab A/B: 5 runs off vs 5 runs on, same scene; compare 1% low FPS and frame-time variance (Mann-Whitney U).
-- **Scope:** Session · **Restart:** None · **Applied from:** Game session
-- **Preconditions:** Windows 10 22H2 or Windows 11
-- **Status:** Works — Part of Game Mode: applied while a game runs and undone when it closes. Turn it on in a game's profile.
