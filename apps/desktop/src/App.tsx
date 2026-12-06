@@ -35,6 +35,9 @@ const pages: Record<PageId, React.LazyExoticComponent<() => React.JSX.Element> |
   benchmark: lazy(() => import("./pages/BenchmarkLab").then((m) => ({ default: m.BenchmarkLab }))),
 };
 
+/** Ambient animations pause after this long without input (Part 8: UI CPU visible and idle ≤ 2%). */
+export const IDLE_MS = 15_000;
+
 export default function App() {
   const s = useSettings();
   const page = useUi((x) => x.page);
@@ -43,8 +46,9 @@ export default function App() {
   const system = useLive((x) => x.system);
   // Real adapters (Core or local detection) beat the WebGL renderer guess.
   const gpuTier = system && system.source !== "mock" && system.info.gpus.length > 0 ? tierFromGpus(system.info.gpus) : webglTier;
-  // Rounded so App re-renders only when the backdrop load visibly changes, not on every sample.
-  const load = useLive((x) => (x.latest ? Math.round(Math.max(x.latest.cpu, x.latest.gpu.d3)) / 100 : 0));
+  // In 10% steps: every change repaints the full-window orbs and re-blurs every glass panel, so a
+  // per-percent value kept the GPU busy all the time while idle (Step 2 measurement).
+  const load = useLive((x) => (x.latest ? Math.round(Math.max(x.latest.cpu, x.latest.gpu.d3) / 10) / 10 : 0));
   const live = useLive.getState();
   const [splash, setSplash] = useState(true);
   const [focused, setFocused] = useState(() => document.hasFocus());
@@ -113,6 +117,23 @@ export default function App() {
     setRootAttr("data-glass", glass);
     live.setGlass(glass);
   }, [glass, live]);
+  // Idle: no pointer or keyboard input for IDLE_MS → ambient animations pause until the next input.
+  useEffect(() => {
+    let timer = 0;
+    const wake = () => {
+      setRootAttr("data-idle", null);
+      clearTimeout(timer);
+      timer = window.setTimeout(() => setRootAttr("data-idle", ""), IDLE_MS);
+    };
+    wake();
+    const events = ["pointermove", "pointerdown", "keydown", "wheel"] as const;
+    events.forEach((e) => window.addEventListener(e, wake, { passive: true }));
+    return () => {
+      clearTimeout(timer);
+      events.forEach((e) => window.removeEventListener(e, wake));
+    };
+  }, []);
+
   useEffect(() => {
     setRootAttr("data-paused", paused ? "" : null);
     live.setPaused(paused);

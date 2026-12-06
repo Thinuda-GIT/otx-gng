@@ -58,3 +58,11 @@ Format: date · decision · why · alternatives considered.
   provider needs elevation, and game detection runs in the unprivileged app so it keeps working without the
   Core. v0.2.0 measured 0.000% Core CPU idle and the app's 5 s poll is far below the 0.5% budget.
 - **Alternatives:** move detection into the Core with an ETW session (revisit if Part 8 budgets are missed).
+
+## 2026-12-06 — D-v3-07: The glass look must get cheaper in Step 3
+- **Finding:** measured on this PC, the v0.3 window idles at 518 MB private (GPU process 385 MB) and 3.3% of one
+  core after the idle-redraw fixes; glass Off gives 397 MB and 2.15%. Budgets are 150 MB and 2%.
+- **Decision:** Neon Glass 2.0 (Step 3) uses at most a few blurred layers (app shell and modal), smaller blur radii
+  and no SVG lens filter on lists and cards (solid translucent fills instead), and the idle pause stays. The
+  first-run wizard's full-screen backdrop blur is also replaced. Step 3 re-measures with the PERF.md method.
+- **Alternatives:** drop glass entirely (loses the look Thinuda asked for); accept the miss (breaks Part 8).

@@ -109,12 +109,9 @@
   background-size: 64px 64px;
   -webkit-mask-image: linear-gradient(to top, #000 0%, rgb(0 0 0 / 0.55) 45%, transparent 92%);
   mask-image: linear-gradient(to top, #000 0%, rgb(0 0 0 / 0.55) 45%, transparent 92%);
-  animation: otx-floor 5s linear infinite;
-  will-change: background-position;
+  /* Static on purpose (Step 2): animating background-position repaints this full-width layer every
+     frame and makes every glass panel above it re-blur — measured at >1 core of GPU time while idle. */
   opacity: 0.55;
-}
-@keyframes otx-floor {
-  to { background-position: 0 64px, 0 0; }
 }
 /* Horizon glow where the floor meets the "sky" */
 .otx-horizon {
@@ -130,8 +127,8 @@
 .otx-scanlines {
   position: absolute;
   inset: 0;
-  background: repeating-linear-gradient(to bottom, rgb(255 255 255 / 0.028) 0 1px, transparent 1px 3px);
-  mix-blend-mode: overlay;
+  /* No mix-blend-mode: a blended full-window layer stops Chromium caching what lies behind the glass. */
+  background: repeating-linear-gradient(to bottom, rgb(255 255 255 / 0.018) 0 1px, transparent 1px 3px);
 }
 .otx-sweep {
   position: absolute;

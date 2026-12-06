@@ -5,14 +5,14 @@ development PC. "Private" = private bytes summed over `otx-gng.exe` and all of i
 
 | Metric | Target | Before (v0.2.0) | After Step 2 | After Step 19 |
 |---|---|---|---|---|
-| Window open on Home, idle — private memory (app + WebView2) | ≤ 150 MB | 164 MB (369 MB working set) ¹ | | |
-| Tray mode | ≤ 6 MB | 5 MB private, 26 MB working set, 1 process ¹ | | |
+| Window open on Home, idle — private memory (app + WebView2) | ≤ 150 MB | 164 MB (369 MB working set) ¹ | **518 MB** (712 MB working set; GPU process 385 MB) ³ — missed; 397 MB with glass Off | |
+| Tray mode | ≤ 6 MB | 5 MB private, 26 MB working set, 1 process ¹ | 5.7 MB private, 28.7 MB working set, 1 process ³ (12.8 MB after the window had been open) | |
 | Core CPU idle (no window, no game) | ≤ 0.5% of one core (5-min avg) | 0.000% of one core over 60 s ² | | |
 | Core memory idle | (report) | 6.1 MB private, 13.0 MB working set ² | | |
 | Core CPU in a game session (recorder + frame capture) | ≤ 1.5% of one core | not measured (no recorder in v0.2.0) — CI test game in Step 5 | | |
-| UI CPU visible and idle | ≤ 2% of one core | 0.05% of total CPU ≈ 0.6% of one core ¹ | | |
-| Cold start to interactive | ≤ 2 s | not measured — to be measured in CI (Playwright + timing) | | |
-| Page switch | ≤ 150 ms | not measured — Playwright in Step 3 | | |
+| UI CPU visible and idle | ≤ 2% of one core | 0.05% of total CPU ≈ 0.6% of one core ¹ | **3.3%** of one core ³ (169% before the idle fixes) — missed; 2.15% with glass Off | |
+| Cold start to interactive | ≤ 2 s | not measured — to be measured in CI (Playwright + timing) | not measured | |
+| Page switch | ≤ 150 ms | not measured — Playwright in Step 3 | not measured | |
 | Mini HUD | ≤ 10 MB, ≤ 0.5% core | n/a (new) | | |
 | Installer size | ≤ 10 MB without DB-IP | 2.50 MB (2,500,968 bytes) ² | | |
 
@@ -23,6 +23,20 @@ automatic actions on the development PC (rule 2.6); Step 2 re-measures with the 
 
 ² Measured 2026-12-06, installed service `OTXGNGCore` (build `459e7f0`), `TotalProcessorTime` delta over 60 s,
 12 logical cores, no window, no game.
+
+³ Measured 2026-12-06 on this PC (Thinuda's OK, NEEDS_YOU #9) with the v0.3 release build (`tauri build
+--no-bundle`, working tree after `fb8808e` plus the idle-redraw fixes), 60 s windows after a 30–45 s settle,
+same method as ¹. Autostart keys were exported before and compared after: unchanged. Core rows were not re-measured
+(the installed v0.2 Core was left alone).
+
+**Why the window misses its budgets.** The gaming restyle (v0.2) draws ~17 `backdrop-filter` glass layers (28 px
+blur plus an SVG lens filter) over an animated floor. WebView2 re-filters every glass layer whenever anything inside
+or behind it changes, so the animated floor, per-second springs on gauges and CSS transitions on 1 Hz data kept the
+GPU process redrawing at full frame rate (169% of one core). Fixes in this step: static floor, all animations and
+transitions paused after 15 s without input (`data-idle`), gauges jump instead of spring while idle, `--load`
+quantised to 10% steps, no blend mode on the scanlines. Memory is dominated by the GPU process's glass surfaces;
+Step 3 (Neon Glass 2.0) must cut the number and size of blurred layers to reach ≤ 150 MB and ≤ 2% (see
+DECISIONS D-v3-07).
 
 ## Method details
 

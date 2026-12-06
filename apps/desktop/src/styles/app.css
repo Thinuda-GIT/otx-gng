@@ -114,12 +114,22 @@ html[data-maximized] .otx-window { border-radius: 0; }
   100% { transform: translate3d(-4vmax, 7vmax, 0) scale(0.96); }
 }
 
-/* Paused UI (game in foreground / window hidden / reduced motion): stop every animation */
+/* Paused UI (game in foreground / window hidden / no input for a while / reduced motion):
+   stop every animation. Ambient motion behind glass costs GPU on every frame (Step 2). */
 html[data-paused] *,
 html[data-paused] *::before,
 html[data-paused] *::after,
+html[data-idle] *,
+html[data-idle] *::before,
+html[data-idle] *::after,
 html[data-motion="reduced"] .otx-orb {
   animation-play-state: paused !important;
+}
+/* Idle: values jump instead of tweening, so a 1 Hz update costs one frame, not a second of frames. */
+html[data-idle] *,
+html[data-idle] *::before,
+html[data-idle] *::after {
+  transition: none !important;
 }
 html[data-motion="reduced"] *,
 html[data-motion="reduced"] *::before,

@@ -31,7 +31,7 @@ Resume rule: re-read `CLAUDE.md`, the master prompt and this file, then continue
 - [x] UI: code-split pages, bundle budget (scripts/check-bundle.mjs in `npm run build`), canvas charts, virtualized tables, one render per tick (v0.2 already had all but the budget)
 - [x] Hidden window: stop subscriptions/timers/animations, WebView2 memory target low (guarded, runtime 114+) — 385f144
 - [x] Game session UI limits (1 Hz, animations off, glass off); local subset fonts (latin subsets via @fontsource)
-- [ ] PERF.md "After" (Step 2) — blocked on NEEDS_YOU #9 (launching a dev build here rewrites the autostart entry)
+- [x] PERF.md "After" (Step 2) — measured 2026-12-06; window memory and UI CPU budgets not yet met → Step 3 (D-v3-07)
 
 ## Step 3 — Neon Glass 2.0
 - [ ] Tokens (CSS vars + TS export), Inter body / Orbitron display, tabular numbers, WCAG AA contrast
@@ -143,3 +143,5 @@ Resume rule: re-read `CLAUDE.md`, the master prompt and this file, then continue
 | 2026-12-06 | Step 2 (part) | 385f144 | Shared process snapshot, sampling states, WebView2 memory target Low when hidden, bundle budget |
 | 2026-12-06 | Step 1 review | b1c6d0b, 3999e37 | Blockers: publisher signers made CS2 "anti-cheat" (fixed: vendor-only signers + test); data folder takeover → HKLM writes (fixed: owner + junction refusal + undo data bound to manifest). Should-fix: sleep/sign-out wiped shaper rules (prune-only, shaper persistent), uninstall order, fail-closed ProcessAccess, restore-point wording ("requested"), dry-run recovery kept undo data, STOP_PENDING + start-up failure status, log redaction, rate-limit/pipe/log/installer tests, foreign Hello → version mismatch. Decided: name-or-signer protection (D-v3-05), app-only restart (copy already points to the installer), card power default (FakeSys default value, not a real write) |
 | 2026-12-06 | 1.9 | 6d67130 | data/*.json + schemas; never-touch by signer; voice/streaming/peripheral tools now protected |
+| 2026-12-06 | Step 2 (metrics) | 4df297f | Core self-metrics + ETW session stats on Settings; network ETW on demand, stops after 60 s idle |
+| 2026-12-06 | Step 2 (measure) | (this commit) | Measured with Thinuda's OK: idle window 169% → 3.3% of one core (static floor, idle pause, no idle springs/transitions); 518 MB still over budget → Step 3 (D-v3-07). Autostart unchanged |
