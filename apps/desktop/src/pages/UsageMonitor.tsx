@@ -4,7 +4,9 @@ import { backend, hasRealSystemInfo } from "../backend";
 import type { ActionResult, ProcessCategory, ProcessDetails, ProcessGroup } from "../backend/types";
 import { PageHeader, Panel, Stat } from "../components/ui";
 import { Glass, GlassBadge, GlassButton, GlassModal, GlassSegmented, GlassTable, LiveChart, type Column } from "../design-system";
-import { analyze, type AnalyzerSample, type Finding } from "../lib/analyzer";
+import { analyzeBottleneck, liveWindow } from "../lib/bottleneck";
+import type { Verdict } from "../backend/generated/Verdict";
+import { VerdictCard } from "../components/VerdictCard";
 import { formatGB, formatMB, formatRate } from "../lib/format";
 import { useLive } from "../store/live";
 import { useSettings } from "../store/settings";
@@ -39,7 +41,7 @@ export function UsageMonitor() {
   const [details, setDetails] = useState<ProcessDetails | null>(null);
   const [chart, setChart] = useState<ChartTab>("cpu");
   const [confirmEnd, setConfirmEnd] = useState<ProcessGroup | null>(null);
-  const [findings, setFindings] = useState<Finding[] | null>(null);
+  const [verdict, setVerdict] = useState<Verdict | null>(null);
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
@@ -122,20 +124,11 @@ export function UsageMonitor() {
     }
   };
 
+  const [windowSeconds, setWindowSeconds] = useState(0);
   const runAnalyzer = () => {
-    const samples: AnalyzerSample[] = history.slice(-60).map((m) => ({
-      cpuTotal: m.cpu,
-      maxCoreLoad: m.perCore.length ? Math.max(...m.perCore) : m.cpu,
-      gpu3d: m.gpu.d3,
-      ramAvailablePct: (m.ram.availableMB / m.ram.totalMB) * 100,
-      diskActivePct: m.disk.activePct ?? 0,
-      cpuTempC: null,
-      gpuTempC: null,
-      pingMs: m.ping?.ms ?? null,
-      jitterMs: m.ping?.jitter ?? null,
-      lossPct: m.ping?.loss ?? null,
-    }));
-    setFindings(analyze(samples));
+    const w = liveWindow(history, 30);
+    setWindowSeconds(w.samples.length);
+    setVerdict(analyzeBottleneck(w));
   };
 
   const mbs = (v: number | null) => (v === null ? "-" : `${v.toFixed(1)} MB/s`);
@@ -149,7 +142,7 @@ export function UsageMonitor() {
         actions={
           <>
             <GlassButton icon={<Stethoscope size={16} />} kind="primary" onClick={runAnalyzer}>
-              Why is my game slow?
+              Bottleneck Analyzer
             </GlassButton>
             <GlassButton icon={<Timer size={16} />} onClick={() => go("benchmark")}>
               Benchmark Lab
@@ -379,39 +372,12 @@ export function UsageMonitor() {
         Unsaved work in {confirmEnd?.name} will be lost. This closes {confirmEnd?.processes.length} process{confirmEnd && confirmEnd.processes.length > 1 ? "es" : ""} and cannot be undone.
       </GlassModal>
 
-      <GlassModal open={findings !== null} onClose={() => setFindings(null)} title="Why is my game slow?" width={640}>
-        <p className="mb-4 text-[13px]">Based on the last {Math.min(60, history.length)} seconds of measured data. Rules, not guesses: when the data is not clear, it says so.</p>
-        <ul className="space-y-3">
-          {findings?.map((f) => (
-            <li key={f.id} className="glass glass--clear p-4" style={{ ["--radius" as string]: "16px" }}>
-              <div className="flex items-center justify-between gap-2">
-                <span className="font-semibold text-t1">{f.title}</span>
-                <GlassBadge tone={f.confidence === "high" ? "ok" : f.confidence === "medium" ? "warn" : "neutral"}>{f.confidence} confidence</GlassBadge>
-              </div>
-              <p className="mt-1 text-[13px]">{f.detail}</p>
-              {f.fixes.length > 0 && (
-                <div className="mt-3 flex flex-wrap gap-2">
-                  {f.fixes.map((x) => (
-                    <GlassButton
-                      key={x.id}
-                      size="sm"
-                      onClick={() => {
-                        setFindings(null);
-                        if (x.id === "ram-clean") go("boost", "ram");
-                        else if (x.id === "route-lab") go("connections");
-                        else if (x.id === "focus-mode") go("shaper");
-                        else if (x.id === "benchmark") go("benchmark");
-                        else go("boost", "tweaks");
-                      }}
-                    >
-                      {x.label}
-                    </GlassButton>
-                  ))}
-                </div>
-              )}
-            </li>
-          ))}
-        </ul>
+      <GlassModal open={verdict !== null} onClose={() => setVerdict(null)} title="Bottleneck Analyzer" width={640}>
+        <p className="mb-4 text-[13px]">
+          Based on the last {windowSeconds} seconds of measured data. Rules, not guesses: when the data is not clear, it says so. A game
+          session report also uses frame times, which can show a cap.
+        </p>
+        {verdict && <VerdictCard verdict={verdict} />}
       </GlassModal>
     </div>
   );

@@ -9,6 +9,7 @@ import type { MatchSummary } from "../backend/generated/MatchSummary";
 import { PageHeader, Panel } from "../components/ui";
 import { ConfirmDialog, EmptyState, GlassBadge, GlassButton, GlassToggle, LiveChart, StatTile, StatusBadge } from "../design-system";
 import { compareSessions, sessionLabel } from "../lib/sessions";
+import { VerdictCard } from "../components/VerdictCard";
 import { timeAgo } from "../lib/format";
 import { useLive } from "../store/live";
 import { useSettings } from "../store/settings";
@@ -200,6 +201,12 @@ function Report({
           />
         </div>
       </Panel>
+
+      {rec.verdict && (
+        <Panel title="Bottleneck" help="Rules over the whole session; every threshold is listed under How we decided.">
+          <VerdictCard verdict={rec.verdict} />
+        </Panel>
+      )}
 
       <Panel title="Frame times" help="Time between the game's own presents. Red lines are stutters: frames at least 2.5× the median and 5 ms above it.">
         <FrameChart points={rec.frameChart} stutters={rec.stutterMs} durationMs={s.durationMs} />

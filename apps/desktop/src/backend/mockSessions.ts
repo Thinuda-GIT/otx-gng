@@ -3,6 +3,7 @@
 import type { BgEvent } from "./generated/BgEvent";
 import type { MatchRecord } from "./generated/MatchRecord";
 import type { MatchSample } from "./generated/MatchSample";
+import { analyzeBottleneck, windowOfSession } from "../lib/bottleneck";
 
 function rng(seed: number) {
   let s = seed >>> 0;
@@ -22,6 +23,7 @@ interface Spec {
   fps: number;
   stutterEvery: number; // seconds
   oneDrive: boolean;
+  gpu: number;
 }
 
 function make(sp: Spec): MatchRecord {
@@ -39,10 +41,10 @@ function make(sp: Spec): MatchRecord {
       cpu: 38 + r() * 14 + (near ? 8 : 0),
       gameCpu: 24 + r() * 8,
       busiestCore: 70 + r() * 25,
-      gpu: 86 + r() * 12,
+      gpu: sp.gpu + r() * 4,
       ramAvailablePct: 41 + r() * 3,
       commitPct: 58 + r() * 2,
-      hardFaults: near ? 300 + r() * 400 : r() * 20,
+      hardFaults: near ? 20 + r() * 40 : r() * 20,
       diskReadMbs: near && sp.oneDrive ? 60 + r() * 40 : r() * 3,
       diskWriteMbs: r() * 2,
       diskLatencyMs: near && sp.oneDrive ? 12 + r() * 10 : 0.6 + r(),
@@ -60,6 +62,9 @@ function make(sp: Spec): MatchRecord {
     const st = stutterMs.some((x) => x >= t && x < t + durationMs / 600);
     chart.push([t, st ? 45 + r() * 40 : 1000 / sp.fps + r() * 2.5]);
   }
+  // Synthetic frame times matching the summary (the analyzer needs at least 100).
+  const ft = Array.from({ length: Math.min(frames, 5000) }, (_, i) => (1000 / sp.fps) * (1 + 0.08 * [0, 1, 0, -1][i % 4]!));
+  const verdict = analyzeBottleneck(windowOfSession(samples, events, ft, stutterMs));
   const near = stutterMs.filter((s) => events.some((e) => e.kind === "disk" && Math.abs(e.tMs - s) <= 1000)).length;
   return {
     summary: {
@@ -91,11 +96,12 @@ function make(sp: Spec): MatchRecord {
       : [],
     changes: ["Game Mode: Raise game priority (Above Normal)", "Game Mode: Calm background apps (2 apps calmed)"],
     frameChart: chart,
+    verdict,
   };
 }
 
 export const MOCK_SESSIONS: MatchRecord[] = [
-  make({ id: 3, gameId: "steam:730", name: "Counter-Strike 2", exe: "cs2.exe", ago: 3, minutes: 6, fps: 240, stutterEvery: 28, oneDrive: true }),
-  make({ id: 2, gameId: "steam:730", name: "Counter-Strike 2", exe: "cs2.exe", ago: 27, minutes: 5, fps: 236, stutterEvery: 70, oneDrive: false }),
-  make({ id: 1, gameId: "riot:valorant", name: "VALORANT", exe: "VALORANT-Win64-Shipping.exe", ago: 50, minutes: 1, fps: 12, stutterEvery: 20, oneDrive: false }),
+  make({ id: 3, gameId: "steam:730", name: "Counter-Strike 2", exe: "cs2.exe", ago: 3, minutes: 6, fps: 240, stutterEvery: 28, oneDrive: true, gpu: 80 }),
+  make({ id: 2, gameId: "steam:730", name: "Counter-Strike 2", exe: "cs2.exe", ago: 27, minutes: 5, fps: 236, stutterEvery: 70, oneDrive: false, gpu: 95 }),
+  make({ id: 1, gameId: "riot:valorant", name: "VALORANT", exe: "VALORANT-Win64-Shipping.exe", ago: 50, minutes: 1, fps: 12, stutterEvery: 20, oneDrive: false, gpu: 70 }),
 ];

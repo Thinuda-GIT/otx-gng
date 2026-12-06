@@ -116,3 +116,20 @@ Format: date · decision · why · alternatives considered.
   include every frame.
 - **Test game window is topmost:** Windows throttles covered flip-model windows, which would make the cap test fail
   for reasons unrelated to OTX; the test game reports occluded presents and the test treats such runs as manual.
+
+## D-v3-11 — Bottleneck Analyzer rules (Step 6)
+- **One rule set in two languages:** the Rust rules (`otx-sessions::bottleneck`, used for saved reports and exports)
+  and the TypeScript port (`src/lib/bottleneck.ts`, used live) must give the same answer. Both run the 18 cases in
+  `data/bottleneck_fixtures.json` through identical synthetic-trace generators; a change to one side fails the other's
+  tests until it is ported.
+- **Priority order:** Capped → VRAM full → Throttling → RAM pressure → Storage hitches → GPU-limited → CPU-limited →
+  Network → No clear limit / Unknown. The first match is the verdict; later matches are shown as "Also:".
+- **Capped needs a known cap** (the user's cap or a common refresh rate within 3 %). A steady FPS that matches no
+  known cap is "No clear limit", not a guess.
+- **Confidence** counts three things: ≥ 100 frames, GPU data present, ≥ 30 samples. Three = High, two = Medium,
+  fewer = Low. Unknown is always Low. Every verdict lists the data that was missing.
+- **Live analysis has no frame times**, so the live verdict (Usage Monitor, active game card) never says Capped and
+  uses the last 30 s at one sample per second. The saved report uses frames and stutters.
+- **VRAM, GPU temperature and CPU-limit data** come from Step 9. Until then those rules only fire in tests, and the
+  report shows them as "Not available".
+- **"Why is my game slow?" is gone;** `lib/analyzer.ts` was removed and its tests replaced by the fixtures.

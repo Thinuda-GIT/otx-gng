@@ -13,6 +13,8 @@ import { setGameTint } from "../lib/dom";
 import { formatGB, formatMs, timeAgo } from "../lib/format";
 import { healthFromSample } from "../lib/healthScore";
 import { sessionLabel } from "../lib/sessions";
+import { analyzeBottleneck, liveWindow } from "../lib/bottleneck";
+import { VerdictCard } from "../components/VerdictCard";
 import type { MatchSummary } from "../backend/generated/MatchSummary";
 import { useLive } from "../store/live";
 import { useSettings } from "../store/settings";
@@ -133,6 +135,12 @@ export function Home() {
   }, [Math.floor(history.length / 5), system, running]);
 
   const findings = useMemo(() => topFindings(health), [health]);
+  // Live verdict for the active game card, recomputed every 5 samples like the Health Score.
+  const liveVerdict = useMemo(
+    () => (running ? analyzeBottleneck(liveWindow(useLive.getState().history, 30)) : null),
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- keyed on every 5th sample on purpose
+    [Math.floor(history.length / 5), running],
+  );
 
   const scoreColor = !health ? "var(--rgb-green)" : health.score >= 75 ? "var(--rgb-green)" : health.score >= 50 ? "var(--rgb-amber)" : "var(--rgb-red)";
 
@@ -304,6 +312,12 @@ export function Home() {
                 <Stat label="GPU" value={`${latest.gpu.d3.toFixed(0)}%`} color="var(--accent-violet)" />
                 <Stat label="RAM" value={formatGB(latest.ram.usedMB)} />
               </div>
+              {liveVerdict && (
+                <div className="glass glass--clear p-3" style={{ ["--radius" as string]: "16px" }}>
+                  <div className="mb-1 text-[12px] uppercase tracking-wide text-t2">Live bottleneck (last 30 s)</div>
+                  <VerdictCard verdict={liveVerdict} compact />
+                </div>
+              )}
               <div className="grid grid-cols-2 gap-4">
                 <div className="glass glass--clear p-3" style={{ ["--radius" as string]: "16px" }}>
                   <Stat label="FPS (avg)" value={latest.fps ? latest.fps.avg.toFixed(0) : "Capture off"} sub="Benchmark capture" />

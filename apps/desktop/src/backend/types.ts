@@ -39,7 +39,9 @@ export interface Metrics {
   gpuAvailable: boolean;
   gpu: { d3: number; compute: number; copy: number; videoDecode: number };
   ram: { totalMB: number; usedMB: number; availableMB: number; commitMB: number; commitLimitMB: number; standbyMB: number | null };
-  disk: { readMBs: number | null; writeMBs: number | null; activePct: number | null };
+  disk: { readMBs: number | null; writeMBs: number | null; activePct: number | null; latencyMs?: number | null };
+  /** Hard page faults that read from disk, per second. */
+  hardFaults?: number | null;
   net: { downKbps: number; upKbps: number };
   /** Measured against the game server from Phase 7; null until then. */
   ping: { ms: number; jitter: number; loss: number } | null;

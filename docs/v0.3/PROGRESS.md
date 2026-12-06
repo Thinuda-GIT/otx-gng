@@ -56,8 +56,8 @@ Resume rule: re-read `CLAUDE.md`, the master prompt and this file, then continue
 - [x] Test game `tools/testgame` (D3D11 WARP, flip model, cap/hitch/duration flags) + CI test (elevated runner) for the cap ±3 % and hitches = stutters; synthetic disk-load correlation is a unit test. The full recorder end-to-end run joins the Step 16 harness
 
 ## Step 6 — Bottleneck Analyzer
-- [ ] Verdict rules (Capped, GPU, CPU, RAM, VRAM, Throttling, Storage, Network, No clear limit, Unknown) + confidence + "How we decided"
-- [ ] Replaces "Why is my game slow?"; synthetic-trace unit tests
+- [x] Verdict rules (Capped, GPU, CPU, RAM, VRAM, Throttling, Storage, Network, No clear limit, Unknown) + confidence + "How we decided"
+- [x] Replaces "Why is my game slow?"; synthetic-trace unit tests
 
 ## Step 7 — PC Checkup
 - [ ] Scanner framework (quick/deep), statuses, Fix all safe items
@@ -152,3 +152,4 @@ Resume rule: re-read `CLAUDE.md`, the master prompt and this file, then continue
 | 2026-12-06 | Step 3 (measure) | (this commit) | Measured with Thinuda's OK: window idle 384–425 MB (was 518), CPU 2.7–3.4% of one core, GPU-process CPU 1.0% → 0.36%. Autostart unchanged |
 | 2026-12-06 | Step 4 | (this commit) | Boost 2.0 pipeline (BoostEnv + FakeEnv, 10 steps, Win11 power mode, throttling opt-out, memory only under pressure), Home command center, wizard Quick check / Preset / Privacy. Found and fixed: the session calmed the app that started it when its exe was listed; bell label axe finding |
 | 2026-12-06 | Step 5 | (this commit) | otx-sessions crate (Appendix B stats, correlation, detection rules, SQLite store, export), app recorder + detection 2.0, test game, Sessions page, Home last-session card. Found and fixed: NaN frame times shifted every later frame; LiveChart threw on hex colour tokens (StatTile sparklines since Step 3); scrollable timeline not keyboard-reachable. Test game on this PC: every present occluded by other windows, so cap numbers are only meaningful on CI (MANUAL_CHECKS G1) |
+| 2026-12-06 | Step 6 | (this commit) | Bottleneck Analyzer: shared Rust/TS rules checked against 18 fixtures, confidence, "How we decided", missing data; live in Usage Monitor and the active game card, saved in match reports and HTML export. Old analyzer removed. VRAM/thermal/CPU-limit inputs wait for Step 9 (D-v3-11) |

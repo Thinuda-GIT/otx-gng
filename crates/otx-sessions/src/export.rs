@@ -147,6 +147,22 @@ pub fn html(rec: &MatchRecord) -> String {
     if changes.is_empty() {
         changes = "<li>None.</li>".into();
     }
+    let verdict = rec
+        .verdict
+        .as_ref()
+        .map(|v| {
+            let mut how = String::new();
+            for h in &v.how {
+                let _ = write!(how, "<li>{}</li>", esc(h));
+            }
+            format!(
+                "<h2>Bottleneck: {} <small>({:?} confidence)</small></h2><p>{}</p><details><summary>How we decided</summary><ul>{how}</ul></details>",
+                esc(&v.title),
+                v.confidence,
+                esc(&v.advice)
+            )
+        })
+        .unwrap_or_default();
     let note = s
         .frame_note
         .as_deref()
@@ -179,6 +195,7 @@ table{{border-collapse:collapse;width:100%;font-size:13px}} td{{border-bottom:1p
 <div class="tile"><span>Stutters</span><b>{stutters}</b></div>
 <div class="tile"><span>{ping_label}</span><b>{ping}</b></div>
 </div>
+{verdict}
 <h2>Frame times</h2>
 {svg}
 <h2>What happened</h2><ul>{what}</ul>

@@ -1,5 +1,4 @@
 import { describe, expect, it } from "vitest";
-import { analyze, MIN_SAMPLES, type AnalyzerSample } from "./analyzer";
 import { compare, summarizeFrametimes, type RunSummary } from "./benchStats";
 import { formatRate, isValidIPv4, median, timeAgo } from "./format";
 import { classifyRenderer, effectiveGlass } from "./glassQuality";
@@ -50,24 +49,6 @@ describe("health score", () => {
   });
 });
 
-describe("analyzer", () => {
-  const s = (o: Partial<AnalyzerSample>): AnalyzerSample => ({ cpuTotal: 30, maxCoreLoad: 50, gpu3d: 50, ramAvailablePct: 40, diskActivePct: 10, cpuTempC: null, gpuTempC: null, pingMs: 30, jitterMs: 2, lossPct: 0, ...o });
-  const many = (o: Partial<AnalyzerSample>) => Array.from({ length: 30 }, () => s(o));
-  it("says can't tell with too few samples", () => expect(analyze([s({})])[0]!.id).toBe("cant-tell"));
-  it("detects GPU-bound", () => expect(analyze(many({ gpu3d: 99 })).map((f) => f.id)).toContain("gpu-bound"));
-  it("detects CPU-bound only when the GPU is not saturated", () => {
-    expect(analyze(many({ maxCoreLoad: 97, gpu3d: 60 })).map((f) => f.id)).toContain("cpu-bound");
-    expect(analyze(many({ maxCoreLoad: 97, gpu3d: 99 })).map((f) => f.id)).not.toContain("cpu-bound");
-  });
-  it("detects memory pressure and network trouble", () => {
-    const ids = analyze(many({ ramAvailablePct: 5, jitterMs: 30 })).map((f) => f.id);
-    expect(ids).toContain("memory");
-    expect(ids).toContain("network");
-  });
-  it("ignores thermals when sensors are off", () => expect(analyze(many({})).map((f) => f.id)).toEqual(["cant-tell"]));
-  it("flags thermals when sensors report heat", () => expect(analyze(many({ cpuTempC: 99 })).map((f) => f.id)).toContain("thermal"));
-  it("MIN_SAMPLES is enforced", () => expect(analyze(Array.from({ length: MIN_SAMPLES - 1 }, () => s({ gpu3d: 99 })))[0]!.id).toBe("cant-tell"));
-});
 
 describe("benchmark stats", () => {
   it("summarizes constant frame times exactly", () => {

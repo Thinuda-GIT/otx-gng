@@ -19,7 +19,7 @@ describe("data files", () => {
   });
 
   it("covers every data file with a schema", () => {
-    expect(files.sort()).toEqual(["anticheat.json", "games.json", "processes.json", "protected.json", "services_pausable.json", "updaters.json"]);
+    expect(files.sort()).toEqual(["anticheat.json", "bottleneck_fixtures.json", "games.json", "processes.json", "protected.json", "services_pausable.json", "updaters.json"]);
   });
 
   it("cross-references agree", () => {

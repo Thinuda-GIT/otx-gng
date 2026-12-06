@@ -2,6 +2,7 @@
 import type { BgEvent } from "./BgEvent";
 import type { MatchSample } from "./MatchSample";
 import type { MatchSummary } from "./MatchSummary";
+import type { Verdict } from "./Verdict";
 import type { WhatHappened } from "./WhatHappened";
 
 /**
@@ -16,6 +17,10 @@ stutterMs: Array<number>, whatHappened: Array<WhatHappened>,
  * What OTX.GNG changed during the session.
  */
 changes: Array<string>, 
+/**
+ * Bottleneck verdict over the whole session (Step 6). None in reports saved before it existed.
+ */
+verdict: Verdict | null, 
 /**
  * Frame-time chart: up to 1,200 points of (session ms, worst frame ms in that slice).
  */

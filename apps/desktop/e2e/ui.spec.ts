@@ -208,6 +208,9 @@ test("sessions: report, compare, export, marks", async ({ page }) => {
   await boot(page, "full");
   await open(page, "Sessions");
   await expect(page.getByText(/stutters started within 1 s of heavy disk use by OneDrive\.exe \(likely related\)/)).toBeVisible();
+  await expect(page.getByRole("group", { name: "Bottleneck: Storage hitches" })).toBeVisible();
+  await page.getByText("How we decided").first().click();
+  await expect(page.getByText(/stutters started within 1 s of disk latency ≥ 20 ms/)).toBeVisible();
   await page.screenshot({ path: "test-results/shots/sessions-report.png", fullPage: true });
   await expectAccessible(page, "sessions");
 
@@ -233,4 +236,20 @@ test("sessions: report, compare, export, marks", async ({ page }) => {
   await page.getByRole("button", { name: "Delete" }).click();
   await page.getByRole("dialog", { name: "Delete this session?" }).getByRole("button", { name: "Delete" }).click();
   await expect(page.getByRole("list", { name: "Recorded sessions" }).getByRole("button")).toHaveCount(2);
+});
+
+/** Step 6: the live analyzer replaces "Why is my game slow?" and shows on the active game card. */
+test("bottleneck analyzer: live in Usage Monitor and on Home", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await boot(page, "full", "", { simulateGameId: "valorant" });
+  await expect(page.getByText("Live bottleneck (last 30 s)")).toBeVisible({ timeout: 15_000 });
+  await open(page, "Usage Monitor");
+  await expect(page.getByRole("button", { name: "Why is my game slow?" })).toHaveCount(0);
+  await page.waitForTimeout(11_000); // at least 10 s of samples
+  await page.getByRole("button", { name: "Bottleneck Analyzer" }).click();
+  const dlg = page.getByRole("dialog", { name: "Bottleneck Analyzer" });
+  await expect(dlg.getByRole("group", { name: /^Bottleneck: / })).toBeVisible();
+  await expect(dlg.getByText(/confidence/)).toBeVisible();
+  await expectAccessible(page, "analyzer");
+  await page.screenshot({ path: "test-results/shots/analyzer.png" });
 });

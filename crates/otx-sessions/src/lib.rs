@@ -6,6 +6,7 @@
 //! * [`store`] — SQLite (WAL) storage with retention;
 //! * [`export`] — JSON, CSV and a self-contained HTML report.
 
+pub mod bottleneck;
 pub mod correlate;
 pub mod detect;
 pub mod export;
@@ -144,6 +145,9 @@ pub struct MatchRecord {
     pub what_happened: Vec<WhatHappened>,
     /// What OTX.GNG changed during the session.
     pub changes: Vec<String>,
+    /// Bottleneck verdict over the whole session (Step 6). None in reports saved before it existed.
+    #[serde(default)]
+    pub verdict: Option<bottleneck::Verdict>,
     /// Frame times (ms) in order, after the warm-up. Not sent to the UI in full; see `frame_chart`.
     #[serde(skip_serializing_if = "Vec::is_empty", default)]
     #[ts(skip)]
@@ -174,6 +178,35 @@ pub struct Raw {
 
 pub const CHART_POINTS: usize = 1_200;
 
+/// The analyzer's window for a whole session. Sample i of the window is the i-th recorded sample;
+/// times are shifted so the first sample is at 0 ms.
+pub fn window_of(samples: &[MatchSample], events: &[BgEvent], frames: &[f32], stutter_ms: &[f64]) -> bottleneck::BnWindow {
+    let t0 = samples.first().map(|s| s.t_ms as f64).unwrap_or(0.0);
+    bottleneck::BnWindow {
+        samples: samples
+            .iter()
+            .map(|s| bottleneck::BnSample {
+                cpu: s.cpu as f64,
+                busiest_core: s.busiest_core as f64,
+                gpu: s.gpu.map(f64::from),
+                ram_available_pct: s.ram_available_pct as f64,
+                hard_faults: s.hard_faults.map(f64::from),
+                disk_latency_ms: s.disk_latency_ms.map(f64::from),
+                ping_ms: s.ping_ms.map(f64::from),
+                ..Default::default()
+            })
+            .collect(),
+        frame_times: frames.iter().map(|&f| f as f64).collect(),
+        stutter_ms: stutter_ms.iter().map(|t| t - t0).filter(|t| *t >= 0.0).collect(),
+        net_busy_ms: events
+            .iter()
+            .filter(|e| e.kind == BgKind::Net)
+            .map(|e| e.t_ms as f64 - t0)
+            .collect(),
+        cap_fps: None,
+    }
+}
+
 pub fn build(raw: Raw, cfg: &stats::Config) -> MatchRecord {
     let st = stats::frame_stats(&raw.frame_times, cfg);
     let stutter_ms: Vec<f64> = st.stutter_at_ms.iter().map(|t| t + raw.first_frame_ms).collect();
@@ -203,7 +236,9 @@ pub fn build(raw: Raw, cfg: &stats::Config) -> MatchRecord {
         ping_target_kind: raw.ping_target_kind,
         frame_note,
     };
+    let verdict = Some(bottleneck::analyze(&window_of(&raw.samples, &raw.events, &st.kept, &stutter_ms)));
     MatchRecord {
+        verdict,
         frame_chart: stats::chart(&st.kept, st.kept_start_ms + raw.first_frame_ms, CHART_POINTS),
         summary,
         samples: raw.samples,
@@ -275,6 +310,8 @@ mod tests {
         assert!(rec.what_happened.iter().all(|w| w.process != "Discord.exe" || !w.likely));
         assert!(rec.frame_chart.len() <= CHART_POINTS);
         assert_eq!(rec.stutter_ms[0], (hitches[0] + 500.0).round() as u32);
+        // No samples were recorded, so the analyzer says it can't tell.
+        assert_eq!(rec.verdict.as_ref().unwrap().id, bottleneck::VerdictId::Unknown);
     }
 
     #[test]
