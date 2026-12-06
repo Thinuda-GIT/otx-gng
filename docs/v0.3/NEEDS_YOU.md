@@ -13,6 +13,7 @@ Claude Code fills in exact instructions as each item becomes ready. Nothing here
 | 7 | Optional: winget manifest pull request | Optional | After release |
 | 8 | The GitHub repository showed "Not Found" on 2026-11-17; confirm it is public (or intended private) so CI and releases run | **Now** (check only) | — |
 | 9 | Allow measuring the v0.3 build on this PC for `PERF.md` "After Step 2" (window memory, tray memory, UI CPU) | Done | Thinuda: "OK to measure here" (2026-12-06) |
+| 10 | Allow re-measuring the v0.3 build on this PC after Step 3 (same ~5 min method as #9; autostart is backed up and compared) | **Now** (decision) | — |
 
 ### Item 9 — why it needs your OK
 

@@ -411,7 +411,7 @@ function BoostOrb({ state, freed, onClick }: { state: OrbState; freed: number; o
         type="button"
         onClick={onClick}
         disabled={state === "boosting"}
-        aria-label={state === "boosting" ? "Boost in progress" : "Boost now"}
+        aria-busy={state === "boosting"}
         className="glass glass--tinted glass--lens relative flex h-[200px] w-[200px] cursor-pointer flex-col items-center justify-center disabled:cursor-wait"
         style={{ ["--tint" as string]: l.rgb, ["--radius" as string]: "999px", boxShadow: `0 0 60px -10px rgb(${l.rgb} / .7), inset 0 1px 0 rgb(255 255 255 / .4), inset 0 -10px 30px rgb(0 0 0 / .25)` }}
         whileHover={{ scale: 1.03 }}

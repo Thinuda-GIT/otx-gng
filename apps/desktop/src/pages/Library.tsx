@@ -82,16 +82,25 @@ export function Library() {
             tint={g.tint}
             onMouseEnter={() => setGameTint(g.tint)}
             onFocus={() => setGameTint(g.tint)}
+            // Mouse: the whole card opens the profile. Keyboard and screen readers use the name button,
+            // so the card holds no nested interactive roles.
             onClick={() => setOpen(g)}
-            onKeyDown={(e) => e.key === "Enter" && setOpen(g)}
-            tabIndex={0}
-            role="button"
-            aria-label={`${g.name} profile`}
           >
             <div className="flex items-center gap-4">
               <GameTile name={g.name} tint={g.tint} />
               <div className="min-w-0 flex-1">
-                <div className="truncate font-head text-xl font-bold">{g.name}</div>
+                <button
+                  type="button"
+                  aria-haspopup="dialog"
+                  title={`Open the ${g.name} profile`}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    setOpen(g);
+                  }}
+                  className="block max-w-full truncate text-left font-head text-xl font-bold hover:underline"
+                >
+                  {g.name}
+                </button>
                 <div className="text-[13px] text-t2">
                   {LAUNCHER[g.launcher]} · {g.sizeGB.toFixed(1)} GB
                 </div>

@@ -12,7 +12,7 @@ development PC. "Private" = private bytes summed over `otx-gng.exe` and all of i
 | Core CPU in a game session (recorder + frame capture) | ≤ 1.5% of one core | not measured (no recorder in v0.2.0) — CI test game in Step 5 | | |
 | UI CPU visible and idle | ≤ 2% of one core | 0.05% of total CPU ≈ 0.6% of one core ¹ | **3.3%** of one core ³ (169% before the idle fixes) — missed; 2.15% with glass Off | |
 | Cold start to interactive | ≤ 2 s | not measured — to be measured in CI (Playwright + timing) | not measured | |
-| Page switch | ≤ 150 ms | not measured — Playwright in Step 3 | not measured | |
+| Page switch | ≤ 150 ms | not measured — Playwright in Step 3 | **30–33 ms** median of 20 (Playwright, Edge, dev build, Home ↔ Usage Monitor) ⁴ | |
 | Mini HUD | ≤ 10 MB, ≤ 0.5% core | n/a (new) | | |
 | Installer size | ≤ 10 MB without DB-IP | 2.50 MB (2,500,968 bytes) ² | | |
 
@@ -37,6 +37,9 @@ transitions paused after 15 s without input (`data-idle`), gauges jump instead o
 quantised to 10% steps, no blend mode on the scanlines. Memory is dominated by the GPU process's glass surfaces;
 Step 3 (Neon Glass 2.0) must cut the number and size of blurred layers to reach ≤ 150 MB and ≤ 2% (see
 DECISIONS D-v3-07).
+
+⁴ Measured inside the page: click on the sidebar item → the new page's `h1` is in the DOM → next painted frame.
+Dev build (unminified React, StrictMode), so the release build is no slower. Runs in CI (`npm run test:e2e`).
 
 ## Method details
 

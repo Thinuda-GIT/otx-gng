@@ -217,7 +217,7 @@ export function UsageMonitor() {
                 {latest.perCore.map((v, i) => (
                   <div key={i} className="flex flex-col items-center gap-1">
                     <div className="relative h-14 w-full overflow-hidden rounded-[6px] bg-white/[0.07]">
-                      <div className="absolute inset-x-0 bottom-0 rounded-[6px]" style={{ height: `${v}%`, background: v > 90 ? "var(--accent-red)" : "linear-gradient(0deg,#1EF2A0,#2DE2FF)", transition: "height .4s" }} />
+                      <div className="absolute inset-x-0 bottom-0 rounded-[6px]" style={{ height: `${v}%`, background: v > 90 ? "var(--accent-red)" : "linear-gradient(0deg,var(--accent-green),var(--accent-cyan))", transition: "height .4s" }} />
                     </div>
                     <span className="num text-[11px] text-t2">{i}</span>
                   </div>

@@ -1,7 +1,7 @@
 import { AnimatePresence, MotionConfig, motion } from "motion/react";
-import { lazy, Suspense, useCallback, useEffect, useState } from "react";
+import { lazy, Suspense, useEffect, useState } from "react";
 import { backend, mockBackend } from "./backend";
-import { LensFilterDefs, spring, Toasts } from "./design-system";
+import { LensFilterDefs, pageTransition, Toasts } from "./design-system";
 import { applyWindowSize, isTauri } from "./lib/tauri";
 import { detectGpuTier, effectiveGlass, supportsLens } from "./lib/glassQuality";
 import { mediaMatches, setRootAttr, setRootVar } from "./lib/dom";
@@ -12,7 +12,8 @@ import { useUi, type PageId } from "./store/ui";
 import { Backdrop } from "./shell/Backdrop";
 import { CommandPalette } from "./shell/CommandPalette";
 import { Sidebar, SIDEBAR_W } from "./shell/Sidebar";
-import { Splash } from "./shell/Splash";
+import { hideBootSplash } from "./lib/bootSplash";
+import { installTruncationTitles } from "./lib/truncationTitles";
 import { DragStrip } from "./shell/TitleBar";
 import { TopBar } from "./shell/TopBar";
 import { Home } from "./pages/Home";
@@ -34,6 +35,12 @@ const pages: Record<PageId, React.LazyExoticComponent<() => React.JSX.Element> |
   settings: lazy(() => import("./pages/Settings").then((m) => ({ default: m.Settings }))),
   benchmark: lazy(() => import("./pages/BenchmarkLab").then((m) => ({ default: m.BenchmarkLab }))),
 };
+
+/** Development-only component gallery (`?gallery`); the DEV guard removes it from release builds. */
+const Gallery =
+  import.meta.env.DEV && new URLSearchParams(location.search).has("gallery")
+    ? lazy(() => import("./shell/Gallery").then((m) => ({ default: m.Gallery })))
+    : null;
 
 /** Ambient animations pause after this long without input (Part 8: UI CPU visible and idle ≤ 2%). */
 export const IDLE_MS = 15_000;
@@ -78,7 +85,19 @@ export default function App() {
     live.setGpuTier(detectGpuTier());
     setRootAttr("data-lens", supportsLens() ? "on" : null);
     if (isTauri()) setRootAttr("data-tauri", "");
-    void backend.getSystemInfo().then(live.setSystem);
+    // The splash stays only until the first system snapshot arrives (or 1.5 s at most if it is slow).
+    const ready = () => {
+      hideBootSplash();
+      setSplash(false);
+    };
+    const splashCap = setTimeout(ready, 1500);
+    void backend
+      .getSystemInfo()
+      .then(live.setSystem)
+      .finally(() => {
+        clearTimeout(splashCap);
+        ready();
+      });
     // Core link: checked now and every 15 s (one tiny pipe round trip).
     const checkCore = () => void backend.getCoreConnection().then(live.setCore).catch(() => undefined);
     checkCore();
@@ -94,6 +113,7 @@ export default function App() {
     window.addEventListener("blur", onBlur);
     document.addEventListener("visibilitychange", onVis);
     return () => {
+      clearTimeout(splashCap);
       clearInterval(coreTimer);
       window.removeEventListener("focus", onFocus);
       window.removeEventListener("blur", onBlur);
@@ -117,6 +137,7 @@ export default function App() {
     setRootAttr("data-glass", glass);
     live.setGlass(glass);
   }, [glass, live]);
+  useEffect(() => installTruncationTitles(), []);
   // Idle: no pointer or keyboard input for IDLE_MS → ambient animations pause until the next input.
   useEffect(() => {
     let timer = 0;
@@ -152,9 +173,8 @@ export default function App() {
   useSpecular(glass === "full" && !paused);
   useDesktopIntegration();
 
-  const doneSplash = useCallback(() => setSplash(false), []);
   const sidebarW = collapsed ? SIDEBAR_W.collapsed : SIDEBAR_W.open;
-  const Page = pages[page];
+  const Page = Gallery ?? pages[page];
 
   return (
     <MotionConfig reducedMotion={s.reduceMotion === "on" || gameRunning ? "always" : s.reduceMotion === "off" ? "never" : "user"}>
@@ -164,13 +184,13 @@ export default function App() {
         <DragStrip />
 
         <main className="otx-scroll" id="main" tabIndex={-1}>
-          <AnimatePresence mode="wait">
+          <AnimatePresence mode="popLayout" initial={false}>
             <motion.div
               key={page}
-              initial={{ opacity: 0, y: 14 }}
+              initial={{ opacity: 0, y: 8 }}
               animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -8 }}
-              transition={spring}
+              exit={{ opacity: 0 }}
+              transition={pageTransition}
               className="mx-auto max-w-[1480px]"
             >
               <Suspense fallback={<div className="p-10 text-t2">Loading…</div>}>
@@ -186,7 +206,6 @@ export default function App() {
         <CommandPalette />
         <Toasts />
         <FirstRun open={!splash && !s.firstRunDone} />
-        <AnimatePresence>{splash && <Splash onDone={doneSplash} reduced={reduceMotion} />}</AnimatePresence>
       </div>
     </MotionConfig>
   );

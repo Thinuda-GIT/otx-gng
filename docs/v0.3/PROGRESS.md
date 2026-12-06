@@ -34,11 +34,12 @@ Resume rule: re-read `CLAUDE.md`, the master prompt and this file, then continue
 - [x] PERF.md "After" (Step 2) — measured 2026-12-06; window memory and UI CPU budgets not yet met → Step 3 (D-v3-07)
 
 ## Step 3 — Neon Glass 2.0
-- [ ] Tokens (CSS vars + TS export), Inter body / Orbitron display, tabular numbers, WCAG AA contrast
-- [ ] Components: GlassPanel, StatTile, Ring, Status/Risk/Evidence/PersonalEvidence badges, TweakCard, 3-state Toggle, Stepper, DataTable, Chart, Empty/Error/Skeleton, ConfirmDialog, Toast, Drawer, Tabs, Tooltip, CommandPalette
-- [ ] Shell: grouped sidebar (PLAY/OPTIMIZE/MONITOR/NETWORK TOOLS/SYSTEM), top-bar status chips + Revert everything, splash only while loading
-- [ ] Accessibility: keyboard, focus, ARIA, chart summaries, reduced motion, prefers-contrast, forced-colors; min window 1024×640
-- [ ] Component gallery (dev only); Playwright screenshots (mocked IPC) + axe
+- [x] Tokens (CSS vars + TS export), Inter body / Orbitron display, tabular numbers, WCAG AA contrast — `tokens.test.ts` checks text and accents on every glass level
+- [x] Components: GlassPanel, StatTile, Ring, Status/Risk/Evidence/PersonalEvidence badges, TweakCard, 3-state Toggle, Stepper, DataTable, Chart, Empty/Error/Skeleton, ConfirmDialog, Toast, Drawer, Tabs, Tooltip, CommandPalette — pages adopt TweakCard/StatTile/Stepper as they are rebuilt (Steps 4–12)
+- [x] Shell: grouped sidebar (PLAY/OPTIMIZE/MONITOR/NETWORK TOOLS/SYSTEM), top-bar status chips + Revert everything, splash only while loading — Sessions (Step 5) and PC Checkup (Step 7) join the groups when built
+- [x] Accessibility: keyboard, focus, ARIA, chart summaries, reduced motion, prefers-contrast, forced-colors; min window 1024×640
+- [x] Component gallery (dev only); Playwright screenshots (mocked IPC) + axe — 8 tests pass locally; added to CI
+- [ ] Re-measure window memory and UI CPU with the cheaper glass (needs Thinuda's OK to launch the build, NEEDS_YOU #10)
 
 ## Step 4 — Home Command Center + Boost 2.0
 - [ ] Home layout (hero states, readiness + top findings, telemetry rail, last-session card, quick toggles incl. Mini HUD / Wi-Fi game mode)
@@ -145,3 +146,4 @@ Resume rule: re-read `CLAUDE.md`, the master prompt and this file, then continue
 | 2026-12-06 | 1.9 | 6d67130 | data/*.json + schemas; never-touch by signer; voice/streaming/peripheral tools now protected |
 | 2026-12-06 | Step 2 (metrics) | 4df297f | Core self-metrics + ETW session stats on Settings; network ETW on demand, stops after 60 s idle |
 | 2026-12-06 | Step 2 (measure) | (this commit) | Measured with Thinuda's OK: idle window 169% → 3.3% of one core (static floor, idle pause, no idle springs/transitions); 518 MB still over budget → Step 3 (D-v3-07). Autostart unchanged |
+| 2026-12-06 | Step 3 | (this commit) | Neon Glass 2.0: glass levels (only shell + dialogs blur), tokens + WCAG test, Inter for UI text (Rajdhani dropped), HTML splash removed when ready, grouped sidebar, status chips + Revert everything, 13 new components, dev gallery, Playwright + axe (8 tests), page switch median 30 ms. Pre-existing npm audit findings (vitest/tinypool, i18next) left for Step 17 |

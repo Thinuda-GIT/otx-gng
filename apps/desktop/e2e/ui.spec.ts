@@ -1,0 +1,140 @@
+import AxeBuilder from "@axe-core/playwright";
+import { expect, test, type Page } from "@playwright/test";
+
+/** Every page, by its sidebar label (src/i18n/en.json → nav). */
+const PAGES = [
+  "Home",
+  "Library",
+  "PC Boost",
+  "Benchmark Lab",
+  "Usage Monitor",
+  "Network Analyzer",
+  "Traffic Shaper",
+  "Connections",
+  "Multi Internet",
+  "Community Servers",
+  "General Settings",
+];
+const SIZES = [
+  { width: 1024, height: 640 },
+  { width: 1920, height: 1080 },
+];
+const GLASS = ["full", "lite"] as const;
+
+/** Settings are persisted by zustand under this key; first run is marked done so the wizard stays shut. */
+async function boot(page: Page, glass: (typeof GLASS)[number], query = "") {
+  await page.addInitScript((g) => {
+    localStorage.setItem("otx-gng.settings", JSON.stringify({ state: { glassQuality: g, firstRunDone: true, reduceMotion: "on" }, version: 2 }));
+  }, glass);
+  await page.goto(`/${query}`);
+  await expect(page.locator("#boot-splash")).toHaveCount(0, { timeout: 5_000 });
+}
+
+async function open(page: Page, name: string) {
+  await page.getByRole("navigation", { name: "Main" }).getByRole("button", { name, exact: true }).click();
+  await page.waitForTimeout(400); // page chunk + one metrics tick
+}
+
+/** Nothing may spill sideways out of the content area. */
+async function expectNoHorizontalOverflow(page: Page) {
+  const over = await page.evaluate(() => {
+    const main = document.getElementById("main")!;
+    return main.scrollWidth - main.clientWidth;
+  });
+  expect(over, "horizontal overflow in #main (px)").toBeLessThanOrEqual(1);
+}
+
+async function expectAccessible(page: Page, label: string) {
+  const r = await new AxeBuilder({ page }).include("#root").analyze();
+  const bad = r.violations.filter((v) => v.impact === "serious" || v.impact === "critical");
+  expect(bad.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(" ")).slice(0, 3).join(", ")}`), label).toEqual([]);
+}
+
+for (const size of SIZES) {
+  for (const glass of GLASS) {
+    test(`pages at ${size.width}x${size.height}, glass ${glass}`, async ({ page }) => {
+      await page.setViewportSize(size);
+      await boot(page, glass);
+      for (const name of PAGES) {
+        await open(page, name);
+        await expect(page.locator("h1").first()).toBeVisible();
+        await expectNoHorizontalOverflow(page);
+        await page.screenshot({ path: `test-results/shots/${size.width}x${size.height}-${glass}-${name.replace(/\W+/g, "_")}.png` });
+        if (size.width === 1024 && glass === "full") await expectAccessible(page, name);
+      }
+    });
+  }
+}
+
+test("component gallery: every state, accessible", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await boot(page, "full", "?gallery");
+  await expect(page.locator("[data-gallery]")).toBeVisible();
+  await page.screenshot({ path: "test-results/shots/gallery.png", fullPage: true });
+  await expectAccessible(page, "gallery");
+  await page.getByRole("button", { name: "Open confirm dialog" }).click();
+  await expect(page.getByRole("dialog")).toBeVisible();
+  await expectAccessible(page, "confirm dialog");
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+});
+
+test("truncated text gets its full text as a tooltip", async ({ page }) => {
+  await page.setViewportSize({ width: 1024, height: 640 });
+  await boot(page, "full", "?gallery");
+  const label = page.getByText("A very long label that has to be truncated with a tooltip");
+  await label.hover();
+  await expect(label).toHaveAttribute("title", /A very long label/);
+});
+
+test("keyboard: tabs, table rows and Revert everything", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await boot(page, "full", "?gallery");
+  const tabs = page.getByRole("tablist", { name: "Example tabs" });
+  await tabs.getByRole("tab", { name: "Overview" }).focus();
+  await page.keyboard.press("ArrowRight");
+  await expect(tabs.getByRole("tab", { name: /Details/ })).toBeFocused();
+  await expect(tabs.getByRole("tab", { name: /Details/ })).toHaveAttribute("aria-selected", "true");
+
+  const table = page.getByRole("table", { name: "Example table" });
+  await table.getByRole("row").nth(1).focus();
+  await page.keyboard.press("ArrowDown");
+  await expect(table.locator('[data-index="1"]')).toBeFocused();
+  await page.keyboard.press("End");
+  await expect(table.locator('[data-index="199"]')).toBeFocused();
+
+  await page.getByRole("button", { name: "Revert everything" }).click();
+  await expect(page.getByRole("dialog", { name: "Revert everything?" })).toBeVisible();
+  await page.getByRole("button", { name: "Cancel" }).click();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+});
+
+test("page switch stays within 150 ms (median of 20)", async ({ page }) => {
+  await page.setViewportSize({ width: 1920, height: 1080 });
+  await boot(page, "full");
+  // Warm the page chunks first; the budget is for switching, not first download.
+  for (const name of PAGES) await open(page, name);
+  const times: number[] = [];
+  for (let i = 0; i < 20; i++) {
+    const name = i % 2 ? "Usage Monitor" : "Home";
+    // Measured inside the page: click → the new page's heading is in the DOM → next painted frame.
+    const ms = await page.evaluate(async (label) => {
+      const btn = [...document.querySelectorAll<HTMLButtonElement>('nav[aria-label="Main"] button')].find((b) => b.textContent?.trim() === label)!;
+      const t0 = performance.now();
+      btn.click();
+      await new Promise<void>((done) => {
+        const check = () =>
+          [...document.querySelectorAll("h1")].some((h) => h.textContent?.toLowerCase() === label.toLowerCase())
+            ? requestAnimationFrame(() => done())
+            : requestAnimationFrame(check);
+        check();
+      });
+      return performance.now() - t0;
+    }, name);
+    times.push(Math.round(ms));
+  }
+  times.sort((a, b) => a - b);
+  const median = times[10]!;
+  console.log(`page switch median ${median} ms (${times.join(", ")})`);
+  expect(median).toBeLessThanOrEqual(150);
+});

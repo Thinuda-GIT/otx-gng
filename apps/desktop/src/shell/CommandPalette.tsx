@@ -8,7 +8,7 @@ import { cleanRamNow, restoreInternet, revertEverything } from "../lib/actions";
 import { rank } from "../lib/search";
 import { useSettings } from "../store/settings";
 import { useUi, type PageId } from "../store/ui";
-import { EXTRA_PAGES, NAV } from "./nav";
+import { NAV } from "./nav";
 
 interface Cmd {
   id: string;
@@ -40,7 +40,7 @@ export function CommandPalette() {
   const input = useRef<HTMLInputElement>(null);
 
   const cmds = useMemo<Cmd[]>(() => {
-    const pages: Cmd[] = [...NAV, ...EXTRA_PAGES].map((n) => {
+    const pages: Cmd[] = NAV.map((n) => {
       const Icon = n.icon;
       return { id: `page-${n.id}`, label: t(`nav.${n.id}`), group: "pages", icon: <Icon size={17} />, keywords: PAGE_KEYWORDS[n.id], run: () => go(n.id) };
     });
@@ -104,7 +104,7 @@ export function CommandPalette() {
     <AnimatePresence>
       {open && (
         <motion.div className="absolute inset-0 z-[85] flex justify-center pt-[12vh]" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
-          <div className="absolute inset-0" style={{ background: "rgb(3 4 8 / .5)", backdropFilter: "blur(4px)" }} onClick={() => setOpen(false)} aria-hidden />
+          <div className="otx-scrim absolute inset-0" onClick={() => setOpen(false)} aria-hidden />
           <motion.div
             role="dialog"
             aria-modal="true"

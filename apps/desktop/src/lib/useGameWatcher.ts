@@ -45,6 +45,7 @@ export function useGameWatcher(): void {
         ui().logActivity(`${g.exe} closed: session reverted`);
       }),
       onDesktopEvent<[string, SessionReport]>("game-mode-started", ([exe, r]) => {
+        useLive.getState().setBoostSince(Date.now());
         const failed = r.steps.filter((s) => s.status === "failed");
         ui().toast({
           tone: failed.length ? "warn" : "ok",

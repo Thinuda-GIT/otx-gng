@@ -29,7 +29,7 @@ export function FirstRun({ open }: { open: boolean }) {
     <AnimatePresence>
       {open && (
         <motion.div className="absolute inset-0 z-[95] flex items-center justify-center p-6" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
-          <div className="absolute inset-0" style={{ background: "rgb(3 4 8 / .6)", backdropFilter: "blur(8px)" }} aria-hidden />
+          <div className="otx-scrim absolute inset-0" aria-hidden />
           <motion.div
             role="dialog"
             aria-modal="true"

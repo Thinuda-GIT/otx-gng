@@ -66,3 +66,18 @@ Format: date · decision · why · alternatives considered.
   and no SVG lens filter on lists and cards (solid translucent fills instead), and the idle pause stays. The
   first-run wizard's full-screen backdrop blur is also replaced. Step 3 re-measures with the PERF.md method.
 - **Alternatives:** drop glass entirely (loses the look Thinuda asked for); accept the miss (breaks Part 8).
+
+## 2026-12-06 — D-v3-08: Neon Glass 2.0 choices
+- **Glass levels:** level 1 (panels, cards, controls) is a translucent fill with the edge light and sheen but no
+  `backdrop-filter`; level 2 (sidebar, top bar) and level 3 (dialogs, popovers, palette) blur. Full-window scrims are
+  dark, not blurred. The SVG lens stays only on the one hero element (the Boost orb). **Why:** D-v3-07.
+- **Fonts:** Inter for all UI text including headings; Orbitron for display headings and HUD numbers; JetBrains Mono
+  for numbers in tables. Rajdhani and Orbitron 900 are no longer bundled.
+- **Splash:** plain HTML in `index.html`, painted before any script and removed when the first system snapshot
+  arrives (1.5 s cap). The old React splash waited a fixed 1.9 s. Branding text unchanged.
+- **Mocked IPC:** Playwright runs the app against the existing browser mock backend (`src/backend/mock.ts`) instead
+  of `@tauri-apps/api/mocks`; it already implements every command with realistic data and is what the preview uses.
+- **Snapshots:** screenshots are saved as CI artifacts and reviewed, not pixel-compared: live mock data and font
+  rendering differ per run and runner, so pixel baselines would fail without a real regression. Tests assert no
+  horizontal overflow, axe (no serious/critical), keyboard behaviour and the page-switch budget.
+- **Sidebar groups** contain only pages that exist; Sessions and PC Checkup are added by Steps 5 and 7.

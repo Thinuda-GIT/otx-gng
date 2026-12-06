@@ -1,7 +1,8 @@
-/** The one Glass primitive. Every surface in the app is built from it. */
+/** The one Glass primitive (GlassPanel). Every surface in the app is built from it. */
 import { forwardRef, type CSSProperties, type HTMLAttributes } from "react";
 
-export type GlassVariant = "regular" | "clear" | "tinted" | "thick";
+/** regular/clear/tinted: level 1 (no backdrop sampling). shell: level 2. thick: level 3 (dialogs). */
+export type GlassVariant = "regular" | "clear" | "tinted" | "shell" | "thick";
 
 export interface GlassProps extends HTMLAttributes<HTMLDivElement> {
   variant?: GlassVariant;

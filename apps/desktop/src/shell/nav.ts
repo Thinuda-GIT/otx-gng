@@ -21,23 +21,34 @@ export interface NavItem {
   isNew?: boolean;
 }
 
-/** Sidebar order from the brief. Benchmark Lab is reachable from Home and Usage Monitor. */
-export const NAV: NavItem[] = [
-  { id: "home", icon: Home },
-  { id: "connections", icon: Waypoints },
-  { id: "library", icon: Library },
-  { id: "community", icon: Globe2 },
-  { id: "network", icon: Network },
-  { id: "usage", icon: Activity, isNew: true },
-  { id: "boost", icon: Rocket },
-  { id: "multi", icon: Split },
-  { id: "shaper", icon: Gauge },
-  { id: "settings", icon: Settings },
+export type NavGroupId = "play" | "optimize" | "monitor" | "networkTools" | "system";
+
+export interface NavGroup {
+  id: NavGroupId;
+  items: NavItem[];
+}
+
+/** Sidebar groups (MASTER_PROMPT Step 3). Sessions joins PLAY in Step 5 and PC Checkup joins
+ *  OPTIMIZE in Step 7, when those pages exist. */
+export const NAV_GROUPS: NavGroup[] = [
+  { id: "play", items: [{ id: "home", icon: Home }, { id: "library", icon: Library }] },
+  { id: "optimize", items: [{ id: "boost", icon: Rocket }, { id: "benchmark", icon: Timer }] },
+  { id: "monitor", items: [{ id: "usage", icon: Activity }, { id: "network", icon: Network }] },
+  {
+    id: "networkTools",
+    items: [
+      { id: "shaper", icon: Gauge },
+      { id: "connections", icon: Waypoints },
+      { id: "multi", icon: Split },
+      { id: "community", icon: Globe2 },
+    ],
+  },
+  { id: "system", items: [{ id: "settings", icon: Settings }] },
 ];
 
-export const EXTRA_PAGES: NavItem[] = [{ id: "benchmark", icon: Timer }];
+export const NAV: NavItem[] = NAV_GROUPS.flatMap((g) => g.items);
 
 export const PAGE_ICON: Record<PageId, LucideIcon> = {
-  ...(Object.fromEntries([...NAV, ...EXTRA_PAGES].map((n) => [n.id, n.icon])) as Record<PageId, LucideIcon>),
+  ...(Object.fromEntries(NAV.map((n) => [n.id, n.icon])) as Record<PageId, LucideIcon>),
   benchmark: BarChart3,
 };

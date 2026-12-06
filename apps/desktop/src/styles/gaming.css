@@ -196,7 +196,7 @@ html[data-glass="off"] .otx-scanlines { display: none; }
   height: 38px;
   flex-shrink: 0;
   font-family: var(--font-display);
-  font-weight: 900;
+  font-weight: 800;
   font-size: 17px;
   color: #05060a;
   background: linear-gradient(135deg, var(--accent), var(--accent-cyan));
@@ -251,11 +251,18 @@ html[data-glass="off"] .otx-scanlines { display: none; }
   filter: drop-shadow(0 0 6px rgb(var(--orb)));
 }
 
-/* Splash credit */
-.splash-credit {
-  font-family: var(--font-mono);
-  font-size: 12px;
-  letter-spacing: 0.5em;
-  text-transform: uppercase;
-  color: rgb(var(--rgb-accent) / 0.9);
+/* ---------- Windows contrast themes (forced-colors) ---------- */
+@media (forced-colors: active) {
+  .neon-text {
+    background: none;
+    color: CanvasText;
+    filter: none;
+  }
+  .otx-backdrop,
+  .hud-frame,
+  .hud-corners,
+  .hud-rule { display: none; }
+  .nav-bar { background: Highlight; box-shadow: none; }
+  .player-card { border: 1px solid CanvasText; box-shadow: none; }
+  :focus-visible { outline-color: Highlight; }
 }

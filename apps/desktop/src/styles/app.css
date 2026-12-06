@@ -5,8 +5,8 @@
 @import "./gaming.css" layer(components);
 
 @theme {
-  --font-display: "Orbitron", "Rajdhani", "Segoe UI", system-ui, sans-serif;
-  --font-head: "Rajdhani", "Segoe UI", system-ui, sans-serif;
+  --font-display: "Orbitron", "Segoe UI", system-ui, sans-serif;
+  --font-head: "Inter", "Segoe UI", system-ui, sans-serif;
   --font-body: "Inter", "Segoe UI", system-ui, sans-serif;
   --font-mono: "JetBrains Mono", "Cascadia Mono", Consolas, monospace;
   --color-ok: #1ef2a0;
@@ -14,9 +14,13 @@
   --color-net: #2de2ff;
   --color-gpu: #8b6cff;
   --color-warn: #ffb020;
-  --color-t1: rgb(255 255 255 / 0.92);
-  --color-t2: rgb(255 255 255 / 0.64);
-  --color-t3: rgb(255 255 255 / 0.4);
+  --color-t1: rgb(255 255 255 / 0.94);
+  --color-t2: rgb(255 255 255 / 0.7);
+  --color-t3: rgb(255 255 255 / 0.42);
+  --color-success: #1ef2a0;
+  --color-warning: #ffb020;
+  --color-danger: #ff5c74;
+  --color-info: #2de2ff;
 }
 
 /* Base element styles live in the base layer so Tailwind utilities can override them. */
@@ -42,7 +46,7 @@ body {
   overflow: hidden;
   -webkit-font-smoothing: antialiased;
   user-select: none;
-  font-feature-settings: "cv11", "ss01";
+  font-feature-settings: "cv11", "ss01", "tnum";
 }
 
 /* Browser preview (no Tauri): show the canvas behind the rounded window */
@@ -50,10 +54,12 @@ html:not([data-tauri]) body {
   background: #000;
 }
 
-.font-head { font-family: var(--font-head); letter-spacing: 0.02em; }
+.font-head { font-family: var(--font-head); font-weight: 600; }
 .num { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+/* Live numbers never jitter, whatever font they are in. */
+.tabular { font-variant-numeric: tabular-nums; }
 
-h1, h2, h3 { font-family: var(--font-head); font-weight: 700; margin: 0; letter-spacing: 0.02em; }
+h1, h2, h3 { font-family: var(--font-head); font-weight: 600; margin: 0; }
 
 input, select, textarea, button { font: inherit; color: inherit; }
 input[type="text"], input[type="search"], textarea { user-select: text; }

@@ -92,10 +92,23 @@ export function LiveChart({ series, max, height = 120, grid = true, ariaLabel }:
     return () => cancelAnimationFrame(frame.current);
   }, [series, max, grid, paused]);
 
-  return <canvas ref={ref} role="img" aria-label={ariaLabel} className="block w-full" style={{ height }} />;
+  return <canvas ref={ref} role="img" aria-label={chartSummary(ariaLabel, series)} className="block w-full" style={{ height }} />;
+}
+
+/** Text summary for screen readers: latest, low and high of each series (Step 3 accessibility). */
+export function chartSummary(label: string, series: Series[]): string {
+  const parts = series
+    .filter((s) => s.values.length > 0)
+    .map((s) => {
+      const v = s.values;
+      const r = (n: number) => (Math.abs(n) >= 10 ? Math.round(n) : Math.round(n * 10) / 10);
+      const name = s.label ? `${s.label}: ` : "";
+      return `${name}now ${r(v[v.length - 1]!)}, low ${r(Math.min(...v))}, high ${r(Math.max(...v))}`;
+    });
+  return parts.length ? `${label}. ${parts.join("; ")}.` : `${label}. No data yet.`;
 }
 
 /** Tiny sparkline, used as a faint "heartbeat" behind key stats. */
-export function Sparkline({ values, color, height = 36 }: { values: number[]; color: string; height?: number }) {
-  return <LiveChart series={[{ values, color, fill: true }]} height={height} grid={false} ariaLabel="Trend" />;
+export function Sparkline({ values, color, height = 36, label = "Trend" }: { values: number[]; color: string; height?: number; label?: string }) {
+  return <LiveChart series={[{ values, color, fill: true }]} height={height} grid={false} ariaLabel={label} />;
 }

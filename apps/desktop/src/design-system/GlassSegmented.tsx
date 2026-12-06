@@ -75,7 +75,7 @@ export function GlassSegmented<T extends string>({
               <motion.span
                 layoutId={lensId}
                 transition={spring}
-                className="glass glass--tinted glass--lens absolute inset-0"
+                className="glass glass--tinted absolute inset-0"
                 style={{ ["--radius" as string]: "12px" }}
                 aria-hidden
               />

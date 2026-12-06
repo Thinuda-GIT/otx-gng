@@ -31,6 +31,9 @@ interface UiStore {
   page: PageId;
   subTab: Record<string, string>;
   sidebarCollapsed: boolean;
+  /** Sidebar groups the user folded. */
+  closedGroups: string[];
+  toggleGroup: (id: string) => void;
   paletteOpen: boolean;
   toasts: Toast[];
   activity: Activity[];
@@ -51,6 +54,8 @@ export const useUi = create<UiStore>()((set) => ({
   page: "home",
   subTab: {},
   sidebarCollapsed: false,
+  closedGroups: [],
+  toggleGroup: (id) => set((s) => ({ closedGroups: s.closedGroups.includes(id) ? s.closedGroups.filter((g) => g !== id) : [...s.closedGroups, id] })),
   paletteOpen: false,
   toasts: [],
   activity: [],

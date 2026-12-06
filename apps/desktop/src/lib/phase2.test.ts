@@ -137,3 +137,18 @@ describe("Failover decision", async () => {
     expect(failoverTarget([list[0]!, a("wifi", { kind: "wifi", lossPct: 100 })], 5)).toBeNull();
   });
 });
+
+import { chartSummary } from "../design-system/LiveChart";
+import { elapsed } from "../shell/TopBar";
+
+describe("Step 3 helpers", () => {
+  it("summarises charts for screen readers", () => {
+    expect(chartSummary("CPU", [{ values: [10, 52.4, 31], color: "1 1 1", label: "CPU %" }])).toBe("CPU. CPU %: now 31, low 10, high 52.");
+    expect(chartSummary("Ping", [])).toBe("Ping. No data yet.");
+  });
+  it("formats the Boost timer", () => {
+    expect(elapsed(0)).toBe("0:00");
+    expect(elapsed(65_000)).toBe("1:05");
+    expect(elapsed(3_725_000)).toBe("1:02:05");
+  });
+});

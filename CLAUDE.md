@@ -5,6 +5,9 @@ Free GPL-3.0 Windows game booster, built and performed by Thinuda. Current job: 
 unchecked item). Decisions: `docs/v0.3/DECISIONS.md`. Human-only tasks: `docs/v0.3/NEEDS_YOU.md`.
 VM-only checks: `docs/v0.3/MANUAL_CHECKS.md`. **Never launch the app build on this PC** (it rewrites the autostart
 entry on start) unless Thinuda OKs it (NEEDS_YOU #9).
+UI rules (Step 3): only `Glass variant="shell"` (sidebar, top bar) and `thick` (dialogs) blur the backdrop; panels
+never do. Full-window scrims are `.otx-scrim` (dark, no blur). Orbitron only for display headings and HUD numbers.
+Components live in `src/design-system` (see `?gallery` in `npm run dev`); colours come from `styles/tokens.css`.
 
 ## Never (rule 3.1 — each needs a test, lint or documented manual check)
 1. No access to another process's memory; never request PROCESS_VM_READ/WRITE/OPERATION, CREATE_THREAD,
@@ -49,6 +52,7 @@ cargo fmt --all -- --check
 cargo clippy --workspace --all-targets --all-features -- -D warnings
 cargo test --workspace
 cd apps/desktop; npm run typecheck; npm run lint; npm test; npm run build
+cd apps/desktop; npm run test:e2e   # UI pages + gallery, axe, keyboard, page switch (Edge, mocked backend)
 ```
 
 ## Git

@@ -193,7 +193,7 @@ export function Settings() {
                     aria-label={a.value}
                     onClick={() => s.set("accent", a.value)}
                     className="h-7 w-7 rounded-full transition-transform hover:scale-110"
-                    style={{ background: `rgb(${a.rgb})`, boxShadow: s.accent === a.value ? `0 0 0 2px #05060a, 0 0 0 4px rgb(${a.rgb}), 0 0 16px rgb(${a.rgb})` : "inset 0 0 0 1px rgb(255 255 255 / .3)" }}
+                    style={{ background: `rgb(${a.rgb})`, boxShadow: s.accent === a.value ? `0 0 0 2px var(--bg-0), 0 0 0 4px rgb(${a.rgb}), 0 0 16px rgb(${a.rgb})` : "inset 0 0 0 1px rgb(255 255 255 / .3)" }}
                   />
                 ))}
               </div>
@@ -208,6 +208,7 @@ export function Settings() {
             <ToggleRow label={t("settings.sounds")} hint="Off by default." checked={s.uiSounds} onChange={(v) => s.set("uiSounds", v)} />
           </Panel>
 
+          <div id="settings-core" className="scroll-mt-28" />
           <Panel title={t("settings.core")} help={t("settings.coreHelp")} right={<CoreBadge core={core} />}>
             <CoreDetails core={core} system={system} />
           </Panel>

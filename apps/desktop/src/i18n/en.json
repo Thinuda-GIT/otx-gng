@@ -20,7 +20,14 @@
     "shaper": "Traffic Shaper",
     "settings": "General Settings",
     "benchmark": "Benchmark Lab",
-    "new": "New"
+    "new": "New",
+    "groups": {
+      "play": "Play",
+      "optimize": "Optimize",
+      "monitor": "Monitor",
+      "networkTools": "Network tools",
+      "system": "System"
+    }
   },
   "top": {
     "search": "Search or run a command",
@@ -33,7 +40,19 @@
     "previewTitle": "Browser preview: every value is sample data. Nothing on your PC is read or changed.",
     "dryRun": "Dry run",
     "dryRunTitle": "Dry run is on: actions only report what they would change. Turn it off in PC Boost.",
-    "noNotifications": "No notifications yet."
+    "noNotifications": "No notifications yet.",
+    "coreConnected": "Core connected",
+    "coreTitle": "State of the OTX Core service, which makes the changes. Click for details.",
+    "game": "Game: {{name}}",
+    "gameTitle": "A game is running. Animations are off while it runs.",
+    "boostActive": "Boost active {{time}}",
+    "boostTitle": "Game Mode is on. Everything it changed reverts when the game closes.",
+    "revertAll": "Revert everything",
+    "revertTitle": "Undo every change OTX.GNG made, from the saved journal",
+    "revertConfirmTitle": "Revert everything?",
+    "revertIntro": "OTX.GNG puts back the saved previous state of each item. Nothing else is touched.",
+    "revertNothing": "OTX.GNG has no active changes on this PC.",
+    "revertList": "These changes will be undone:"
   },
   "window": {
     "minimize": "Minimize",

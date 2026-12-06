@@ -96,7 +96,7 @@ function LiveTraffic() {
                   <Sparkline values={a.history} color={a.purpose === "game" ? "30 242 160" : "45 226 255"} height={36} />
                 </div>
                 <div className="otx-progress">
-                  <span style={{ width: `${(total / max) * 100}%`, background: a.purpose === "game" ? undefined : a.purpose === "update" || a.purpose === "cloud-sync" ? "linear-gradient(90deg,#FFB020,#FF3D5A)" : undefined }} />
+                  <span style={{ width: `${(total / max) * 100}%`, background: a.purpose === "game" ? undefined : a.purpose === "update" || a.purpose === "cloud-sync" ? "linear-gradient(90deg,var(--accent-amber),var(--accent-red))" : undefined }} />
                 </div>
                 <div className="num text-right text-[13px]">
                   <div className="text-t1">↓ {formatRate(a.downKbps)}</div>

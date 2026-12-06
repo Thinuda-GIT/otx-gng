@@ -1,7 +1,13 @@
-/** Modal / sheet: springs up, the background dims and blurs. Esc closes, focus is trapped and restored. */
+/** Where overlays render: the window frame (so they match its rounded corners), else <body>. */
+export function overlayRoot(): Element {
+  return document.querySelector(".otx-window") ?? document.body;
+}
+
+/** Modal / sheet: springs up, the background dims. Esc closes, focus is trapped and restored. */
 import { AnimatePresence, motion } from "motion/react";
 import { X } from "lucide-react";
 import { useEffect, useId, useRef, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 import { spring } from "./motion";
 
 export interface GlassModalProps {
@@ -51,18 +57,17 @@ export function GlassModal({ open, onClose, title, children, footer, width = 560
     };
   }, [open, onClose]);
 
-  return (
+  return createPortal(
     <AnimatePresence>
       {open && (
         <motion.div
-          className="absolute inset-0 z-[80] flex items-end justify-center p-6 sm:items-center"
+          className="absolute inset-0 z-[90] flex items-end justify-center p-6 sm:items-center"
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
         >
           <div
-            className="absolute inset-0"
-            style={{ background: "rgb(3 4 8 / 0.55)", backdropFilter: "blur(6px)" }}
+            className="otx-scrim absolute inset-0"
             onClick={onClose}
             aria-hidden
           />
@@ -96,6 +101,7 @@ export function GlassModal({ open, onClose, title, children, footer, width = 560
           </motion.div>
         </motion.div>
       )}
-    </AnimatePresence>
+    </AnimatePresence>,
+    overlayRoot(),
   );
 }
