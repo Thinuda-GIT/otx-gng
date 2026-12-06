@@ -42,8 +42,10 @@ pub async fn game_launch(state: tauri::State<'_, AppState>, id: String) -> Resul
     use std::os::windows::process::CommandExt;
     match g.launch.as_deref() {
         Some(uri) if uri.starts_with("steam://rungameid/") || uri.starts_with("com.epicgames.launcher://apps/") => {
-            // explorer.exe hands registered URI schemes to their launcher.
-            std::process::Command::new("explorer.exe")
+            // explorer.exe hands registered URI schemes to their launcher. Absolute path, so a
+            // planted explorer.exe in the working directory or PATH is never run.
+            let windir = std::env::var_os("SystemRoot").unwrap_or_else(|| r"C:\Windows".into());
+            std::process::Command::new(Path::new(&windir).join("explorer.exe"))
                 .arg(uri)
                 .creation_flags(CREATE_NO_WINDOW)
                 .spawn()

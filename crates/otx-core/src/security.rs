@@ -23,8 +23,89 @@ use windows::Win32::System::Threading::{GetCurrentProcess, OpenProcessToken, Que
 pub const PIPE_SDDL: &str = "D:P(A;;GA;;;SY)(A;;GA;;;BA)(A;;GA;;;OW)(A;;0x12008b;;;IU)";
 
 /// Data directory DACL (ProgramData\OTX.GNG): protected (no inheritance from ProgramData, where
-/// normal users may create files), SYSTEM + Administrators full, Users read-only.
-pub const DATA_DIR_SDDL: &str = "D:PAI(A;OICI;FA;;;SY)(A;OICI;FA;;;BA)(A;OICI;0x1200a9;;;BU)";
+/// normal users may create files), SYSTEM + Administrators only. The app never reads this folder
+/// directly; it gets the journal and logs through the Core. Reapplied on every start, so an
+/// upgraded v0.2.0 install (which granted Users read access) is tightened too.
+pub const DATA_DIR_SDDL: &str = "D:PAI(A;OICI;FA;;;SY)(A;OICI;FA;;;BA)";
+
+/// Privileges the Core keeps; every other privilege is removed from its token at start-up
+/// (`SE_PRIVILEGE_REMOVED`, irreversible for the process lifetime). SeDebugPrivilege,
+/// SeLoadDriverPrivilege, SeTcbPrivilege, SeIncreaseBasePriorityPrivilege (Realtime) and the
+/// rest are gone.
+pub const KEPT_PRIVILEGES: &[(&str, &str)] = &[
+    (
+        "SeChangeNotifyPrivilege",
+        "path traversal; required by Windows for normal file access",
+    ),
+    ("SeProfileSingleProcessPrivilege", "RAM Cleaner: standby/modified list commands"),
+    ("SeIncreaseQuotaPrivilege", "RAM Cleaner: system file cache trim"),
+    (
+        "SeSystemProfilePrivilege",
+        "ETW kernel tracing for frame-time capture and per-app traffic",
+    ),
+];
+
+/// Removes every privilege not in `KEPT_PRIVILEGES` from this process's token. Returns the
+/// names removed.
+pub fn drop_privileges() -> anyhow::Result<Vec<String>> {
+    use windows::Win32::Security::{
+        AdjustTokenPrivileges, LookupPrivilegeNameW, TokenPrivileges, LUID_AND_ATTRIBUTES, SE_PRIVILEGE_REMOVED, TOKEN_ADJUST_PRIVILEGES,
+        TOKEN_PRIVILEGES,
+    };
+    let mut token = HANDLE::default();
+    unsafe { OpenProcessToken(GetCurrentProcess(), TOKEN_ADJUST_PRIVILEGES | TOKEN_QUERY, &mut token)? };
+    let token = Handle(token);
+    let mut len = 0u32;
+    let _ = unsafe { GetTokenInformation(token.0, TokenPrivileges, None, 0, &mut len) };
+    let mut buf = vec![0u64; (len as usize).div_ceil(8)];
+    unsafe { GetTokenInformation(token.0, TokenPrivileges, Some(buf.as_mut_ptr().cast()), len, &mut len)? };
+    let tp = buf.as_ptr() as *const TOKEN_PRIVILEGES;
+    let count = unsafe { (*tp).PrivilegeCount } as usize;
+    let items = unsafe { std::slice::from_raw_parts((*tp).Privileges.as_ptr(), count) };
+    let mut removed = Vec::new();
+    for item in items {
+        let mut name = [0u16; 128];
+        let mut n = name.len() as u32;
+        unsafe { LookupPrivilegeNameW(windows::core::PCWSTR::null(), &item.Luid, Some(PWSTR(name.as_mut_ptr())), &mut n)? };
+        let name = String::from_utf16_lossy(&name[..n as usize]);
+        if KEPT_PRIVILEGES.iter().any(|(k, _)| k.eq_ignore_ascii_case(&name)) {
+            continue;
+        }
+        let one = TOKEN_PRIVILEGES {
+            PrivilegeCount: 1,
+            Privileges: [LUID_AND_ATTRIBUTES {
+                Luid: item.Luid,
+                Attributes: SE_PRIVILEGE_REMOVED,
+            }],
+        };
+        unsafe { AdjustTokenPrivileges(token.0, false, Some(&one), 0, None, None)? };
+        removed.push(name);
+    }
+    Ok(removed)
+}
+
+/// Names of the privileges currently in this process's token.
+pub fn held_privileges() -> anyhow::Result<Vec<String>> {
+    use windows::Win32::Security::{LookupPrivilegeNameW, TokenPrivileges, TOKEN_PRIVILEGES};
+    let mut token = HANDLE::default();
+    unsafe { OpenProcessToken(GetCurrentProcess(), TOKEN_QUERY, &mut token)? };
+    let token = Handle(token);
+    let mut len = 0u32;
+    let _ = unsafe { GetTokenInformation(token.0, TokenPrivileges, None, 0, &mut len) };
+    let mut buf = vec![0u64; (len as usize).div_ceil(8)];
+    unsafe { GetTokenInformation(token.0, TokenPrivileges, Some(buf.as_mut_ptr().cast()), len, &mut len)? };
+    let tp = buf.as_ptr() as *const TOKEN_PRIVILEGES;
+    let count = unsafe { (*tp).PrivilegeCount } as usize;
+    let items = unsafe { std::slice::from_raw_parts((*tp).Privileges.as_ptr(), count) };
+    let mut out = Vec::new();
+    for item in items {
+        let mut name = [0u16; 128];
+        let mut n = name.len() as u32;
+        unsafe { LookupPrivilegeNameW(windows::core::PCWSTR::null(), &item.Luid, Some(PWSTR(name.as_mut_ptr())), &mut n)? };
+        out.push(String::from_utf16_lossy(&name[..n as usize]));
+    }
+    Ok(out)
+}
 
 /// An owned security descriptor allocated by LocalAlloc inside the SDDL converter.
 pub struct SecurityDescriptor(PSECURITY_DESCRIPTOR);
@@ -238,6 +319,38 @@ mod tests {
     fn sddl_strings_parse() {
         assert!(SecurityDescriptor::from_sddl(PIPE_SDDL).is_ok());
         assert!(SecurityDescriptor::from_sddl(DATA_DIR_SDDL).is_ok());
+    }
+
+    /// Runs in a child copy of the test binary so dropping privileges never affects other tests.
+    #[test]
+    fn privilege_drop_removes_sedebug_and_everything_not_kept() {
+        if std::env::var("OTX_PRIV_CHILD").is_ok() {
+            drop_privileges().unwrap();
+            let held = held_privileges().unwrap();
+            assert!(!held.iter().any(|p| p.eq_ignore_ascii_case("SeDebugPrivilege")), "{held:?}");
+            for p in &held {
+                assert!(
+                    KEPT_PRIVILEGES.iter().any(|(k, _)| k.eq_ignore_ascii_case(p)),
+                    "unexpected privilege {p}"
+                );
+            }
+            return;
+        }
+        let status = std::process::Command::new(std::env::current_exe().unwrap())
+            .args([
+                "--exact",
+                "security::tests::privilege_drop_removes_sedebug_and_everything_not_kept",
+                "--nocapture",
+            ])
+            .env("OTX_PRIV_CHILD", "1")
+            .status()
+            .unwrap();
+        assert!(status.success());
+    }
+
+    #[test]
+    fn data_dir_grants_nothing_to_users() {
+        assert!(!DATA_DIR_SDDL.contains(";;;BU)") && !DATA_DIR_SDDL.contains(";;;WD)") && !DATA_DIR_SDDL.contains(";;;IU)"));
     }
 
     #[test]

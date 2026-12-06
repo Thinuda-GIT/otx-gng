@@ -97,7 +97,14 @@ fn data_dir(service_mode: bool) -> anyhow::Result<PathBuf> {
 
 fn init_logging(dir: &std::path::Path, to_stdout: bool) -> tracing_appender::non_blocking::WorkerGuard {
     use tracing_subscriber::prelude::*;
-    let file = tracing_appender::rolling::daily(dir.join("logs"), "core.log");
+    // Daily files, the last 7 kept. Logs hold no secrets (no tokens or keys ever reach the Core).
+    let file = tracing_appender::rolling::RollingFileAppender::builder()
+        .rotation(tracing_appender::rolling::Rotation::DAILY)
+        .filename_prefix("core")
+        .filename_suffix("log")
+        .max_log_files(7)
+        .build(dir.join("logs"))
+        .expect("log directory is writable");
     let (writer, guard) = tracing_appender::non_blocking(file);
     let filter = tracing_subscriber::EnvFilter::try_from_env("OTX_LOG").unwrap_or_else(|_| "info".into());
     let file_layer = tracing_subscriber::fmt::layer().with_ansi(false).with_writer(writer);
@@ -113,6 +120,13 @@ fn init_logging(dir: &std::path::Path, to_stdout: bool) -> tracing_appender::non
 /// Shared startup: open the journal, run the watchdog recovery, build state.
 fn build_state(mode: CoreMode, flags: Flags, dir: PathBuf) -> anyhow::Result<Arc<CoreState>> {
     let core_dir = std::env::current_exe()?.parent().map(PathBuf::from).unwrap_or_default();
+    // Before anything else runs: remove every privilege the Core does not use (3.5).
+    match security::drop_privileges() {
+        Ok(removed) => {
+            tracing::info!(?removed, kept = ?security::held_privileges().unwrap_or_default(), "privileges removed from the Core token")
+        }
+        Err(e) => tracing::error!(error = %e, "could not drop privileges"),
+    }
     let mut journal = Journal::open(&dir)?;
     let reverter = SystemReverter { dry_run: flags.dry_run };
     let recovered = journal.recover(&reverter)?;
