@@ -8,6 +8,7 @@ import type {
   Connection,
   ActionResult,
   CoreConnection,
+  CoreMetrics,
   ProcessDetails,
   DnsResult,
   DnsServer,
@@ -83,6 +84,21 @@ export class MockBackend implements Backend {
 
   async getCoreConnection(): Promise<CoreConnection> {
     return { link: "notRunning", message: "Browser preview: there is no Core service here.", status: null };
+  }
+
+  async getCoreMetrics(): Promise<CoreMetrics> {
+    return {
+      uptimeS: 3600,
+      cpuTimeMs: 180,
+      cpuAvgPctOfCore: 0.005,
+      privateBytes: 6_400_000,
+      workingSetBytes: 13_000_000,
+      lastSampleUs: 420,
+      etw: [
+        { name: "OTX.GNG Network", running: false, eventsLost: 0, buffersLost: 0 },
+        { name: "OTX.GNG Frames", running: false, eventsLost: 0, buffersLost: 0 },
+      ],
+    };
   }
 
   async setUiVisible(_visible: boolean): Promise<void> {}

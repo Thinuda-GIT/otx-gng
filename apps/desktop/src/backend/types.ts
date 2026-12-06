@@ -3,6 +3,7 @@
  *  From Phase 2 on these types are generated from the Rust `otx-protocol` crate (ts-rs). */
 
 import type { CoreConnection } from "./generated/CoreConnection";
+import type { CoreMetrics } from "./generated/CoreMetrics";
 import type { SystemInfo } from "./generated/SystemInfo";
 import type { ProcessGroup } from "./generated/ProcessGroup";
 import type { PriorityLevel } from "./generated/PriorityLevel";
@@ -14,6 +15,8 @@ export type Tier = 0 | 1 | 2;
 /** Generated from Rust (crates/otx-protocol) by ts-rs. Never edit the generated files by hand. */
 export type { SystemInfo, CoreConnection };
 export type { CoreStatus } from "./generated/CoreStatus";
+export type { CoreMetrics } from "./generated/CoreMetrics";
+export type { EtwSessionStats } from "./generated/EtwSessionStats";
 export type { GpuInfo } from "./generated/GpuInfo";
 export type { PowerPlan } from "./generated/PowerPlan";
 
@@ -273,6 +276,8 @@ export interface Backend {
   readonly kind: "mock" | "tauri";
   getSystemInfo(): Promise<SystemSnapshot>;
   getCoreConnection(): Promise<CoreConnection>;
+  /** The Core's own CPU, memory and ETW sessions (Settings → Core service). */
+  getCoreMetrics(): Promise<CoreMetrics>;
   /** Relaunch the app (repair notice after a protocol mismatch). */
   restartApp(): Promise<void>;
   /** Window hidden/minimized ↔ visible: drives sampling rates and the WebView2 memory target. */

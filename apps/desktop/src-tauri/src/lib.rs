@@ -213,6 +213,16 @@ async fn core_list_changes(state: tauri::State<'_, AppState>) -> Result<Vec<Chan
     }
 }
 
+/// The Core's own CPU, memory and ETW sessions (Settings → Core service).
+#[tauri::command]
+async fn core_metrics(state: tauri::State<'_, AppState>) -> Result<otx_protocol::CoreMetrics, String> {
+    match state.core.call(Request::GetCoreMetrics).await {
+        Ok(Response::CoreMetrics(m)) => Ok(m),
+        Ok(_) => Err("unexpected reply from the Core".into()),
+        Err(e) => Err(e.message),
+    }
+}
+
 #[tauri::command]
 async fn core_revert(state: tauri::State<'_, AppState>, id: Option<String>) -> Result<ActionResult, String> {
     let req = match id {
@@ -332,6 +342,7 @@ pub fn run() {
             core_set_efficiency,
             core_end_process,
             core_list_changes,
+            core_metrics,
             core_revert,
             boost::tweaks_status,
             boost::tweak_set,

@@ -17,6 +17,7 @@ mod actions;
 mod boost;
 mod capture;
 mod dns;
+mod etw;
 mod install;
 mod journal;
 mod lifecycle;
@@ -25,6 +26,7 @@ mod platform;
 mod process;
 mod ram;
 mod security;
+mod selfmetrics;
 mod server;
 mod session;
 mod shaper;
@@ -135,6 +137,7 @@ fn init_logging(dir: &std::path::Path, to_stdout: bool) -> tracing_appender::non
 /// Shared startup: open the journal, run the watchdog recovery, build state.
 fn build_state(mode: CoreMode, flags: Flags, dir: PathBuf) -> anyhow::Result<Arc<CoreState>> {
     let core_dir = std::env::current_exe()?.parent().map(PathBuf::from).unwrap_or_default();
+    crate::selfmetrics::mark_start();
     // Before anything else runs: remove every privilege the Core does not use (3.5).
     match security::drop_privileges() {
         Ok(removed) => {

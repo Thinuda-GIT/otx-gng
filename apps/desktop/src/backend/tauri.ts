@@ -3,7 +3,7 @@
  *  command as phases complete, so the UI never changes shape. */
 import { invoke } from "@tauri-apps/api/core";
 import { MockBackend } from "./mock";
-import type { ActionResult, ChangeRecord, CoreConnection, Metrics, PriorityLevel, ProcessDetails, ProcessGroup, SystemMetrics, SystemSnapshot } from "./types";
+import type { ActionResult, ChangeRecord, CoreConnection, CoreMetrics, Metrics, PriorityLevel, ProcessDetails, ProcessGroup, SystemMetrics, SystemSnapshot } from "./types";
 import type { ChangeEntry } from "./generated/ChangeEntry";
 import type { DnsResult, DnsServer, RamCleanResult, RamMethod, RamStatus, Tweak, TweakApplyResult } from "./types";
 import type { RamCleanReport } from "./generated/RamCleanReport";
@@ -48,6 +48,10 @@ export class TauriBackend extends MockBackend {
 
   override async getCoreConnection(): Promise<CoreConnection> {
     return invoke<CoreConnection>("core_connection");
+  }
+
+  override async getCoreMetrics(): Promise<CoreMetrics> {
+    return invoke<CoreMetrics>("core_metrics");
   }
 
   override async setUiVisible(visible: boolean): Promise<void> {

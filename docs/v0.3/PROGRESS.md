@@ -26,12 +26,12 @@ Resume rule: re-read `CLAUDE.md`, the master prompt and this file, then continue
 - [x] Step 1 independent review (2.10) — 2 blockers + 10 should-fix + 6 nits; all fixed or decided (D-v3-05), see log
 
 ## Step 2 — Make OTX lighter
-- [ ] Core sampling states (idle event-driven / window 1 s / session), shared snapshot, ETW on demand, below-normal samplers
-- [ ] Core self-metrics on Settings → Core service
-- [ ] UI: code-split pages, bundle budget, canvas charts, virtualized tables, one render per tick
-- [ ] Hidden window: stop subscriptions/timers/animations, WebView2 memory target low (guarded)
-- [ ] Game session UI limits; local subset fonts
-- [ ] PERF.md "After" (Step 2)
+- [x] Core sampling states (idle 5 s / window 1 s / session 2 s), shared snapshot, ETW on demand (network trace stops after 60 s idle; frames only during capture), below-normal samplers — 385f144 + next. Idle detection is a 5 s NtQuerySystemInformation poll in the app, not ETW process events (kernel-process ETW needs elevation; the app is unprivileged) — D-v3-06
+- [x] Core self-metrics on Settings → Core service (CPU avg, memory, last sample time, ETW sessions + lost events)
+- [x] UI: code-split pages, bundle budget (scripts/check-bundle.mjs in `npm run build`), canvas charts, virtualized tables, one render per tick (v0.2 already had all but the budget)
+- [x] Hidden window: stop subscriptions/timers/animations, WebView2 memory target low (guarded, runtime 114+) — 385f144
+- [x] Game session UI limits (1 Hz, animations off, glass off); local subset fonts (latin subsets via @fontsource)
+- [ ] PERF.md "After" (Step 2) — blocked on NEEDS_YOU #9 (launching a dev build here rewrites the autostart entry)
 
 ## Step 3 — Neon Glass 2.0
 - [ ] Tokens (CSS vars + TS export), Inter body / Orbitron display, tabular numbers, WCAG AA contrast
@@ -141,5 +141,5 @@ Resume rule: re-read `CLAUDE.md`, the master prompt and this file, then continue
 | 2026-12-06 | 1.2 | 4407a8d | 20 Tweak Cards; card/manifest agreement + no-FPS-promise tests; TWEAKS.md generated |
 | 2026-12-06 | 1.1, 1.10 | 73fe4f6 | Platform trait + FakePlatform; restore point ProtectionOff/TooSoon honest text |
 | 2026-12-06 | Step 2 (part) | 385f144 | Shared process snapshot, sampling states, WebView2 memory target Low when hidden, bundle budget |
-| 2026-12-06 | Step 1 review | b1c6d0b + next | Blockers: publisher signers made CS2 "anti-cheat" (fixed: vendor-only signers + test); data folder takeover → HKLM writes (fixed: owner + junction refusal + undo data bound to manifest). Should-fix: sleep/sign-out wiped shaper rules (prune-only, shaper persistent), uninstall order, fail-closed ProcessAccess, restore-point wording ("requested"), dry-run recovery kept undo data, STOP_PENDING + start-up failure status, log redaction, rate-limit/pipe/log/installer tests, foreign Hello → version mismatch. Decided: name-or-signer protection (D-v3-05), app-only restart (copy already points to the installer), card power default (FakeSys default value, not a real write) |
+| 2026-12-06 | Step 1 review | b1c6d0b, 3999e37 | Blockers: publisher signers made CS2 "anti-cheat" (fixed: vendor-only signers + test); data folder takeover → HKLM writes (fixed: owner + junction refusal + undo data bound to manifest). Should-fix: sleep/sign-out wiped shaper rules (prune-only, shaper persistent), uninstall order, fail-closed ProcessAccess, restore-point wording ("requested"), dry-run recovery kept undo data, STOP_PENDING + start-up failure status, log redaction, rate-limit/pipe/log/installer tests, foreign Hello → version mismatch. Decided: name-or-signer protection (D-v3-05), app-only restart (copy already points to the installer), card power default (FakeSys default value, not a real write) |
 | 2026-12-06 | 1.9 | 6d67130 | data/*.json + schemas; never-touch by signer; voice/streaming/peripheral tools now protected |

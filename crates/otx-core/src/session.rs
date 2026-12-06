@@ -297,9 +297,11 @@ fn spawn_watchdog(state: Arc<CoreState>, watched: ProcessRef, generation: u64, w
         if current != Some(generation) {
             return; // ended or replaced by a newer session
         }
+        let t = std::time::Instant::now();
         let alive = otx_monitor::nt::snapshot(otx_monitor::nt::SHARED_MAX_AGE)
             .map(|ps| ps.iter().any(|p| p.pid == watched.pid && p.create_time == watched.create_time))
             .unwrap_or(true);
+        crate::selfmetrics::record_sample(t);
         if !alive {
             tracing::info!(pid = watched.pid, why, "reverting the session");
             end(&state);

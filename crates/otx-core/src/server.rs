@@ -62,6 +62,7 @@ pub fn is_change(r: &Request) -> bool {
             | Request::ListChanges
             | Request::ListTweaks
             | Request::GetTraffic
+            | Request::GetCoreMetrics
     )
 }
 
@@ -253,6 +254,7 @@ pub fn dispatch(state: &Arc<CoreState>, f: RequestFrame, client_pid: u32) -> Res
         Request::SetDns { servers, dry_run } => result(f.id, crate::boost::set_dns(state, &servers, dry_run)),
         Request::StartSession { game, profile, dry_run } => result(f.id, crate::session::start(state, game, &profile, dry_run, client_pid)),
         Request::EndSession => ResponseFrame::ok(f.id, crate::session::handle_end(state)),
+        Request::GetCoreMetrics => ResponseFrame::ok(f.id, Response::CoreMetrics(crate::selfmetrics::collect())),
         Request::GetTraffic => match crate::traffic::snapshot() {
             Ok(t) => ResponseFrame::ok(f.id, Response::Traffic(t)),
             Err(e) => ResponseFrame::err(f.id, ErrorCode::Unsupported, e),

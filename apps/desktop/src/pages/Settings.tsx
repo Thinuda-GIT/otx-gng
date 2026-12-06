@@ -11,7 +11,7 @@ import { useUi } from "../store/ui";
 import { APP_VERSION } from "../shell/Sidebar";
 import { CoreBadge } from "../shell/CoreBadge";
 import { backend } from "../backend";
-import type { CoreConnection, SystemSnapshot } from "../backend/types";
+import type { CoreConnection, CoreMetrics, SystemSnapshot } from "../backend/types";
 import { isTauri } from "../lib/tauri";
 
 /** Builds "Shift+Ctrl+Q"-style strings. Requires at least one modifier so plain typing is never stolen. */
@@ -346,6 +346,9 @@ function CoreDetails({ core, system }: { core: CoreConnection | null; system: Sy
           <li>Safe Mode: {st.safeMode ? "on (privileged modules disabled)" : "off"} · Dry run: {st.dryRun ? "on" : "off"}</li>
           {st.recoveredChanges > 0 && <li className="text-warn">The watchdog undid {st.recoveredChanges} temporary change(s) left from the last session.</li>}
         </ul>
+      ) : null}
+      {st ? (
+        <CoreCost />
       ) : (
         <p>
           {core?.link === "notRunning"
@@ -366,5 +369,52 @@ function CoreDetails({ core, system }: { core: CoreConnection | null; system: Sy
         </p>
       )}
     </div>
+  );
+}
+
+/** What the Core itself costs (Step 2). Refreshed every 5 s while this page is open. */
+function CoreCost() {
+  const [m, setM] = useState<CoreMetrics | null>(null);
+  const [failed, setFailed] = useState(false);
+  useEffect(() => {
+    const load = () =>
+      void backend
+        .getCoreMetrics()
+        .then((x) => {
+          setM(x);
+          setFailed(false);
+        })
+        .catch(() => setFailed(true));
+    load();
+    const h = setInterval(load, 5000);
+    return () => clearInterval(h);
+  }, []);
+  if (failed) return <p>The Core did not report its own resource use (an older Core version).</p>;
+  if (!m) return <p>Reading the Core's own resource use…</p>;
+  const mb = (b: number) => (b / 1_048_576).toFixed(1);
+  return (
+    <ul className="space-y-1" aria-label="Core service resource use">
+      <li>
+        CPU: <span className="num text-t1">{m.cpuAvgPctOfCore.toFixed(3)}%</span> of one core on average since start ({(m.cpuTimeMs / 1000).toFixed(1)} s CPU over{" "}
+        {Math.round(m.uptimeS / 60)} min)
+      </li>
+      <li>
+        Memory: <span className="num text-t1">{mb(m.privateBytes)} MB</span> private · {mb(m.workingSetBytes)} MB working set
+      </li>
+      <li>Last background sample: {m.lastSampleUs == null ? "none yet (no game session)" : <span className="num text-t1">{(m.lastSampleUs / 1000).toFixed(2)} ms</span>}</li>
+      {m.etw.map((e) => (
+        <li key={e.name}>
+          {e.name}: {e.running ? "running" : "off (starts only when needed)"}
+          {e.running && (e.eventsLost > 0 || e.buffersLost > 0) ? (
+            <span className="text-warn">
+              {" "}
+              · {e.eventsLost} events and {e.buffersLost} buffers lost (numbers may be slightly low)
+            </span>
+          ) : e.running ? (
+            " · no events lost"
+          ) : null}
+        </li>
+      ))}
+    </ul>
   );
 }

@@ -50,3 +50,11 @@ Format: date · decision · why · alternatives considered.
   manages it; until then Game Mode only touches the apps the user picked.
 - **The data folder must be owned by SYSTEM or Administrators.** A folder someone else created is moved aside unread;
   a junction is refused. Journal tweak undo data must match the tweak's manifest before the Core writes it.
+
+## 2026-12-06 — D-v3-06: Idle game detection polls instead of using ETW process events
+- **Decision:** with no window and no game, the app checks for game starts every 5 s with one
+  `NtQuerySystemInformation` snapshot (≈1 ms CPU), shared with every other consumer.
+- **Why:** Step 2 suggests ETW kernel process start/stop events, but a real-time session on the kernel-process
+  provider needs elevation, and game detection runs in the unprivileged app so it keeps working without the
+  Core. v0.2.0 measured 0.000% Core CPU idle and the app's 5 s poll is far below the 0.5% budget.
+- **Alternatives:** move detection into the Core with an ETW session (revisit if Part 8 budgets are missed).

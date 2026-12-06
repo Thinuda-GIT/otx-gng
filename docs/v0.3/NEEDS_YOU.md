@@ -12,3 +12,16 @@ Claude Code fills in exact instructions as each item becomes ready. Nothing here
 | 6 | SmartScreen: submit the installer to Microsoft for analysis; scan with VirusTotal before announcing | Waiting | At release |
 | 7 | Optional: winget manifest pull request | Optional | After release |
 | 8 | The GitHub repository showed "Not Found" on 2026-11-17; confirm it is public (or intended private) so CI and releases run | **Now** (check only) | — |
+| 9 | Allow measuring the v0.3 build on this PC for `PERF.md` "After Step 2" (window memory, tray memory, UI CPU) | **Now** (decision) | — |
+
+### Item 9 — why it needs your OK
+
+Starting the app syncs the "Launch on startup" setting, so a development build would rewrite the
+Windows autostart entry (`HKCU\Software\Microsoft\Windows\CurrentVersion\Run`) to point at the dev
+build instead of your installed OTX.GNG. Rule 2.6 forbids that without your OK. Your installed Core
+is v0.2.0, so the v0.3 app cannot make any other change through it (it reports "needs repair").
+
+Options: (a) say "OK to measure on this PC" in chat — Claude Code then runs the build for about
+5 minutes, measures with `Get-Process`/`Get-CimInstance`, and afterwards resets the autostart entry
+to your installed app if you had it on; (b) measure later on a VM (numbers not directly comparable
+with the v0.2.0 "Before" column, D-v3-01).

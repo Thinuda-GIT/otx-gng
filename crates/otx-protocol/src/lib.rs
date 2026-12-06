@@ -154,6 +154,8 @@ pub enum Request {
     EndSession,
     /// Cumulative per-process traffic counters (Kernel-Network ETW events).
     GetTraffic,
+    /// The Core's own cost: CPU time, memory, ETW sessions and their lost events (Step 2).
+    GetCoreMetrics,
     /// Replace the active Traffic Shaper rules (empty = none).
     #[serde(rename_all = "camelCase")]
     ApplyShaper {
@@ -194,6 +196,37 @@ pub struct ShaperRuleSpec {
     pub exe: String,
     pub action: ShaperAction,
     pub up_kbps: Option<u32>,
+}
+
+/// The Core's own resource use, shown on Settings → Core service.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct CoreMetrics {
+    #[ts(type = "number")]
+    pub uptime_s: u64,
+    /// User + kernel CPU time since the Core started.
+    #[ts(type = "number")]
+    pub cpu_time_ms: u64,
+    /// Average CPU use since start, in % of one logical core.
+    pub cpu_avg_pct_of_core: f32,
+    #[ts(type = "number")]
+    pub private_bytes: u64,
+    #[ts(type = "number")]
+    pub working_set_bytes: u64,
+    /// How long the last background sample (session watchdog) took, in microseconds.
+    pub last_sample_us: Option<u32>,
+    pub etw: Vec<EtwSessionStats>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct EtwSessionStats {
+    pub name: String,
+    pub running: bool,
+    pub events_lost: u32,
+    pub buffers_lost: u32,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, TS)]
@@ -373,6 +406,7 @@ pub enum Response {
     Traffic(Vec<PidTraffic>),
     /// Frame times in milliseconds.
     Capture(Vec<f32>),
+    CoreMetrics(CoreMetrics),
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, TS)]

@@ -35,11 +35,8 @@ pub fn start(pid: u32) -> Result<(), String> {
     stop_trace();
     STAMPS.lock().unwrap_or_else(|e| e.into_inner()).clear();
     TARGET.store(pid, Ordering::Relaxed);
-    let provider = Provider::by_guid(DXGI).add_callback(callback).build();
-    let trace = UserTrace::new()
-        .enable(provider)
-        .start_and_process()
-        .map_err(|e| format!("could not start frame capture: {e:?}"))?;
+    let trace = crate::etw::start(crate::etw::FRAMES, || Provider::by_guid(DXGI).add_callback(callback).build())
+        .map_err(|e| format!("could not start frame capture: {e}"))?;
     *TRACE.lock().unwrap_or_else(|e| e.into_inner()) = Some(trace);
     Ok(())
 }
