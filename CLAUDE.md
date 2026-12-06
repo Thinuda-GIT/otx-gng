@@ -3,6 +3,8 @@
 Free GPL-3.0 Windows game booster, built and performed by Thinuda. Current job: **v0.3.0** on branch
 `release/v0.3`. Spec: `docs/v0.3/MASTER_PROMPT.md`. Progress: `docs/v0.3/PROGRESS.md` (continue at the first
 unchecked item). Decisions: `docs/v0.3/DECISIONS.md`. Human-only tasks: `docs/v0.3/NEEDS_YOU.md`.
+VM-only checks: `docs/v0.3/MANUAL_CHECKS.md`. **Never launch the app build on this PC** (it rewrites the autostart
+entry on start) unless Thinuda OKs it (NEEDS_YOU #9).
 
 ## Never (rule 3.1 — each needs a test, lint or documented manual check)
 1. No access to another process's memory; never request PROCESS_VM_READ/WRITE/OPERATION, CREATE_THREAD,
