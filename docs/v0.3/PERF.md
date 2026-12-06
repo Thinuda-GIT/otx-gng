@@ -41,6 +41,29 @@ DECISIONS D-v3-07).
 ⁴ Measured inside the page: click on the sidebar item → the new page's `h1` is in the DOM → next painted frame.
 Dev build (unminified React, StrictMode), so the release build is no slower. Runs in CI (`npm run test:e2e`).
 
+### Re-measured after Step 3 (Neon Glass 2.0), 2026-12-06
+
+Same PC and method as ³ (Thinuda's OK, NEEDS_YOU #10), release build of `705e875`, glass Auto (= Full on this PC),
+window on Home, idle. Autostart keys compared before and after: unchanged.
+
+| Metric | After Step 2 | After Step 3 | Target |
+|---|---|---|---|
+| Window idle, private memory (7 processes) | 518 MB | **384–425 MB** (two runs; GPU process 294 MB) | ≤ 150 MB — still missed |
+| Window idle, CPU (all 7 processes) | 3.3% of one core | **2.7–3.4%** of one core | ≤ 2% — still missed |
+| GPU process CPU | 1.0% | 0.36% | — |
+| Tray mode | 12.8 MB, 0.10% | 11.9 MB private, 38 MB working set, 0.13% | ≤ 6 MB after the window was open — missed |
+
+Breakdown of the second run: app process 0.91% / 18.6 MB (Rust sampling at 1 Hz while visible), WebView2 browser
+0.57% / 34.5 MB, renderer 0.70% / 55.9 MB, GPU process 0.36% / 294 MB, utilities 0.13% / 22 MB.
+
+**Reading:** removing backdrop blur from panels cut ~100–130 MB and two thirds of the GPU process's CPU. What is
+left is mostly WebView2's own GPU-process memory (tiles, shared images) and per-second work in three processes.
+Next levers, to try in a later step with another measurement OK: WebView2 browser arguments that cap GPU memory and
+raster threads, fewer composited layers (the orbs use `will-change`), dropping the blur on the two shell bars (glass
+Lite/Off already do this), and moving the visible-window sampling of the app process to every 2 s. The tray figure
+is higher after the window has been open because WebView2 is destroyed but the app's heap keeps its peak; a fresh
+minimized start measured 5.7 MB.
+
 ## Method details
 
 - **Memory:** `Get-CimInstance Win32_Process` to find children of `otx-gng.exe`; sum `PrivatePageCount`.
