@@ -335,7 +335,7 @@ pub fn gather(state: &CoreState, deep: bool) -> Facts {
 }
 
 /// Unit tests use only the fake platform; the CI scan test (`OTX_REAL_SCAN=1`) reads the real PC.
-fn real_sources() -> bool {
+pub(crate) fn real_sources() -> bool {
     !cfg!(test) || std::env::var("OTX_REAL_SCAN").as_deref() == Ok("1")
 }
 

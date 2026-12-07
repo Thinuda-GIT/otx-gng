@@ -16,6 +16,7 @@ import {
   MousePointerClick,
   Network,
   Plus,
+  Power,
   RefreshCw,
   Rocket,
   Search,
@@ -28,7 +29,7 @@ import {
   Zap,
   type LucideIcon,
 } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
+import { lazy, Suspense, useEffect, useMemo, useState } from "react";
 import { backend } from "../backend";
 import { TWEAK_CARDS, type TweakCard as TweakCardData } from "../backend/cards";
 import { PRESET_VIEW, presetTargets, qualifiesOnlyWhatWorks } from "../lib/presets";
@@ -45,14 +46,16 @@ const ICONS: Record<string, LucideIcon> = {
   HardDrive, MemoryStick, Search, Zap, Gamepad2, Mouse, Network, SlidersHorizontal, Timer,
 };
 
-type Tab = "tweaks" | "ram" | "dns";
+type Tab = "tweaks" | "startup" | "ram" | "dns";
+
+const StartupTab = lazy(() => import("./boost/StartupTab").then((m) => ({ default: m.StartupTab })));
 
 export function PcBoost() {
   const tab = (useUi((s) => s.subTab.boost) as Tab | undefined) ?? "tweaks";
   const setSubTab = useUi((s) => s.setSubTab);
   return (
     <div>
-      <PageHeader title="PC Boost" subtitle="System tweaks, memory cleaning and DNS, each one explained, measured and reversible." tier={0} />
+      <PageHeader title="PC Boost" subtitle="System tweaks, startup apps, memory cleaning and DNS, each one explained, measured and reversible." tier={0} />
       <div className="mb-6">
         <GlassSegmented<Tab>
           role="tabs"
@@ -61,12 +64,18 @@ export function PcBoost() {
           onChange={(v) => setSubTab("boost", v)}
           options={[
             { value: "tweaks", label: "System Tweaks", icon: <SlidersHorizontal size={16} /> },
+            { value: "startup", label: "Startup", icon: <Power size={16} /> },
             { value: "ram", label: "RAM Cleaner", icon: <MemoryStick size={16} /> },
             { value: "dns", label: "DNS Optimizer", icon: <Globe size={16} /> },
           ]}
         />
       </div>
       {tab === "tweaks" && <SystemTweaks />}
+      {tab === "startup" && (
+        <Suspense fallback={<div className="h-40 text-t2">Loading…</div>}>
+          <StartupTab />
+        </Suspense>
+      )}
       {tab === "ram" && <RamCleaner />}
       {tab === "dns" && <DnsOptimizer />}
     </div>

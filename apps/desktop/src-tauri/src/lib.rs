@@ -13,6 +13,7 @@ mod games;
 mod net;
 mod quality;
 mod recorder;
+mod startup;
 mod webview_memory;
 
 use core_client::CoreClient;
@@ -351,6 +352,9 @@ pub fn run() {
             boost::tweaks_status,
             boost::tweak_set,
             checkup::checkup_run,
+            startup::startup_list,
+            startup::startup_set,
+            startup::startup_delay,
             checkup::checkup_repair,
             checkup::display_refresh_set,
             boost::user_changes,

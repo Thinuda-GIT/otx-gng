@@ -3,6 +3,8 @@ import type { MatchRecord } from "./generated/MatchRecord";
 import type { MatchSummary } from "./generated/MatchSummary";
 import type { CheckupReport } from "./generated/CheckupReport";
 import type { RepairId } from "./generated/RepairId";
+import type { StartupItem } from "./generated/StartupItem";
+import type { StartupLocation } from "./generated/StartupLocation";
 /** The Backend contract between the UI and the system layer.
  *  Phase 1: MockBackend (realistic fake data). Phase 2+: TauriBackend talks to the Core service.
  *  From Phase 2 on these types are generated from the Rust `otx-protocol` crate (ts-rs). */
@@ -357,6 +359,10 @@ export interface Backend {
   checkupRepair(id: RepairId, dryRun: boolean): Promise<ActionResult>;
   /** Switches a display's refresh rate and returns the previous rate (for the 15 s countdown). */
   setDisplayRefresh(device: string, hz: number): Promise<number>;
+  /** PC Boost → Startup (Step 8.4). `core` = machine items came from the Core and can be changed. */
+  listStartup(): Promise<{ items: StartupItem[]; core: boolean }>;
+  setStartup(location: StartupLocation, name: string, enable: boolean, dryRun: boolean): Promise<ActionResult>;
+  setServiceDelayed(name: string, delayed: boolean, dryRun: boolean): Promise<ActionResult>;
 }
 
 export type { MatchSummary, MatchRecord };

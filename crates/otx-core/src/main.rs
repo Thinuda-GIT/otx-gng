@@ -33,6 +33,7 @@ mod selfmetrics;
 mod server;
 mod session;
 mod shaper;
+mod startup;
 mod state;
 mod traffic;
 

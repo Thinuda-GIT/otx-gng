@@ -59,6 +59,13 @@ pub trait Platform: Send + Sync {
     fn bcd_platformclock_set(&self, value: Option<&str>) -> Result<(), String>;
     /// BitLocker protects the OS drive (None = couldn't tell).
     fn bitlocker_os(&self) -> Option<bool>;
+    // PC Boost → Startup (machine items).
+    fn startup_list(&self) -> Vec<otx_startup::StartupItem>;
+    fn startup_flag(&self, location: otx_startup::StartupLocation, name: &str) -> Option<Vec<u8>>;
+    /// Writes (None deletes) a StartupApproved flag.
+    fn startup_flag_set(&self, location: otx_startup::StartupLocation, name: &str, value: Option<&[u8]>) -> Result<(), String>;
+    fn startup_task_set(&self, path: &str, enabled: bool) -> Result<(), String>;
+    fn service_delayed_set(&self, name: &str, delayed: bool) -> Result<(), String>;
 }
 
 /// The real Windows implementation.
@@ -127,6 +134,21 @@ impl Platform for Windows {
     fn bitlocker_os(&self) -> Option<bool> {
         crate::checkup::win::bitlocker_os()
     }
+    fn startup_list(&self) -> Vec<otx_startup::StartupItem> {
+        otx_startup::win::list_machine()
+    }
+    fn startup_flag(&self, location: otx_startup::StartupLocation, name: &str) -> Option<Vec<u8>> {
+        otx_startup::win::approved_flag(location, name)
+    }
+    fn startup_flag_set(&self, location: otx_startup::StartupLocation, name: &str, value: Option<&[u8]>) -> Result<(), String> {
+        otx_startup::win::write_approved(location, name, value)
+    }
+    fn startup_task_set(&self, path: &str, enabled: bool) -> Result<(), String> {
+        otx_startup::win::tasks::set_enabled(path, enabled, false).map(|_| ())
+    }
+    fn service_delayed_set(&self, name: &str, delayed: bool) -> Result<(), String> {
+        otx_startup::win::set_service_delayed(name, delayed, false).map(|_| ())
+    }
     fn restore_point(&self, description: &str) -> RestorePoint {
         crate::boost::create_restore_point(description)
     }
@@ -184,6 +206,29 @@ impl Reverter for PlatformReverter<'_> {
                 }
                 p.tcp_autotuning_set(level)
             }
+            RevertOp::StartupApproved { location, name, value } => {
+                // The journal is a file: only plain names and real flag values are written back.
+                if location.per_user()
+                    || location.approved_subkey().is_none()
+                    || !otx_startup::item_name_valid(name)
+                    || value.as_deref().is_some_and(|v| !otx_startup::approved_value_valid(v))
+                {
+                    return Err("the journal's startup undo data is not valid, so it was not reverted".into());
+                }
+                p.startup_flag_set(*location, name, value.as_deref())
+            }
+            RevertOp::StartupTask { path, enabled } => {
+                if !otx_startup::third_party_task(path) {
+                    return Err("the journal names a Windows task, so it was not reverted".into());
+                }
+                p.startup_task_set(path, *enabled)
+            }
+            RevertOp::ServiceDelayed { name, delayed } => {
+                if !otx_startup::item_name_valid(name) {
+                    return Err("the journal's service name is not valid".into());
+                }
+                p.service_delayed_set(name, *delayed)
+            }
             RevertOp::BcdPlatformClock { value } => {
                 if value.as_deref().is_some_and(|v| !crate::checkup::BCD_BOOLS.contains(&v)) {
                     return Err(format!("journal useplatformclock value {value:?} is not a boolean"));
@@ -216,6 +261,10 @@ pub mod fake {
         pub tcp_autotuning: Option<String>,
         pub platformclock: Option<String>,
         pub bitlocker: Option<bool>,
+        pub startup: Vec<otx_startup::StartupItem>,
+        pub startup_flags: BTreeMap<String, Vec<u8>>,
+        pub tasks_enabled: BTreeMap<String, bool>,
+        pub services_delayed: BTreeMap<String, bool>,
         pub dns_flushes: u32,
         /// Operations whose name contains this text fail.
         pub fail_on: BTreeSet<String>,
@@ -347,6 +396,52 @@ pub mod fake {
         }
         fn bitlocker_os(&self) -> Option<bool> {
             self.state.lock().unwrap().bitlocker
+        }
+        fn startup_list(&self) -> Vec<otx_startup::StartupItem> {
+            let s = self.state.lock().unwrap();
+            s.startup
+                .iter()
+                .cloned()
+                .map(|mut i| {
+                    let key = format!("{:?}:{}", i.location, i.name);
+                    match i.control {
+                        otx_startup::StartupControl::Approved => {
+                            i.enabled = otx_startup::approved_enabled(s.startup_flags.get(&key).map(|v| v.as_slice()))
+                        }
+                        otx_startup::StartupControl::Task => i.enabled = s.tasks_enabled.get(&i.name).copied().unwrap_or(i.enabled),
+                        otx_startup::StartupControl::DelayedStart => {
+                            i.delayed = Some(s.services_delayed.get(&i.name).copied().unwrap_or(false))
+                        }
+                        otx_startup::StartupControl::ViewOnly => {}
+                    }
+                    i
+                })
+                .collect()
+        }
+        fn startup_flag(&self, location: otx_startup::StartupLocation, name: &str) -> Option<Vec<u8>> {
+            self.state
+                .lock()
+                .unwrap()
+                .startup_flags
+                .get(&format!("{location:?}:{name}"))
+                .cloned()
+        }
+        fn startup_flag_set(&self, location: otx_startup::StartupLocation, name: &str, value: Option<&[u8]>) -> Result<(), String> {
+            let mut s = self.guard("startup_flag_set")?;
+            let key = format!("{location:?}:{name}");
+            match value {
+                Some(v) => s.startup_flags.insert(key, v.to_vec()),
+                None => s.startup_flags.remove(&key),
+            };
+            Ok(())
+        }
+        fn startup_task_set(&self, path: &str, enabled: bool) -> Result<(), String> {
+            self.guard("startup_task_set")?.tasks_enabled.insert(path.into(), enabled);
+            Ok(())
+        }
+        fn service_delayed_set(&self, name: &str, delayed: bool) -> Result<(), String> {
+            self.guard("service_delayed_set")?.services_delayed.insert(name.into(), delayed);
+            Ok(())
         }
         fn restore_point(&self, description: &str) -> RestorePoint {
             let r = self.next_restore_point.lock().unwrap().clone();

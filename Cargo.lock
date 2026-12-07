@@ -2696,6 +2696,7 @@ dependencies = [
  "otx-net",
  "otx-protocol",
  "otx-sessions",
+ "otx-startup",
  "otx-sysinfo",
  "otx-tweaks",
  "rand 0.9.5",
@@ -2733,6 +2734,7 @@ dependencies = [
  "otx-net",
  "otx-protocol",
  "otx-sessions",
+ "otx-startup",
  "otx-sysinfo",
  "otx-tweaks",
  "serde",
@@ -2775,6 +2777,7 @@ name = "otx-protocol"
 version = "0.2.0"
 dependencies = [
  "otx-checkup",
+ "otx-startup",
  "serde",
  "serde_json",
  "thiserror 2.0.21",
@@ -2798,6 +2801,17 @@ dependencies = [
  "serde",
  "serde_json",
  "ts-rs",
+]
+
+[[package]]
+name = "otx-startup"
+version = "0.2.0"
+dependencies = [
+ "serde",
+ "serde_json",
+ "ts-rs",
+ "windows 0.61.3",
+ "winreg",
 ]
 
 [[package]]

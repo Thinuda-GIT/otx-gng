@@ -25,6 +25,8 @@ pub enum RegValue {
     Sz(String),
     /// REG_MULTI_SZ (the page file list).
     MultiSz(Vec<String>),
+    /// REG_BINARY (StartupApproved flags).
+    Binary(Vec<u8>),
 }
 
 #[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq)]

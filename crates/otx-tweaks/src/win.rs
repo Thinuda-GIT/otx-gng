@@ -19,7 +19,7 @@ use windows::Win32::UI::WindowsAndMessaging::{
     SystemParametersInfoW, SPIF_SENDCHANGE, SPIF_UPDATEINIFILE, SPI_GETKEYBOARDDELAY, SPI_GETKEYBOARDSPEED, SPI_GETMOUSE,
     SPI_SETKEYBOARDDELAY, SPI_SETKEYBOARDSPEED, SPI_SETMOUSE,
 };
-use winreg::enums::{HKEY_CURRENT_USER, HKEY_LOCAL_MACHINE, KEY_READ, KEY_SET_VALUE, REG_DWORD, REG_MULTI_SZ, REG_SZ};
+use winreg::enums::{HKEY_CURRENT_USER, HKEY_LOCAL_MACHINE, KEY_READ, KEY_SET_VALUE, REG_BINARY, REG_DWORD, REG_MULTI_SZ, REG_SZ};
 use winreg::{RegKey, RegValue as WinRegValue};
 
 const ULTIMATE: &str = "e9a42b02-d5df-448d-aa00-03f14749eb61";
@@ -89,6 +89,7 @@ impl Sys for WinSys {
             Ok(v) if v.vtype == REG_MULTI_SZ => Ok(Some(RegValue::MultiSz(
                 k.get_value::<Vec<String>, _>(name).map_err(|e| e.to_string())?,
             ))),
+            Ok(v) if v.vtype == REG_BINARY => Ok(Some(RegValue::Binary(v.bytes.to_vec()))),
             Ok(v) => Err(format!("{name} has an unexpected registry type {:?}", v.vtype)),
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(None),
             Err(e) => Err(e.to_string()),
@@ -107,6 +108,13 @@ impl Sys for WinSys {
             ),
             RegValue::Sz(s) => k.set_value(name, s),
             RegValue::MultiSz(v) => k.set_value(name, v),
+            RegValue::Binary(b) => k.set_raw_value(
+                name,
+                &WinRegValue {
+                    vtype: REG_BINARY,
+                    bytes: b.clone().into(),
+                },
+            ),
         }
         .map_err(|e| e.to_string())
     }

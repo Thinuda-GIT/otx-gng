@@ -15,6 +15,7 @@ path = "src/main.rs"
 otx-protocol = { version = "0.2.0", path = "../otx-protocol" }
 otx-sysinfo = { version = "0.2.0", path = "../otx-sysinfo" }
 otx-checkup = { version = "0.2.0", path = "../otx-checkup" }
+otx-startup = { version = "0.2.0", path = "../otx-startup" }
 anyhow = "1.0.104"
 hex = "0.4.3"
 sha2 = "0.10.9"

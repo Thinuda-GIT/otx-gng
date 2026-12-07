@@ -2,6 +2,8 @@
  *  It never touches the real system. */
 import { presetPlan } from "../lib/presets";
 import { mockTweaks } from "./mockData";
+import type { StartupItem } from "./generated/StartupItem";
+import type { StartupLocation } from "./generated/StartupLocation";
 import { ramStatusFrom } from "../lib/ramPolicy";
 import type {
   Backend,
@@ -607,6 +609,38 @@ export class MockBackend implements Backend {
     if (hz === 144) this.checkupFixed.add("refreshRate");
     else this.checkupFixed.delete("refreshRate");
     return prev;
+  }
+
+  /* ---------------- Startup (Step 8.4) ---------------- */
+
+  private startup: StartupItem[] | null = null;
+
+  async listStartup() {
+    await sleep(300);
+    this.startup ??= (await import("./mockStartup")).mockStartupItems();
+    return { items: this.startup.map((i) => ({ ...i })), core: true };
+  }
+
+  async setStartup(location: StartupLocation, name: string, enable: boolean, dryRun: boolean): Promise<ActionResult> {
+    await sleep(250);
+    await this.listStartup();
+    const it = this.startup!.find((i) => i.location === location && i.name === name);
+    if (!it) throw new Error(`${name} is no longer there`);
+    const change = `Startup: ${it.display} → ${enable ? "on" : "off"}`;
+    if (!dryRun) {
+      it.enabled = enable;
+      this.log({ title: `Startup: ${it.display} ${enable ? "on" : "off"}`, detail: change, kind: "tweak", temporary: false });
+    }
+    return { dryRun, changes: [change], changeId: dryRun ? null : `mock-startup-${name}` };
+  }
+
+  async setServiceDelayed(name: string, delayed: boolean, dryRun: boolean): Promise<ActionResult> {
+    await sleep(250);
+    await this.listStartup();
+    const it = this.startup!.find((i) => i.location === "service" && i.name === name);
+    if (!it) throw new Error(`${name} is not an automatic service`);
+    if (!dryRun) it.delayed = delayed;
+    return { dryRun, changes: [`Service ${it.display}: start type → ${delayed ? "Automatic (Delayed Start)" : "Automatic"}`], changeId: null };
   }
 
   /* ---------------- Sessions (Step 5) ---------------- */

@@ -158,10 +158,19 @@ pub fn user_changes() -> Vec<ChangeEntry> {
                 .unwrap_or_else(|| id.clone()),
             id: format!("user:{id}"),
             created_unix: t,
-            detail: "Your Windows account setting".into(),
+            detail: if kept_by_default(&id) {
+                "Your choice: kept until you undo it".into()
+            } else {
+                "Your Windows account setting".into()
+            },
             temporary: false,
         })
         .collect()
+}
+
+/// Repairs (PC Checkup) and startup choices are kept unless undone one by one.
+fn kept_by_default(id: &str) -> bool {
+    id.starts_with("repair-") || id.starts_with("startup:")
 }
 
 /// Reverts per-user tweaks (one by id, or all when id is None).
@@ -173,7 +182,12 @@ pub async fn user_revert(id: Option<String>) -> Result<u32, String> {
         let ids: Vec<String> = ledger
             .applied
             .keys()
-            .filter(|k| id.as_ref().is_none_or(|i| *i == **k))
+            // "Revert everything" (no id) keeps repairs and startup choices (change classes,
+            // Step 1.4); they are undone one by one.
+            .filter(|k| match &id {
+                Some(i) => *i == **k,
+                None => !kept_by_default(k),
+            })
             .cloned()
             .collect();
         let mut n = 0;

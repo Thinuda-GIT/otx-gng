@@ -54,6 +54,16 @@ pub enum RevertOp {
     TcpAutotuning { level: String },
     /// Restore `useplatformclock` in the current boot entry (None = delete it again).
     BcdPlatformClock { value: Option<String> },
+    /// Restore a machine startup item's StartupApproved flag (None = delete the flag).
+    StartupApproved {
+        location: otx_startup::StartupLocation,
+        name: String,
+        value: Option<Vec<u8>>,
+    },
+    /// Re-enable or disable a third-party sign-in task.
+    StartupTask { path: String, enabled: bool },
+    /// Restore a third-party service's delayed-start setting.
+    ServiceDelayed { name: String, delayed: bool },
 }
 
 /// The change class of a journal entry (see the module docs).

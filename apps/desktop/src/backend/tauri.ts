@@ -3,6 +3,8 @@
  *  command as phases complete, so the UI never changes shape. */
 import { invoke } from "@tauri-apps/api/core";
 import { MockBackend } from "./mock";
+import type { StartupItem } from "./generated/StartupItem";
+import type { StartupLocation } from "./generated/StartupLocation";
 import type { ActionResult, ChangeRecord, CoreConnection, CoreMetrics, Metrics, PriorityLevel, ProcessDetails, ProcessGroup, SystemMetrics, SystemSnapshot } from "./types";
 import type { ChangeEntry } from "./generated/ChangeEntry";
 import { presetPlan } from "../lib/presets";
@@ -509,6 +511,18 @@ export class TauriBackend extends MockBackend {
 
   override async setDisplayRefresh(device: string, hz: number) {
     return invoke<number>("display_refresh_set", { device, hz });
+  }
+
+  override async listStartup() {
+    return invoke<{ items: StartupItem[]; core: boolean }>("startup_list");
+  }
+
+  override async setStartup(location: StartupLocation, name: string, enable: boolean, dryRun: boolean) {
+    return invoke<ActionResult>("startup_set", { location, name, enable, dryRun });
+  }
+
+  override async setServiceDelayed(name: string, delayed: boolean, dryRun: boolean) {
+    return invoke<ActionResult>("startup_delay", { name, delayed, dryRun });
   }
 
   /* ---------------- Library and Game Mode (Phase 5) ---------------- */

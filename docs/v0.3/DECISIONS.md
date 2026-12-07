@@ -174,3 +174,10 @@ Format: date · decision · why · alternatives considered.
   journal, so undo data can't add entries. PC Checkup's repair uses the same op.
 - **Session items stay in Boost:** power mode, services pause and close apps are greyed cards on System Tweaks that say
   where they are set; they are not persistent switches.
+
+## D-v3-14 — Startup items (Step 8.4)
+
+- **Same mechanism as Task Manager.** Run keys and Startup-folder items are turned off with the 12-byte `StartupApproved` value (first byte 02/06 on, 03/07 off, then a FILETIME), never by deleting or renaming the entry, so Task Manager, Settings → Apps → Startup and OTX always agree and the program keeps working when opened by hand. When the value didn't exist, undo deletes it again.
+- **Who writes what.** Per-user items (HKCU, the user's Startup folder) are changed by the app in the user's session through the user ledger; the LocalSystem Core can't see the right HKCU. Machine items (HKLM, the common Startup folder, tasks, services) go through the Core and its journal. Both are scoped `user_choice`: kept on uninstall and on "Revert everything" unless the user undoes them one by one, since turning off a startup app is the user's decision, not an OTX tweak.
+- **Narrow scope.** Only third-party sign-in/boot tasks (nothing under `\Microsoft\`) and third-party automatic services are listed. Services can't be turned off here, only switched to Automatic (Delayed Start). RunOnce entries and Store apps are view-only; Store startup is changed in Settings.
+- **No made-up impact.** Task Manager's "Startup impact" is not public API, so OTX shows "Impact: unknown" until it has measured an item itself (later step).

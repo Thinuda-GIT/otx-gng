@@ -64,6 +64,7 @@ pub fn is_change(r: &Request) -> bool {
             | Request::GetTraffic
             | Request::GetCoreMetrics
             | Request::GetCheckupFacts { .. }
+            | Request::ListStartup
     )
 }
 
@@ -258,6 +259,14 @@ pub fn dispatch(state: &Arc<CoreState>, f: RequestFrame, client_pid: u32) -> Res
         Request::GetCoreMetrics => ResponseFrame::ok(f.id, Response::CoreMetrics(crate::selfmetrics::collect())),
         Request::GetCheckupFacts { deep } => ResponseFrame::ok(f.id, Response::CheckupFacts(Box::new(crate::checkup::gather(state, deep)))),
         Request::CheckupRepair { repair, dry_run } => result(f.id, crate::checkup::repair(state, repair, dry_run)),
+        Request::ListStartup => ResponseFrame::ok(f.id, Response::Startup(crate::startup::list(state))),
+        Request::SetStartup {
+            location,
+            name,
+            enable,
+            dry_run,
+        } => result(f.id, crate::startup::set(state, location, &name, enable, dry_run)),
+        Request::SetServiceDelayed { name, delayed, dry_run } => result(f.id, crate::startup::delay(state, &name, delayed, dry_run)),
         Request::GetTraffic => match crate::traffic::snapshot() {
             Ok(t) => ResponseFrame::ok(f.id, Response::Traffic(t)),
             Err(e) => ResponseFrame::err(f.id, ErrorCode::Unsupported, e),

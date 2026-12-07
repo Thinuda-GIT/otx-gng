@@ -320,3 +320,21 @@ test("pc boost: tweak cards and Only what works preset", async ({ page }) => {
   await page.getByRole("button", { name: "Test this on my PC" }).first().click();
   await expect(page.getByText(/^Testing: /)).toBeVisible();
 });
+
+test("pc boost: startup tab turns an app off like Task Manager", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await boot(page, "full");
+  await open(page, "PC Boost");
+  await page.getByRole("tab", { name: /Startup/ }).click();
+  const apps = page.getByRole("list", { name: "Startup apps" });
+  await expect(apps.getByRole("listitem", { name: "Discord" })).toBeVisible();
+  await expectAccessible(page, "startup tab");
+  await page.screenshot({ path: "test-results/shots/boost-startup.png" });
+  await apps.getByRole("switch", { name: "Discord starts with Windows" }).click();
+  await expect(page.getByText("Discord won't start with Windows")).toBeVisible();
+  await expect(apps.getByRole("switch", { name: "Discord starts with Windows" })).not.toBeChecked();
+  await page.getByRole("list", { name: "Automatic services" }).getByRole("switch", { name: "Delay Epic Online Services" }).click();
+  await expect(page.getByText("Epic Online Services starts a little after sign-in")).toBeVisible();
+  await page.getByRole("button", { name: "What is this? (Steam)" }).click();
+  await expect(page.getByRole("dialog", { name: "Steam" })).toBeVisible();
+});

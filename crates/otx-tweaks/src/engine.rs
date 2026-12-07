@@ -210,6 +210,7 @@ fn show(v: &crate::model::RegValue) -> String {
         crate::model::RegValue::Sz(s) => format!("\"{s}\""),
         crate::model::RegValue::MultiSz(v) if v.is_empty() => "(empty list)".into(),
         crate::model::RegValue::MultiSz(v) => format!("{v:?}"),
+        crate::model::RegValue::Binary(b) => b.iter().map(|x| format!("{x:02X}")).collect::<Vec<_>>().join(" "),
     }
 }
 

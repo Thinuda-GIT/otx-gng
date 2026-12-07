@@ -188,6 +188,24 @@ pub enum Request {
         repair: otx_checkup::RepairId,
         dry_run: bool,
     },
+    /// PC Boost → Startup: machine-wide startup items (HKLM, common Startup folder, sign-in
+    /// tasks, automatic third-party services). Read-only.
+    ListStartup,
+    /// Turn a machine startup item on or off the way Task Manager does (journaled, user choice).
+    #[serde(rename_all = "camelCase")]
+    SetStartup {
+        location: otx_startup::StartupLocation,
+        name: String,
+        enable: bool,
+        dry_run: bool,
+    },
+    /// Delay (or stop delaying) an automatic third-party service (journaled, user choice).
+    #[serde(rename_all = "camelCase")]
+    SetServiceDelayed {
+        name: String,
+        delayed: bool,
+        dry_run: bool,
+    },
 }
 
 #[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq, TS)]
@@ -423,6 +441,7 @@ pub enum Response {
     Capture(Vec<f32>),
     CoreMetrics(CoreMetrics),
     CheckupFacts(Box<otx_checkup::Facts>),
+    Startup(Vec<otx_startup::StartupItem>),
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, TS)]
