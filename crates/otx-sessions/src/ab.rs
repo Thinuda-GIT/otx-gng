@@ -34,6 +34,19 @@ pub struct RunMetrics {
     pub loss_pct: Option<f64>,
 }
 
+/// The frames of the first `seconds` of a run (frame times in ms, in order).
+pub fn trim_to(ft: &[f32], seconds: f64) -> Vec<f32> {
+    let limit = seconds * 1000.0;
+    let mut t = 0.0f64;
+    ft.iter()
+        .copied()
+        .take_while(|&f| {
+            t += f as f64;
+            t <= limit
+        })
+        .collect()
+}
+
 impl RunMetrics {
     /// Frame metrics from the run's frame times (the warm-up seconds are cut, Appendix B).
     pub fn from_frames(ft: &[f32], cfg: &Config) -> Self {
@@ -727,6 +740,14 @@ mod tests {
             })
             .collect();
         assert_eq!(quality_flags(&hot).len(), 2);
+    }
+
+    #[test]
+    fn trim_keeps_only_the_runs_own_seconds() {
+        let ft = vec![10.0f32; 1000]; // 10 s of 10 ms frames
+        assert_eq!(trim_to(&ft, 6.0).len(), 600);
+        assert_eq!(trim_to(&ft, 60.0).len(), 1000);
+        assert!(trim_to(&[], 5.0).is_empty());
     }
 
     #[test]

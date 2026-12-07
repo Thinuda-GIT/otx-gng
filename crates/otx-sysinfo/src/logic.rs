@@ -25,14 +25,14 @@ pub fn gpu_vendor(vendor_id: u32) -> GpuVendor {
     }
 }
 
-/// Integrated GPUs share system memory and report little or no dedicated VRAM.
-/// Intel Arc discrete cards report several GB, so the VRAM rule covers them too.
 /// A packed driver version (four 16-bit parts, most significant first) as "a.b.c.d".
 pub fn driver_version(v: i64) -> String {
     let v = v as u64;
     format!("{}.{}.{}.{}", v >> 48, (v >> 32) & 0xFFFF, (v >> 16) & 0xFFFF, v & 0xFFFF)
 }
 
+/// Integrated GPUs share system memory and report little or no dedicated VRAM.
+/// Intel Arc discrete cards report several GB, so the VRAM rule covers them too.
 pub fn gpu_is_integrated(vendor: GpuVendor, dedicated_vram_mb: u64) -> bool {
     match vendor {
         GpuVendor::Nvidia => false,

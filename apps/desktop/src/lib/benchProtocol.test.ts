@@ -29,6 +29,9 @@ describe("what a card's test measures", () => {
     expect(whyNotTestable(card("power-mode-best"))).toMatch(/Baseline vs Boosted/);
     expect(whyNotTestable(card("gpu-pref"))).toMatch(/profile setting/);
     expect(whyNotTestable(card("msi-mode"))).toMatch(/held back/);
+    expect(whyNotTestable(card("nagle"))).toMatch(/ICMP/);
+    expect(whyNotTestable(card("nic-power"))).toMatch(/awake/);
+    expect(whyNotTestable(card("fg-boost"))).toMatch(/background apps/);
     expect(whyNotTestable(card("game-mode"))).toBeNull();
   });
 });
@@ -38,6 +41,7 @@ describe("run plan", () => {
     expect(plan(5, true).join("")).toBe("WABBAABBAAB");
     expect(interleavable(card("game-mode"))).toBe(true);
     expect(interleavable(card("hags"))).toBe(false);
+    expect(interleavable(null)).toBe(false); // Baseline vs Boosted: closed apps stay closed
     expect(plan(4, interleavable(card("hags"))).join("")).toBe("WAAAABBBB");
     expect(restartNote(card("hags"))).toMatch(/Restart the PC/);
     expect(restartNote(card("windowed-optimizations"))).toMatch(/Restart the game/);
@@ -85,6 +89,11 @@ describe("Tweak Card results (5.3)", () => {
     expect(needsRetest(r, driver)).toBe(true);
   });
 
+  it("preview results say so on the card", () => {
+    const r = cardResult("game-mode", report, sys, false, Date.UTC(2026, 11, 12), true);
+    expect(personal(r, sys)?.detail).toMatch(/^Preview data \(generated, not measured\): 1% low/);
+  });
+
   it("not enough runs shows nothing on the card", () => {
     const few = compareRuns(a.slice(0, 3), b.slice(0, 3), "fps", "low1Fps");
     expect(personal(cardResult("x", few, sys, false), sys)).toBeUndefined();
@@ -120,6 +129,7 @@ describe("exports", () => {
     const csv = exportCsv(t);
     expect(csv.split("\n")[1]).toMatch(/^run,warm-up,A,/);
     expect(csv).toContain('"Other apps, ""busy"""');
+    expect(csv.trimEnd().split("\n").at(-1)).toBe('note,"PREVIEW DATA (generated, not measured)"');
   });
 
   it("HTML is self-contained, escaped, and labels preview data", () => {

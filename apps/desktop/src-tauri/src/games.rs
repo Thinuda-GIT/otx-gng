@@ -403,6 +403,9 @@ pub async fn session_end(state: tauri::State<'_, AppState>) -> Result<SessionRep
 
 #[tauri::command]
 pub async fn capture_start(state: tauri::State<'_, AppState>, target: ProcessRef) -> Result<(), String> {
+    if state.bench.busy() {
+        return Err("Benchmark Lab is measuring a run: try again when it ends.".into());
+    }
     // One capture at a time: a session being recorded loses its frame data (its report says so).
     if state.recorder.is_recording() {
         state.recorder.capture_taken.store(true, std::sync::atomic::Ordering::Relaxed);

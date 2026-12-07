@@ -23,6 +23,12 @@ export interface Progress {
   /** The card's state before the test (put back at the end unless the verdict says otherwise). */
   tweakWasOn: boolean | null;
   startedAt: number;
+  /** The side the PC is set to now (null: not known yet). */
+  side?: "A" | "B" | null;
+  /** The PC was switched to a side that needs a restart (game, app or PC) before the next run. */
+  pendingRestart?: boolean;
+  /** Network tests: the address every run pings (picked by the first run). */
+  pingTarget?: string | null;
 }
 
 interface BenchState {
@@ -32,6 +38,7 @@ interface BenchState {
   /** A run is being measured or counted down: the start/stop hotkey is registered. */
   hotkeyActive: boolean;
   setProgress: (p: Progress | null) => void;
+  patch: (p: Partial<Progress>) => void;
   addRun: (d: DoneRun) => void;
   /** Drops the most recent run (repeat it). */
   dropLast: () => void;
@@ -47,6 +54,7 @@ export const useBench = create<BenchState>()(
       results: {},
       hotkeyActive: false,
       setProgress: (progress) => set({ progress }),
+      patch: (x) => set((s) => (s.progress ? { progress: { ...s.progress, ...x } } : s)),
       addRun: (d) => set((s) => (s.progress ? { progress: { ...s.progress, done: [...s.progress.done, d] } } : s)),
       dropLast: () => set((s) => (s.progress ? { progress: { ...s.progress, done: s.progress.done.slice(0, -1) } } : s)),
       finish: (t, result) =>

@@ -864,12 +864,13 @@ export class MockBackend implements Backend {
   /** The browser can't write files: it downloads the export instead. */
   /* ---------------- Benchmark Lab (preview: generated data, labelled as such) ---------------- */
 
-  private bench: { side: "A" | "B"; ping: boolean; at: number } | null = null;
+  private bench: { side: "A" | "B"; ping: boolean; at: number; limit: number } | null = null;
   private benchRuns = 0;
 
-  async benchRunStart(_target: ProcessRef, ping: boolean, side: "A" | "B") {
+  async benchRunStart(_target: ProcessRef, ping: boolean, side: "A" | "B", pingTarget: string | null, seconds: number) {
     if (this.bench) throw new Error("A Benchmark Lab run is already being measured.");
-    this.bench = { side, ping, at: Date.now() };
+    this.bench = { side, ping, at: Date.now(), limit: seconds };
+    return ping ? (pingTarget ?? "203.0.113.10") : null;
   }
 
   async benchRunStop(): Promise<BenchRun> {
@@ -880,7 +881,7 @@ export class MockBackend implements Backend {
     const normal = (m: number, sd: number) => m + sd * Math.sqrt(-2 * Math.log(Math.random() || 1e-9)) * Math.cos(2 * Math.PI * Math.random());
     // Side B is ~3 % faster with fewer stutters, so the preview shows a "Better" result.
     const fps = normal(b.side === "B" ? 148 : 144, 1.4);
-    const seconds = Math.max(1, (Date.now() - b.at) / 1000);
+    const seconds = Math.min(b.limit, Math.max(1, (Date.now() - b.at) / 1000));
     return {
       metrics: {
         frames: Math.round(fps * seconds),

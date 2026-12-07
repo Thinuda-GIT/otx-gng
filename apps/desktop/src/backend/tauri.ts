@@ -646,8 +646,8 @@ export class TauriBackend extends MockBackend {
 
   /* ---------------- Sessions (Step 5) ---------------- */
 
-  override async benchRunStart(target: ProcessRef, ping: boolean) {
-    await invoke("bench_run_start", { target, ping });
+  override async benchRunStart(target: ProcessRef, ping: boolean, _side: "A" | "B", pingTarget: string | null, seconds: number) {
+    return invoke<string | null>("bench_run_start", { target, ping, pingTarget, seconds });
   }
 
   override async benchRunStop() {

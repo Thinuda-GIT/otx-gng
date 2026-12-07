@@ -54,11 +54,24 @@ export function whyNotTestable(card: TweakCard): string | null {
   if (card.appliedFrom === "gameSession") return "This change is part of the Boost session: test it with Baseline vs Boosted.";
   if (card.appliedFrom === "gameProfile") return "This is a per-game profile setting: change it in Library → the game → Profile, then compare two Sessions.";
   if (!testFor(card)) return "Its effect doesn't show in game runs. Check it with the card's own test plan below.";
+  // Measurable in principle, but not by this protocol: the test would always say "No measurable
+  // difference" and mislead.
+  const why = NOT_BY_GAME_RUNS[card.id];
+  if (why) return why;
   return null;
 }
 
-/** Interleaved when the change applies live; blocked (all A, then all B) when it needs a restart. */
-export const interleavable = (card: TweakCard | null) => card === null || card.restart === "none";
+const NOT_BY_GAME_RUNS: Record<string, string> = {
+  nagle: "It only changes TCP game traffic, and Benchmark Lab measures ping with ICMP, which it doesn't affect. Check it with the card's own test plan below.",
+  "nic-power": "Its effect is spikes after the adapter has been idle, and the test's own pings keep the adapter awake. Check it with the card's own test plan below.",
+  "fg-boost": "It only shows when background apps keep the CPU busy, and the test flags every such run as unfair. Check it with the card's own test plan below.",
+};
+
+/** Interleaved when the change applies live; blocked (all A, then all B) when it needs a restart.
+ *  Baseline vs Boosted is blocked too: apps a Boost session closes stay closed after it ends, so
+ *  A runs after a B run wouldn't be a real baseline. */
+export const interleavable = (card: TweakCard | null) => card !== null && card.restart === "none";
+
 
 export function plan(runsPerSide: number, interleaved: boolean): Step[] {
   return ["W", ...runOrder(runsPerSide, interleaved)];
@@ -66,7 +79,7 @@ export function plan(runsPerSide: number, interleaved: boolean): Step[] {
 
 export const sideOf = (s: Step): Side => (s === "W" ? "A" : s);
 
-/** What to tell the user before the B half of a blocked test. */
+/** What to tell the user after the PC was switched to a side that needs a restart. */
 export function restartNote(card: TweakCard | null): string | null {
   if (!card || card.restart === "none") return null;
   return {
@@ -121,10 +134,13 @@ export interface CardResult {
   gpuDrivers: string[];
   /** Worse: the tweak was turned back off. */
   reverted: boolean;
+  /** Browser preview: generated runs, not a measurement. */
+  previewData?: boolean;
 }
 
-export function cardResult(cardId: string, r: AbReport, sys: SystemInfo | null, reverted: boolean, at = Date.now()): CardResult {
+export function cardResult(cardId: string, r: AbReport, sys: SystemInfo | null, reverted: boolean, at = Date.now(), previewData = false): CardResult {
   return {
+    previewData,
     cardId,
     verdict: r.verdict,
     headline: headline(r),
@@ -152,7 +168,7 @@ export function personal(r: CardResult | undefined, sys: SystemInfo | null): { r
   if (!r || r.verdict === "notEnoughRuns") return undefined;
   if (needsRetest(r, sys)) return { result: "retest", detail: `Windows or the GPU driver changed since the test on ${dateText(r.at)}.` };
   const result: PersonalResult = r.verdict === "better" ? "helped" : r.verdict === "worse" ? "worse" : "noDifference";
-  return { result, detail: `${r.headline}, ${dateText(r.at)}` };
+  return { result, detail: `${r.previewData ? "Preview data (generated, not measured): " : ""}${r.headline}, ${dateText(r.at)}` };
 }
 
 /* ---------- Export (no personal data: no names, paths, serials or addresses) ---------- */
@@ -190,6 +206,11 @@ export interface TestRecord {
   at: number;
 }
 
+const runCount = (done: DoneRun[]) => {
+  const { a, b } = counted(done);
+  return { a: a.length, b: b.length };
+};
+
 export function exportJson(t: TestRecord): string {
   return JSON.stringify({ app: "OTX.GNG", kind: "benchmark-lab", ...t, at: new Date(t.at).toISOString() }, null, 2);
 }
@@ -209,6 +230,7 @@ export function exportCsv(t: TestRecord): string {
   rows.push(["metric", "A mean", "A sd", "B mean", "B sd", "delta", "delta %", "noise band", "p", "verdict"]);
   for (const m of t.report.metrics)
     rows.push([METRIC_LABEL[m.metric], m.a.mean, m.a.sd, m.b.mean, m.b.sd, m.delta, m.deltaPct, m.noiseBand, m.p, VERDICT_TEXT[m.verdict]]);
+  if (t.previewData) rows.push([], ["note", "PREVIEW DATA (generated, not measured)"]);
   return rows.map((r) => r.map(csvCell).join(",")).join("\n") + "\n";
 }
 
@@ -220,11 +242,11 @@ export function exportHtml(t: TestRecord): string {
   const rows = t.report.metrics
     .map(
       (m) =>
-        `<tr><td>${esc(METRIC_LABEL[m.metric])}</td><td>${num(m.a.mean)} ± ${num(m.a.sd)}</td><td>${num(m.b.mean)} ± ${num(m.b.sd)}</td><td>${num(m.deltaPct, 1)}%</td><td>${num(m.p, 3)}</td><td>${esc(VERDICT_TEXT[m.verdict])}</td></tr>`,
+        `<tr><td>${esc(METRIC_LABEL[m.metric])}</td><td>${num(m.a.mean)} ± ${num(m.a.sd)}</td><td>${num(m.b.mean)} ± ${num(m.b.sd)}</td><td>${m.deltaPct === null ? "—" : `${num(m.deltaPct, 1)}%`}</td><td>${num(m.p, 3)}</td><td>${esc(VERDICT_TEXT[m.verdict])}</td></tr>`,
     )
     .join("");
   const sys = t.system
     ? `<p>${esc(t.system.windows)} · ${esc(t.system.cpu)} · ${t.system.gpus.map((g) => esc(`${g.name}${g.driver ? ` (driver ${g.driver})` : ""}`)).join(", ")} · ${t.system.ramGb} GB RAM</p>`
     : "";
-  return `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>${esc(t.title)}</title><style>body{font:14px system-ui,sans-serif;margin:2rem;color:#111}table{border-collapse:collapse}td,th{border:1px solid #ccc;padding:4px 8px;text-align:right}td:first-child,th:first-child{text-align:left}</style></head><body><h1>${esc(t.title)}</h1><p><b>${esc(VERDICT_TEXT[t.report.verdict])}</b>: ${esc(headline(t.report))}</p><p>${esc(t.game)} · ${esc(t.scene)} · A = ${esc(t.sideA)}, B = ${esc(t.sideB)} · ${t.runsPerSide} runs per side, ${t.secondsPerRun} s each, ${t.interleaved ? "interleaved" : "blocked"} order${t.previewData ? " · PREVIEW DATA (generated, not measured)" : ""}</p>${sys}<table><tr><th>Metric</th><th>A mean ± SD</th><th>B mean ± SD</th><th>Change</th><th>p</th><th>Verdict</th></tr>${rows}</table><p>Exact two-sided Mann–Whitney U test; a change counts only with p ≤ 0.05 and a size of at least max(2 × pooled SD, the practical threshold). At least ${MIN_RUNS} runs per side are needed: with 3 the smallest possible p is 0.100.</p><p>OTX.GNG Benchmark Lab, ${esc(new Date(t.at).toISOString())}</p></body></html>`;
+  return `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>${esc(t.title)}</title><style>body{font:14px system-ui,sans-serif;margin:2rem;color:#111}table{border-collapse:collapse}td,th{border:1px solid #ccc;padding:4px 8px;text-align:right}td:first-child,th:first-child{text-align:left}</style></head><body><h1>${esc(t.title)}</h1><p><b>${esc(VERDICT_TEXT[t.report.verdict])}</b>: ${esc(headline(t.report, runCount(t.done)))}</p><p>${esc(t.game)} · ${esc(t.scene)} · A = ${esc(t.sideA)}, B = ${esc(t.sideB)} · ${t.runsPerSide} runs per side, ${t.secondsPerRun} s each, ${t.interleaved ? "interleaved" : "blocked"} order${t.previewData ? " · PREVIEW DATA (generated, not measured)" : ""}</p>${sys}<table><tr><th>Metric</th><th>A mean ± SD</th><th>B mean ± SD</th><th>Change</th><th>p</th><th>Verdict</th></tr>${rows}</table><p>Exact two-sided Mann–Whitney U test; a change counts only with p ≤ 0.05 and a size of at least max(2 × pooled SD, the practical threshold). At least ${MIN_RUNS} runs per side are needed: with 3 the smallest possible p is 0.100.</p><p>OTX.GNG Benchmark Lab, ${esc(new Date(t.at).toISOString())}</p></body></html>`;
 }

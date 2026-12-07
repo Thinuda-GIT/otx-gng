@@ -51,7 +51,9 @@ import { useSettings } from "../store/settings";
 import { useUi } from "../store/ui";
 
 const VERDICT_TONE: Record<AbVerdict, BadgeTone> = { better: "ok", worse: "danger", noDifference: "neutral", notEnoughRuns: "warn" };
-const FPS_METRICS: Metric[] = ["avgFps", "low1Fps", "low01Fps", "p99Ms", "stutters", "frameSdMs"];
+/** Main-metric choices. 0.1% low isn't offered: it needs 10,000 frames per run (over 160 FPS for a
+ *  60 s run), so most tests would end without it. It is still shown in the results when measured. */
+const FPS_METRICS: Metric[] = ["avgFps", "low1Fps", "p99Ms", "stutters", "frameSdMs"];
 const NET_METRICS: Metric[] = ["pingMs", "jitterMs", "lossPct"];
 
 /** The cards a per-tweak A/B can run on (switchable here, measurable in game runs). */
@@ -155,7 +157,14 @@ function Setup({ mode, cardId, onStarted }: { mode: Mode; cardId: string | null;
         tweakWasOn,
         startedAt: Date.now(),
       };
-      await applySide(p, "A");
+      if (p.mode === "boost") {
+        if (real) await endSession().catch(() => undefined); // none running is fine: the baseline has none
+      } else {
+        const changed = await applySide(p, "A");
+        // Turning a restart-bound tweak off for the A runs needs the restart before the warm-up too.
+        p.pendingRestart = changed && restartNote(card) !== null;
+      }
+      p.side = "A";
       useBench.getState().setProgress(p);
       onStarted();
     } catch (e) {
@@ -191,7 +200,7 @@ function Setup({ mode, cardId, onStarted }: { mode: Mode; cardId: string | null;
         )}
         {mode === "boost" && (
           <p className="mb-3 text-[13px] text-t2">
-            A = the game without Boost, B = with Game Mode on (this game's profile). Benchmark Lab switches Game Mode between runs, so runs go in interleaved order (A B B A A B …), which spreads slow drift like heat evenly over both sides.
+            A = the game without Boost, B = with Game Mode on (this game's profile). Runs go in blocked order (all A, then all B): apps a Boost session closes stay closed after it ends, so a baseline run after a boosted one wouldn't be a real baseline. A Boost session running now is ended before the first run.
           </p>
         )}
         <Row label="Game" hint={real ? "The game that is running now is measured." : "Browser preview: runs use generated data."}>
@@ -246,16 +255,41 @@ function Setup({ mode, cardId, onStarted }: { mode: Mode; cardId: string | null;
   );
 }
 
-/** Puts the PC into side `s` of the test: Game Mode on or off, or the tweak on or off. */
-async function applySide(p: Progress, s: Side): Promise<void> {
+/** Puts the PC into side `s` of the test: Game Mode on or off, or the tweak on or off. Returns
+ *  whether anything changed. Errors are thrown: a run must never be measured on the wrong side. */
+async function applySide(p: Progress, s: Side): Promise<boolean> {
   if (p.mode === "tweak" && p.cardId) {
     const on = s === "B";
     const now = (await backend.getTweaks()).find((t) => t.id === p.cardId)?.enabled;
-    if (now !== on) await backend.setTweak(p.cardId, on, false);
-  } else if (p.mode === "boost" && isTauri()) {
+    if (now === on) return false;
+    await backend.setTweak(p.cardId, on, false);
+    return true;
+  }
+  if (p.mode === "boost" && isTauri()) {
+    if (p.side === s) return false;
+    if (s === "A") {
+      await endSession();
+      return true;
+    }
     const g = useLive.getState().runningGame;
-    if (s === "A") await endSession().catch(() => undefined);
-    else if (g) await startSession(g.process, useProfiles.getState().get(g.gameId));
+    if (!g) throw new Error("The game isn't running, and the Boost session needs it.");
+    await startSession(g.process, useProfiles.getState().get(g.gameId));
+    return true;
+  }
+  return false;
+}
+
+/** Puts a tweak back after the test (or a cancel) and says when that needs a restart. */
+async function restoreTweak(p: Progress, card: TweakCard | null, want: boolean): Promise<void> {
+  if (!p.cardId) return;
+  try {
+    const now = (await backend.getTweaks()).find((t) => t.id === p.cardId)?.enabled;
+    if (now === want) return;
+    await backend.setTweak(p.cardId, want, false);
+    if (card && card.restart !== "none")
+      useUi.getState().toast({ tone: "info", title: `${card.name} is ${want ? "on" : "off"} again`, body: `It takes effect after you restart ${card.restart === "reboot" ? "the PC" : card.restart === "app" ? "OTX.GNG" : "the game"}.` });
+  } catch (e) {
+    useUi.getState().toast({ tone: "warn", title: "Could not put the setting back", body: String(e) });
   }
 }
 
@@ -271,8 +305,7 @@ function Runner({ progress }: { progress: Progress }) {
   const real = isTauri();
   const next = progress.done.length;
   const step: Step | undefined = progress.plan[next];
-  const needsRestart = !progress.interleaved && step === "B" && progress.plan[next - 1] === "A";
-  const [phase, setPhase] = useState<Phase>(needsRestart ? "restart" : "ready");
+  const [phase, setPhase] = useState<Phase>(progress.pendingRestart ? "restart" : "ready");
   const [count, setCount] = useState(0);
   const [lastRun, setLastRun] = useState<BenchRun | null>(null);
   const [msg, setMsg] = useState<string | null>(null);
@@ -292,9 +325,6 @@ function Runner({ progress }: { progress: Progress }) {
     },
     [],
   );
-  useEffect(() => {
-    if (needsRestart && phaseRef.current === "ready") setPhase("restart");
-  }, [needsRestart]);
 
   const clear = () => {
     if (timer.current) window.clearInterval(timer.current);
@@ -309,18 +339,15 @@ function Runner({ progress }: { progress: Progress }) {
     const report = compareRuns(a, b, p.kind, p.primary);
     const snap = await backend.getSystemInfo().catch(() => null);
     let reverted = false;
-    try {
-      if (p.mode === "tweak" && p.cardId) {
-        // Better: keep it on. Worse: turn it off ("reverted"). Otherwise: as it was before the test.
-        const want = report.verdict === "better" ? true : report.verdict === "worse" ? false : (p.tweakWasOn ?? false);
-        reverted = report.verdict === "worse";
-        const now = (await backend.getTweaks()).find((t) => t.id === p.cardId)?.enabled;
-        if (now !== want) await backend.setTweak(p.cardId, want, false);
-      } else if (p.mode === "boost" && real) {
-        await endSession().catch(() => undefined);
-      }
-    } catch (e) {
-      useUi.getState().toast({ tone: "warn", title: "Could not put the setting back", body: String(e) });
+    if (p.mode === "tweak" && p.cardId) {
+      // Better: keep it on. Worse: turn it off ("reverted"). Otherwise: as it was before the test.
+      const want = report.verdict === "better" ? true : report.verdict === "worse" ? false : (p.tweakWasOn ?? false);
+      reverted = report.verdict === "worse";
+      await restoreTweak(p, card, want);
+    } else if (p.mode === "boost" && real && p.side === "B") {
+      await endSession()
+        .then(() => useUi.getState().toast({ tone: "info", title: "Boost session ended", body: "Turn Game Mode on again if you want it while you play." }))
+        .catch((e) => useUi.getState().toast({ tone: "warn", title: "Could not end the Boost session", body: String(e) }));
     }
     const t: TestRecord = {
       mode: p.mode,
@@ -338,8 +365,23 @@ function Runner({ progress }: { progress: Progress }) {
       previewData: !real,
       at: Date.now(),
     };
-    useBench.getState().finish(t, p.mode === "tweak" && p.cardId ? cardResult(p.cardId, report, snap?.info ?? null, reverted) : undefined);
+    useBench.getState().finish(t, p.mode === "tweak" && p.cardId ? cardResult(p.cardId, report, snap?.info ?? null, reverted, Date.now(), !real) : undefined);
   }, [card, names.A, names.B, real]);
+
+  /** Switches the PC to side `s` (if it isn't already). A change that needs a restart pauses the
+   *  test until the user has restarted; that is remembered across an app or PC restart. */
+  const switchTo = useCallback(
+    async (s: Side): Promise<"ok" | "restart"> => {
+      const p = useBench.getState().progress;
+      if (!p) return "ok";
+      const changed = await applySide(p, s);
+      const restart = changed && restartNote(card) !== null;
+      useBench.getState().patch({ side: s, pendingRestart: restart });
+      if (restart) setPhase("restart");
+      return restart ? "restart" : "ok";
+    },
+    [card],
+  );
 
   /** Runs the step's measurement for the configured seconds. */
   const measure = useCallback(async () => {
@@ -352,26 +394,48 @@ function Runner({ progress }: { progress: Progress }) {
       setPhase("ready");
       return;
     }
+    if (real && g && g.exe.toLowerCase() !== p.game.toLowerCase()) {
+      setMsg(`${g.exe} is running, but this test is for ${p.game}.`);
+      setPhase("ready");
+      return;
+    }
+    // Always check the side right before measuring: a switch can fail, or the app may have been
+    // closed between a run and the switch after it.
     try {
-      await backend.benchRunStart(g?.process ?? { pid: 0, createTime: "0" }, p.kind === "network", sideOf(s));
+      if ((await switchTo(sideOf(s))) === "restart") return;
+    } catch (e) {
+      setMsg(`Could not switch to "${sideNames(p.mode, card)[sideOf(s)]}": ${String(e)}. The run didn't start.`);
+      setPhase("ready");
+      return;
+    }
+    if (phaseRef.current !== "countdown") return; // stopped meanwhile
+    try {
+      const ip = await backend.benchRunStart(g?.process ?? { pid: 0, createTime: "0" }, p.kind === "network", sideOf(s), p.pingTarget ?? null, p.seconds);
+      if (ip && !p.pingTarget) useBench.getState().patch({ pingTarget: ip });
     } catch (e) {
       setMsg(String(e));
       setPhase("ready");
       return;
     }
+    if (phaseRef.current !== "countdown") {
+      await backend.benchRunCancel().catch(() => undefined); // stopped while the run was starting
+      return;
+    }
     setPhase("measuring");
     setCount(p.seconds);
-    let left = p.seconds;
+    // A deadline, not a count of timer ticks: timers in a hidden window can run late. The Core
+    // only counts the run's own seconds anyway, however late the stop comes.
+    const end = Date.now() + p.seconds * 1000;
     clear();
     timer.current = window.setInterval(() => {
-      left -= 1;
+      const left = Math.max(0, Math.ceil((end - Date.now()) / 1000));
       setCount(left);
       if (left <= 0) {
         clear();
         void complete();
       }
-    }, 1000);
-  }, [real]); // eslint-disable-line react-hooks/exhaustive-deps
+    }, 250);
+  }, [real, card, switchTo]); // eslint-disable-line react-hooks/exhaustive-deps
 
   /** The run ran its full time: keep it (or offer a repeat when affected), then set up the next. */
   const complete = useCallback(async () => {
@@ -406,18 +470,16 @@ function Runner({ progress }: { progress: Progress }) {
     if (!p) return;
     const nextStep = p.plan[p.done.length];
     if (!nextStep) return finishTest();
-    const prevSide = sideOf(p.plan[p.done.length - 1] ?? "W");
     const nextSide = sideOf(nextStep);
     setMsg(null);
-    if (nextSide !== prevSide) {
-      try {
-        await applySide(p, nextSide);
-      } catch (e) {
-        setMsg(`Could not switch to "${sideNames(p.mode, card)[nextSide]}": ${String(e)}`);
-      }
+    // Switch now, so a restart happens at a natural point; the run itself checks the side again.
+    try {
+      if ((await switchTo(nextSide)) === "restart") return;
+    } catch (e) {
+      setMsg(`Could not switch to "${sideNames(p.mode, card)[nextSide]}": ${String(e)}. Starting the next run tries again.`);
     }
-    setPhase(!p.interleaved && nextSide === "B" && prevSide === "A" ? "restart" : "ready");
-  }, [card, finishTest]);
+    setPhase("ready");
+  }, [card, finishTest, switchTo]);
 
   const startRun = useCallback(() => {
     if (phaseRef.current !== "ready" && phaseRef.current !== "affected") return;
@@ -460,8 +522,9 @@ function Runner({ progress }: { progress: Progress }) {
     clear();
     await backend.benchRunCancel().catch(() => undefined);
     const p = useBench.getState().progress;
-    if (p?.mode === "tweak" && p.cardId && p.tweakWasOn !== null) await backend.setTweak(p.cardId, p.tweakWasOn, false).catch(() => undefined);
-    if (p?.mode === "boost" && real) await endSession().catch(() => undefined);
+    if (p?.mode === "tweak" && p.tweakWasOn !== null) await restoreTweak(p, card, p.tweakWasOn);
+    if (p?.mode === "boost" && real && p.side === "B")
+      await endSession().catch((e) => useUi.getState().toast({ tone: "warn", title: "Could not end the Boost session", body: String(e) }));
     useBench.getState().setProgress(null);
   };
 
@@ -506,7 +569,9 @@ function Runner({ progress }: { progress: Progress }) {
           )}
           {phase === "restart" && (
             <div className="mt-2 text-[13px]">
-              <p className="text-t1">All "{names.A}" runs are done, and {card?.name ?? "the change"} is now on.</p>
+              <p className="text-t1">
+                {card?.name ?? "The change"} is now {progress.side === "B" ? "on" : "off"}. It takes effect after a restart.
+              </p>
               <p className="mt-1 text-t2">{restartNote(card)}</p>
             </div>
           )}
@@ -525,7 +590,13 @@ function Runner({ progress }: { progress: Progress }) {
               </GlassButton>
             )}
             {phase === "restart" && (
-              <GlassButton kind="primary" onClick={() => setPhase("ready")}>
+              <GlassButton
+                kind="primary"
+                onClick={() => {
+                  useBench.getState().patch({ pendingRestart: false });
+                  setPhase("ready");
+                }}
+              >
                 I've restarted: continue
               </GlassButton>
             )}

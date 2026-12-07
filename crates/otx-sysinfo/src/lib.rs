@@ -234,7 +234,9 @@ pub fn gpu_info() -> Result<Vec<GpuInfo>, String> {
         }
         let vendor = logic::gpu_vendor(desc.VendorId);
         let vram = (desc.DedicatedVideoMemory as u64) / (1024 * 1024);
-        // The user-mode driver version (IDXGIAdapter::CheckInterfaceSupport, pUMDVersion).
+        // The user-mode driver version (IDXGIAdapter::CheckInterfaceSupport, pUMDVersion; with
+        // __uuidof(IDXGIDevice) it returns the UMD version):
+        // https://learn.microsoft.com/windows/win32/api/dxgi/nf-dxgi-idxgiadapter-checkinterfacesupport
         let driver_version = unsafe { adapter.CheckInterfaceSupport(&IDXGIDevice::IID) }
             .ok()
             .map(logic::driver_version);

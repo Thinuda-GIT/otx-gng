@@ -174,8 +174,8 @@ pub fn detect(
 /// Present rate of `target` over `PROBE_SECONDS`, through the Core's DXGI capture.
 fn probe_fps(st: &AppState, target: ProcessRef) -> Option<f32> {
     use otx_sessions::detect::PROBE_SECONDS;
-    if st.recorder.is_recording() {
-        return None; // the capture belongs to the running session
+    if st.recorder.is_recording() || st.bench.busy() {
+        return None; // the capture belongs to the running session or a Benchmark Lab run
     }
     tauri::async_runtime::block_on(st.core.call(Request::StartCapture { target })).ok()?;
     std::thread::sleep(Duration::from_secs(PROBE_SECONDS));

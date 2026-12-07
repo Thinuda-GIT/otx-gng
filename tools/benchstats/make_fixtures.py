@@ -70,7 +70,9 @@ cases.append(case("normal 8v12", np.round(rng.normal(60, 0.4, 8), 3), np.round(r
 cases.append(case("integers 10v10 with ties", rng.integers(0, 6, 10), rng.integers(1, 7, 10)))
 cases.append(case("25v25 normal approximation", np.round(rng.normal(100, 2, 25), 3), np.round(rng.normal(101, 2, 25), 3)))
 cases.append(case("30v22 normal approximation with ties", rng.integers(0, 8, 30), rng.integers(1, 9, 22)))
+cases.append(case("15v25 mixed: one side above 20 uses the approximation", np.round(rng.normal(50, 1, 15), 3), np.round(rng.normal(50.8, 1, 25), 3)))
 
+sys.stdout.reconfigure(newline="\n")  # LF on Windows too (the repo stores LF)
 json.dump(
     {"generator": "tools/benchstats/make_fixtures.py", "scipy": scipy.__version__, "numpy": np.__version__, "cases": cases},
     sys.stdout,

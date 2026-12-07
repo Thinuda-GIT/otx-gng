@@ -237,9 +237,27 @@ export const VERDICT_TEXT: Record<AbVerdict, string> = {
   notEnoughRuns: "Not enough runs",
 };
 
-/** Plain-language summary of the primary metric, e.g. "1% low +4.1% (5 vs 5 runs, p = 0.008)". */
-export function headline(r: AbReport): string {
+/** Runs per side, from the metric measured in the most runs (average FPS is in every run with frames). */
+const runsIn = (r: AbReport) => ({ a: Math.max(0, ...r.metrics.map((m) => m.a.n)), b: Math.max(0, ...r.metrics.map((m) => m.b.n)) });
+
+/** Why a metric can be missing from a run that was measured. */
+const NOT_MEASURED: Partial<Record<Metric, string>> = {
+  low1Fps: "needs at least 1,000 frames per run",
+  low01Fps: "needs at least 10,000 frames per run",
+  pingMs: "needs ping replies",
+  jitterMs: "needs ping replies",
+  lossPct: "needs ping replies",
+};
+
+/** Plain-language summary of the primary metric, e.g. "1% low +4.1% (5 vs 5 runs, p = 0.008)".
+ *  `runs` (runs per side) tells "too few runs" from "metric not measured". */
+export function headline(r: AbReport, runs = runsIn(r)): string {
   const m = r.metrics.find((x) => x.metric === r.primary);
+  const enoughRuns = runs.a >= MIN_RUNS && runs.b >= MIN_RUNS;
+  if (enoughRuns && (!m || m.verdict === "notEnoughRuns")) {
+    const why = NOT_MEASURED[r.primary];
+    return `${METRIC_LABEL[r.primary].replace(/ \((ms|%)\)$/, "")} wasn't measured in enough runs${why ? ` (it ${why})` : ""}.`;
+  }
   if (!m) return "This metric wasn't measured.";
   if (m.verdict === "notEnoughRuns") return `Needs at least ${MIN_RUNS} runs per side: with 3 the result can never be told apart from noise.`;
   const pct = m.deltaPct === null ? `${m.delta >= 0 ? "+" : ""}${m.delta.toFixed(2)}` : `${m.deltaPct >= 0 ? "+" : ""}${m.deltaPct.toFixed(1)}%`;

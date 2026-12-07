@@ -456,7 +456,9 @@ export interface Backend {
   // Benchmark Lab (Step 12)
   /** Starts measuring one run of `target`: frame capture, the fairness sampler and, with `ping`,
    *  pings to the game's server. `side` only shapes the browser preview's generated data. */
-  benchRunStart(target: BenchTarget, ping: boolean, side: "A" | "B"): Promise<void>;
+  /** Starts a run of `seconds` (only that long counts). Network tests ping `pingTarget` (the test's
+   *  earlier runs' address) or pick one; returns the address pinged. `side` is for the preview only. */
+  benchRunStart(target: BenchTarget, ping: boolean, side: "A" | "B", pingTarget: string | null, seconds: number): Promise<string | null>;
   benchRunStop(): Promise<BenchRun>;
   benchRunCancel(): Promise<void>;
   // PC Checkup (Step 7)

@@ -474,7 +474,7 @@ test("network 2.0: bufferbloat wizard, Wi-Fi Doctor, pause during play, shaper s
 });
 
 test("benchmark lab 2.0: checklist, warm-up and interleaved runs, verdict on the Tweak Card (Step 12)", async ({ page }) => {
-  test.setTimeout(120_000);
+  test.setTimeout(180_000);
   await page.setViewportSize({ width: 1440, height: 900 });
   await boot(page, "full");
   await open(page, "Benchmark Lab");
@@ -504,7 +504,7 @@ test("benchmark lab 2.0: checklist, warm-up and interleaved runs, verdict on the
   await open(page, "Benchmark Lab");
   await expect(page.getByText("Warm-up (doesn't count)").first()).toBeVisible();
   const results = page.getByRole("table", { name: "Benchmark results" });
-  for (let i = 0; i < 40 && !(await results.isVisible()); i++) {
+  for (let i = 0; i < 90 && !(await results.isVisible()); i++) {
     const keep = page.getByRole("button", { name: "Keep it" });
     const start = page.getByRole("button", { name: "Start run" });
     if (await keep.isVisible()) await keep.click();

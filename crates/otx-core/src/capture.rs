@@ -162,16 +162,24 @@ mod tests {
             return;
         }
         let cfg = otx_sessions::stats::Config::default();
+        // A run the capture missed (occluded window) is repeated, like a zero-frame run in the app.
+        // In CI a run that never captures fails the test, so the "Done when" checks can't be skipped.
         let measure = |fps: u32| -> Option<RunMetrics> {
             let fps = fps.to_string();
-            run_testgame(&["--fps", &fps, "--duration", "6"]).map(|(ft, _)| RunMetrics::from_frames(&ft, &cfg))
+            let m =
+                (0..3).find_map(|_| run_testgame(&["--fps", &fps, "--duration", "6"]).map(|(ft, _)| RunMetrics::from_frames(&ft, &cfg)));
+            assert!(
+                m.is_some() || std::env::var_os("CI").is_none(),
+                "the test game's frames were never captured"
+            );
+            m
         };
         for (fps_b, want) in [(60, AbVerdict::NoDifference), (90, AbVerdict::Better)] {
             let _warm_up = measure(60);
             let (mut a, mut b) = (Vec::new(), Vec::new());
             for side in order(4, true) {
                 let Some(m) = measure(if side == 'A' { 60 } else { fps_b }) else {
-                    return; // occluded: says nothing (manual check)
+                    return; // occluded on a local machine: says nothing (manual check)
                 };
                 if side == 'A' {
                     a.push(m)

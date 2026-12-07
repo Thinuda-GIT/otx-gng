@@ -278,3 +278,26 @@ Format: date · decision · why · alternatives considered.
   version); a change asks for a re-test instead of showing the old result.
 - **Verdict actions:** Better leaves the tweak on, Worse turns it off, No measurable difference puts back the state
   from before the test. Results are stored locally only; exports carry CPU, GPU, RAM and Windows version, nothing else.
+
+## 2026-12-07 — D-v3-21: Step 12 review decisions
+- **The side is set right before each run,** not only between runs: the PC can be on the wrong side after an
+  affected run, a failed switch or an app restart. A failed switch blocks the run. Switching a tweak that needs a
+  restart pauses the test ("I've restarted: continue"), and that pause is stored with the test, so it survives the
+  restart itself. This covers the A side too, when the tweak was on before the test.
+- **Baseline vs Boosted uses blocked order.** Apps a Boost session closes stay closed after it ends, so an A run after
+  a B run isn't a real baseline. Any Boost session is ended before the first run (stated in the setup), and the test's
+  own session is ended at the end with a note.
+- **Not testable with game runs:** Nagle (TCP only; the test pings with ICMP), NIC power saving (the test's own pings
+  keep the adapter awake), foreground priority boost (only shows with busy background apps, which the run flags as
+  unfair). Each card says so and points to its own test plan.
+- **Run length is enforced by the Core side, not the UI timer:** `bench_run_start` takes the run's seconds and only
+  frames, samples and pings inside them count (`ab::trim_to`); a stop before the time is refused. WebView timers in a
+  hidden window can run late, so the UI counts down to a deadline instead of counting ticks.
+- **One capture owner:** a `busy` flag is set before the first await of `bench_run_start`; the session recorder, the
+  automatic FPS probe and `capture_start` leave the capture alone while it is set, and the session report says its
+  frame data was taken. Cancel stops only a capture Benchmark Lab started.
+- **One ping target per test,** picked by the first network run (game server, else first ISP hop) and stored with
+  the test; a test with nothing to ping doesn't start.
+- **0.1% low isn't offered as the main metric** (10,000 frames per run means over 160 FPS for 60 s); it is still
+  reported when measured, and a metric missing from runs says why instead of "needs more runs".
+- **Browser-preview results** are labelled as generated on the Tweak Card and in every export.

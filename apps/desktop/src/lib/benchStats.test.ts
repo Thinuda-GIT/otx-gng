@@ -94,6 +94,13 @@ describe("verdicts", () => {
     expect(headline(r)).toMatch(/^Ping -1\d\.\d% \(5 vs 5 runs, p = 0\.008\)$/);
   });
 
+  it("a metric missing from runs isn't called 'not enough runs'", () => {
+    const a = [100, 101, 100.5, 100.2].map((f) => run({ avgFps: f }));
+    const b = [105, 105.5, 104.8, 105.2].map((f) => run({ avgFps: f }));
+    expect(headline(compareRuns(a, b, "fps", "low01Fps"))).toBe("0.1% low FPS wasn't measured in enough runs (it needs at least 10,000 frames per run).");
+    expect(headline(compareRuns(a, b, "network", "pingMs"))).toMatch(/^Ping wasn't measured in enough runs \(it needs ping replies\)\.$/);
+  });
+
   it("run orders", () => {
     expect(runOrder(5, true).join("")).toBe("ABBAABBAAB");
     expect(runOrder(4, false).join("")).toBe("AAAABBBB");

@@ -240,7 +240,13 @@ fn run(app: AppHandle, game: Running, name: String, stop: Arc<AtomicBool>, chang
     let Some(st) = app.try_state::<AppState>() else { return };
 
     // Frame capture through the Core (DXGI events of the game's process only).
-    let capture = tauri::async_runtime::block_on(st.core.call(Request::StartCapture { target: game.process }));
+    // A Benchmark Lab run owns the capture: don't restart it under the run.
+    let capture = if st.bench.busy() {
+        st.recorder.capture_taken.store(true, Ordering::Relaxed);
+        Err(())
+    } else {
+        tauri::async_runtime::block_on(st.core.call(Request::StartCapture { target: game.process })).map_err(|_| ())
+    };
     let first_frame_ms = t0.elapsed().as_secs_f64() * 1000.0;
     let mut frame_note = capture
         .as_ref()
@@ -360,7 +366,8 @@ fn run(app: AppHandle, game: Running, name: String, stop: Arc<AtomicBool>, chang
     }
 
     let duration = t0.elapsed();
-    let frames = if capture.is_ok() {
+    // Taken by Benchmark Lab: its run may still be measuring, so the capture isn't stopped here.
+    let frames = if capture.is_ok() && !st.recorder.capture_taken.load(Ordering::Relaxed) {
         match tauri::async_runtime::block_on(st.core.call(Request::StopCapture)) {
             Ok(Response::Capture(ft)) => ft,
             _ => vec![],
