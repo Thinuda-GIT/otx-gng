@@ -338,3 +338,24 @@ test("pc boost: startup tab turns an app off like Task Manager", async ({ page }
   await page.getByRole("button", { name: "What is this? (Steam)" }).click();
   await expect(page.getByRole("dialog", { name: "Steam" })).toBeVisible();
 });
+
+test("pc boost: background tab — close, keep untouched, pause a service", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await boot(page, "full");
+  await open(page, "PC Boost");
+  await page.getByRole("tab", { name: /Background/ }).click();
+  const apps = page.getByRole("list", { name: "Apps during play" });
+  await expect(apps.getByRole("listitem", { name: "OneDrive.exe" })).toBeVisible();
+  await expectAccessible(page, "background tab");
+  await apps.getByRole("combobox", { name: "During play: OneDrive.exe" }).selectOption("close");
+  await expect(apps.getByRole("listitem", { name: "OneDrive.exe" }).getByRole("checkbox", { name: "Force" })).toBeVisible();
+  await apps.getByRole("combobox", { name: "During play: Spotify.exe" }).selectOption("keep");
+  await page.getByRole("textbox", { name: "Program name to add" }).fill("Notion.exe");
+  await page.getByRole("button", { name: "Add" }).click();
+  await expect(apps.getByRole("combobox", { name: "During play: Notion.exe" })).toHaveValue("calm");
+  const svc = page.getByRole("switch", { name: "Pause Windows Search indexer during play" });
+  await expect(svc).not.toBeChecked();
+  await svc.click();
+  await expect(svc).toBeChecked();
+  await page.screenshot({ path: "test-results/shots/boost-background.png" });
+});

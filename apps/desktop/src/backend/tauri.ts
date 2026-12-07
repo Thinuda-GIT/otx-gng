@@ -15,6 +15,7 @@ import type { TweakStatus } from "./generated/TweakStatus";
 import { MOCK_NOT_RECOMMENDED } from "./mockData";
 import type { BoostStep, BoostSummary, Game, GameProfile } from "./types";
 import { endSession, startSession, stepsFrom, tintFor } from "./gameMode";
+import { closeStep, type Closed } from "../lib/background";
 import { useProfiles } from "../store/profiles";
 import type { Adapter, CommunityEntry, Connection, Hop, QualityResult, ShaperRule, TrafficApp, TuneFinding } from "./types";
 import type { MatchRecord, MatchSummary } from "./types";
@@ -525,6 +526,10 @@ export class TauriBackend extends MockBackend {
     return invoke<ActionResult>("startup_delay", { name, delayed, dryRun });
   }
 
+  override async setKeepUntouched(exes: string[]) {
+    return invoke<boolean>("keep_set", { exes });
+  }
+
   /* ---------------- Library and Game Mode (Phase 5) ---------------- */
 
   override async getGames(): Promise<Game[]> {
@@ -565,14 +570,21 @@ export class TauriBackend extends MockBackend {
     const target = running && (gameId === null || running.gameId === gameId) ? running : null;
     const profile = useProfiles.getState().get(target?.gameId ?? gameId ?? "default");
     onStep([{ id: "start", label: "Applying Game Mode…", status: "running" }]);
+    // Close during play runs here, in your session (the Core can't see your windows).
+    const s = useSettings.getState();
+    await invoke<boolean>("keep_set", { exes: s.keepUntouched }).catch(() => false);
+    const close = s.closeDuringPlay.filter((c) => !s.keepUntouched.some((k) => k.toLowerCase() === c.exe.toLowerCase()));
+    const closed = close.length ? closeStep(await invoke<Closed[]>("close_apps", { apps: close, dryRun: s.dryRun }), s.dryRun) : null;
     const r = await startSession(target?.process ?? null, profile);
     const steps = stepsFrom(r);
+    if (closed) steps.splice(Math.max(0, steps.findIndex((x) => x.id === "services")), 0, closed);
     onStep(steps);
     return { dryRun: r.dryRun, freedMB: Math.max(0, r.freedMb), steps, durationMs: Date.now() - t0 };
   }
 
   override async endBoost(): Promise<void> {
     await endSession();
+    await invoke<string[]>("relaunch_closed").catch(() => []);
   }
 
   override async addDnsServer(name: string, v4: string[]): Promise<DnsServer> {

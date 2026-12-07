@@ -363,6 +363,8 @@ export interface Backend {
   listStartup(): Promise<{ items: StartupItem[]; core: boolean }>;
   setStartup(location: StartupLocation, name: string, enable: boolean, dryRun: boolean): Promise<ActionResult>;
   setServiceDelayed(name: string, delayed: boolean, dryRun: boolean): Promise<ActionResult>;
+  /** Sends the keep-untouched list to the Core (false when the Core isn't running). */
+  setKeepUntouched(exes: string[]): Promise<boolean>;
 }
 
 export type { MatchSummary, MatchRecord };

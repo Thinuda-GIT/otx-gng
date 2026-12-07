@@ -18,11 +18,13 @@ export interface RunningGame {
 export function sessionProfileFrom(p: GameProfile): SessionProfile {
   return {
     gamePriority: p.cpuPriority === "high" ? "high" : p.cpuPriority === "above" ? "aboveNormal" : "normal",
-    background: p.backgroundApps.filter((x) => /^[\w .()-]+\.exe$/i.test(x)),
+    background: p.backgroundApps.filter((x) => /^[\w .()-]+\.exe$/i.test(x) && !useSettings.getState().keepUntouched.some((k) => k.toLowerCase() === x.toLowerCase())),
     cleanMemory: p.ramCleanOnLaunch,
     allow: useSettings.getState().ramAllowList,
     highPerformancePower: p.tweakPreset === "high",
     powerOnBattery: useSettings.getState().boostPowerOnBattery,
+    pauseServices: useSettings.getState().pauseServices,
+    keep: useSettings.getState().keepUntouched,
   };
 }
 

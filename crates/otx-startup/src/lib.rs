@@ -190,12 +190,28 @@ pub fn third_party_task(path: &str) -> bool {
 /// Services whose program is outside the Windows folder, or that run inside svchost from a
 /// third-party DLL, are third-party. `windir` is lower-case, e.g. `c:\windows`.
 pub fn third_party_service(image_path: &str, windir: &str) -> bool {
+    !expand_image(image_path, windir).starts_with(&format!(r"{windir}\"))
+}
+
+/// A service's ImagePath with `\??\`, `%SystemRoot%`, `\SystemRoot\` and a bare `system32\`
+/// expanded, lower-case, without a leading quote. `windir` is lower-case.
+pub fn expand_image(image_path: &str, windir: &str) -> String {
     let p = image_path.trim().trim_start_matches('"').to_ascii_lowercase();
     let p = p.strip_prefix(r"\??\").unwrap_or(&p);
     let p = p.replace("%systemroot%", windir).replace("%windir%", windir);
     let p = p.strip_prefix(r"\systemroot\").map(|r| format!(r"{windir}\{r}")).unwrap_or(p);
-    let p = if p.starts_with(r"system32\") { format!(r"{windir}\{p}") } else { p };
-    !p.starts_with(&format!(r"{windir}\"))
+    if p.starts_with(r"system32\") {
+        format!(r"{windir}\{p}")
+    } else {
+        p
+    }
+}
+
+/// The program file of a service: its ImagePath expanded, then cut at the first argument.
+pub fn service_exe(image_path: &str, windir: &str) -> Option<String> {
+    let quoted = image_path.trim_start().starts_with('"');
+    let p = expand_image(image_path, windir);
+    command_exe(&if quoted { format!("\"{p}") } else { p })
 }
 
 /// The id the UI and the ledgers use for one item.

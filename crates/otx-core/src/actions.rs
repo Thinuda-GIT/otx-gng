@@ -25,6 +25,7 @@ fn journal_err(e: std::io::Error) -> ActionError {
 pub fn set_priority(state: &CoreState, target: ProcessRef, level: PriorityLevel, dry_run: bool) -> Result<Response, ActionError> {
     guard(state)?;
     let t = process::open(target, process::RIGHTS_SET)?;
+    crate::keep::check(state, &t.exe)?;
     let previous = process::current_priority(&t).unwrap_or(PriorityLevel::Normal);
     let desc = format!(
         "{}: priority {} → {}",
@@ -74,6 +75,7 @@ pub fn opt_out_throttling(state: &CoreState, target: ProcessRef, dry_run: bool) 
 fn set_throttling(state: &CoreState, target: ProcessRef, masks: (u32, u32), what: &str, dry_run: bool) -> Result<Response, ActionError> {
     guard(state)?;
     let t = process::open(target, process::RIGHTS_SET)?;
+    crate::keep::check(state, &t.exe)?;
     let previous = process::throttling(&t).unwrap_or((0, 0));
     let desc = format!("{}: {what}", t.exe);
     if dry_run || state.dry_run {
@@ -103,6 +105,7 @@ fn set_throttling(state: &CoreState, target: ProcessRef, masks: (u32, u32), what
 pub fn end_process(state: &CoreState, target: ProcessRef, dry_run: bool) -> Result<Response, ActionError> {
     guard(state)?;
     let t = process::open(target, process::RIGHTS_END)?;
+    crate::keep::check(state, &t.exe)?;
     let desc = format!("{} (PID {}) ended", t.exe, target.pid);
     if dry_run || state.dry_run {
         return Ok(Response::Action(ActionResult {

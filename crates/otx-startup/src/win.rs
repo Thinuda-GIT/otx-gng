@@ -463,6 +463,115 @@ pub fn set_service_delayed(name: &str, delayed: bool, dry_run: bool) -> Result<b
     }
 }
 
+/// Services by name: state and program file, plus stop and start (PC Boost → Background, 8.5).
+pub mod svc {
+    use super::*;
+    use windows::core::HSTRING;
+    use windows::Win32::System::Services::*;
+
+    #[derive(Debug, Clone, PartialEq, Eq)]
+    pub struct Svc {
+        pub name: String,
+        pub running: bool,
+        /// The program file, expanded (lower-case).
+        pub exe: Option<String>,
+    }
+
+    fn windir() -> String {
+        std::env::var("SystemRoot")
+            .unwrap_or_else(|_| r"C:\Windows".into())
+            .to_ascii_lowercase()
+    }
+
+    /// Installed service names starting with `prefix` (case-insensitive), from the registry.
+    pub fn names_with_prefix(prefix: &str) -> Vec<String> {
+        let p = prefix.to_ascii_lowercase();
+        RegKey::predef(HKEY_LOCAL_MACHINE)
+            .open_subkey_with_flags(r"SYSTEM\CurrentControlSet\Services", KEY_READ)
+            .map(|root| {
+                root.enum_keys()
+                    .filter_map(Result::ok)
+                    .filter(|n| n.to_ascii_lowercase().starts_with(&p))
+                    .collect()
+            })
+            .unwrap_or_default()
+    }
+
+    struct Handle(SC_HANDLE);
+    impl Drop for Handle {
+        fn drop(&mut self) {
+            let _ = unsafe { CloseServiceHandle(self.0) };
+        }
+    }
+
+    fn open(name: &str, access: u32) -> Result<Option<(Handle, Handle)>, String> {
+        unsafe {
+            let scm = Handle(OpenSCManagerW(None, None, SC_MANAGER_CONNECT).map_err(|e| e.to_string())?);
+            match OpenServiceW(scm.0, &HSTRING::from(name), access) {
+                Ok(h) => Ok(Some((scm, Handle(h)))),
+                // ERROR_SERVICE_DOES_NOT_EXIST
+                Err(e) if e.code().0 as u32 == 0x8007_0424 => Ok(None),
+                Err(e) => Err(e.to_string()),
+            }
+        }
+    }
+
+    fn running(h: &Handle) -> Result<u32, String> {
+        let mut st = SERVICE_STATUS::default();
+        unsafe { QueryServiceStatus(h.0, &mut st) }.map_err(|e| e.to_string())?;
+        Ok(st.dwCurrentState.0)
+    }
+
+    /// None when the service isn't installed.
+    pub fn query(name: &str) -> Result<Option<Svc>, String> {
+        if !crate::item_name_valid(name) {
+            return Err(format!("{name:?} is not a service name"));
+        }
+        let Some((_scm, h)) = open(name, SERVICE_QUERY_STATUS)? else {
+            return Ok(None);
+        };
+        let state = running(&h)?;
+        let image: String = RegKey::predef(HKEY_LOCAL_MACHINE)
+            .open_subkey_with_flags(format!(r"SYSTEM\CurrentControlSet\Services\{name}"), KEY_READ)
+            .and_then(|k| k.get_value("ImagePath"))
+            .unwrap_or_default();
+        Ok(Some(Svc {
+            name: name.into(),
+            running: state != SERVICE_STOPPED.0,
+            exe: crate::service_exe(&image, &windir()),
+        }))
+    }
+
+    /// Stops (`run` false) or starts a service and waits up to 15 s for it to get there.
+    pub fn run(name: &str, run: bool) -> Result<(), String> {
+        if !crate::item_name_valid(name) {
+            return Err(format!("{name:?} is not a service name"));
+        }
+        let access = SERVICE_QUERY_STATUS | if run { SERVICE_START } else { SERVICE_STOP };
+        let (_scm, h) = open(name, access)?.ok_or_else(|| format!("{name} is not installed"))?;
+        let want = if run { SERVICE_RUNNING.0 } else { SERVICE_STOPPED.0 };
+        if running(&h)? == want {
+            return Ok(());
+        }
+        unsafe {
+            if run {
+                StartServiceW(h.0, None).map_err(|e| e.to_string())?;
+            } else {
+                let mut st = SERVICE_STATUS::default();
+                ControlService(h.0, SERVICE_CONTROL_STOP, &mut st).map_err(|e| e.to_string())?;
+            }
+        }
+        let t = std::time::Instant::now();
+        while t.elapsed() < std::time::Duration::from_secs(15) {
+            if running(&h)? == want {
+                return Ok(());
+            }
+            std::thread::sleep(std::time::Duration::from_millis(200));
+        }
+        Err(format!("{name} did not {} within 15 s", if run { "start" } else { "stop" }))
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -489,5 +598,16 @@ mod tests {
             count(StartupLocation::Packaged),
             t.elapsed()
         );
+    }
+
+    /// Read-only: Windows Search is a service in System32 on every Windows 11 PC.
+    #[test]
+    fn queries_a_service_read_only() {
+        if let Some(w) = svc::query("WSearch").unwrap() {
+            assert!(w.exe.as_deref().unwrap().ends_with(r"\system32\searchindexer.exe"), "{w:?}");
+        }
+        assert_eq!(svc::query("OtxNoSuchService123").unwrap(), None);
+        assert!(svc::query(r"..\x").is_err());
+        assert!(svc::names_with_prefix("WSearch").iter().any(|n| n.eq_ignore_ascii_case("WSearch")));
     }
 }

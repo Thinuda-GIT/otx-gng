@@ -63,3 +63,11 @@ Record each run in `PROGRESS.md` with date, Windows build and result.
 | S1 | Run key and Startup-folder items | VM: turn off one HKCU Run item, one HKLM Run item and one Startup-folder shortcut in OTX, open Task Manager → Startup apps | All three show "Disabled"; after sign-out/in they don't start; turning them on in Task Manager shows "on" in OTX after refresh; undo in OTX restores the original state |
 | S2 | Sign-in task | VM: install an app with a logon task (e.g. Google Updater), turn it off in OTX | Task Scheduler shows the task Disabled; undo enables it again |
 | S3 | Delayed start | VM: delay a third-party automatic service | services.msc shows "Automatic (Delayed Start)"; undo shows "Automatic" |
+
+## Background apps & services (Step 8.5)
+
+| ID | What | How | Pass when |
+|----|------|-----|-----------|
+| G1 | Close during play | VM: Notepad with unsaved text and Spotify set to Close; start Game Mode | Spotify closes; Notepad shows its save prompt and is left running (Force off); with Force on, Notepad is ended after 10 s; "Reopen after" starts Spotify when the session ends |
+| G2 | Pause services | VM: turn on Windows Search and Adobe Acrobat Update, start and end Game Mode | Both stopped during the session (services.msc), running again after; start type unchanged |
+| G3 | Keep untouched | VM: keep obs64.exe untouched, try End task on it in Usage Monitor and run a RAM clean | End task is refused with the keep-untouched message; the cleaner skips it |

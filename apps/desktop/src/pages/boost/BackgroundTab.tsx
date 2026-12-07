@@ -1,0 +1,232 @@
+/** PC Boost → Background apps & services (MASTER_PROMPT 8.5): what Game Mode calms, closes
+ *  or keeps untouched, and which curated services it pauses. Everything here only acts during
+ *  a Game Mode session and is undone when it ends. */
+import { ExternalLink, Plus } from "lucide-react";
+import { useEffect, useMemo, useState } from "react";
+import { backend } from "../../backend";
+import type { ProcessGroup } from "../../backend/types";
+import { Panel } from "../../components/ui";
+import { EvidenceBadge, GlassBadge, GlassButton, GlassSelect, GlassToggle, GlassTooltip } from "../../design-system";
+import { choose, EXE_RE, PROTECTED_CATEGORIES, treatmentOf, TREATMENT_VIEW, type Treatment } from "../../lib/background";
+import { DEFAULT_PROFILE, useProfiles } from "../../store/profiles";
+import { useSettings } from "../../store/settings";
+import { useUi } from "../../store/ui";
+
+interface Knowledge {
+  name: string;
+  category: string;
+  publisher?: string;
+}
+interface Pausable {
+  name: string;
+  displayName: string;
+  why: string;
+  source: string;
+  verified: boolean;
+}
+
+const CHOICES: { value: Exclude<Treatment, "protected">; label: string }[] = [
+  { value: "calm", label: TREATMENT_VIEW.calm.label },
+  { value: "close", label: TREATMENT_VIEW.close.label },
+  { value: "keep", label: TREATMENT_VIEW.keep.label },
+  { value: "leave", label: TREATMENT_VIEW.leave.label },
+];
+
+const CATEGORY_LABEL: Record<string, string> = {
+  background: "Background app",
+  browser: "Browser",
+  launcher: "Game launcher",
+  updater: "Updater",
+  game: "Game",
+  voice: "Voice chat",
+  streaming: "Streaming & capture",
+  peripheral: "Mouse, keyboard & controller",
+  audio: "Audio",
+  accessibility: "Accessibility",
+  security: "Security",
+  anticheat: "Anti-cheat",
+  system: "Windows",
+};
+
+export function BackgroundTab() {
+  const s = useSettings();
+  const toast = useUi((u) => u.toast);
+  const profiles = useProfiles();
+  const calm = profiles.get("default").backgroundApps;
+  const [kb, setKb] = useState<Record<string, Knowledge>>({});
+  const [services, setServices] = useState<Pausable[]>([]);
+  const [running, setRunning] = useState<ProcessGroup[]>([]);
+  const [add, setAdd] = useState("");
+
+  useEffect(() => {
+    void import("../../../../../data/processes.json").then((m) => setKb((m.default as { processes: Record<string, Knowledge> }).processes));
+    void import("../../../../../data/services_pausable.json").then((m) => setServices((m.default as { services: Pausable[] }).services));
+    void backend
+      .getProcesses()
+      .then((ps) => setRunning(ps.filter((p) => p.sessionId !== 0 && p.category !== "game" && !/^otx[.-]/i.test(p.exe))))
+      .catch(() => setRunning([]));
+  }, []);
+
+  const rows = useMemo(() => {
+    const byExe = new Map<string, { exe: string; prot: boolean; category: string; running: boolean }>();
+    const put = (exe: string, prot: boolean, category: string, isRunning: boolean) => {
+      const k = exe.toLowerCase();
+      const prev = byExe.get(k);
+      byExe.set(k, { exe: prev?.exe ?? exe, prot: prot || (prev?.prot ?? false), category: prev?.category ?? category, running: isRunning || (prev?.running ?? false) });
+    };
+    const known = (exe: string) => kb[exe.toLowerCase()];
+    for (const exe of [...calm, ...s.keepUntouched, ...s.closeDuringPlay.map((c) => c.exe)]) {
+      const k = known(exe);
+      put(exe, PROTECTED_CATEGORIES.has(k?.category ?? ""), k?.category ?? "background", false);
+    }
+    for (const p of running) {
+      const k = known(p.exe);
+      put(p.exe, p.protected || PROTECTED_CATEGORIES.has(k?.category ?? ""), k?.category ?? p.category, true);
+    }
+    const order: Treatment[] = ["close", "calm", "keep", "leave", "protected"];
+    return [...byExe.values()]
+      .map((r) => ({ ...r, t: treatmentOf(r.exe, { protected: r.prot, keep: s.keepUntouched, close: s.closeDuringPlay, calm }) }))
+      .sort((a, b) => order.indexOf(a.t) - order.indexOf(b.t) || Number(b.running) - Number(a.running) || a.exe.localeCompare(b.exe));
+  }, [calm, s.keepUntouched, s.closeDuringPlay, running, kb]);
+
+  const apply = (exe: string, t: Exclude<Treatment, "protected">) => {
+    const next = choose(exe, t, { keep: s.keepUntouched, close: s.closeDuringPlay, calm });
+    profiles.put("default", { ...profiles.get("default"), backgroundApps: next.calm });
+    s.set("closeDuringPlay", next.close);
+    if (next.keep.length !== s.keepUntouched.length || next.keep.some((k, i) => k !== s.keepUntouched[i])) {
+      s.set("keepUntouched", next.keep);
+      void backend
+        .setKeepUntouched(next.keep)
+        .then((stored) => !stored && toast({ tone: "info", title: "Saved in OTX.GNG", body: "The Core service isn't running; it gets the list at the next Game Mode session." }))
+        .catch((e: unknown) => toast({ tone: "error", title: "Couldn't save the list", body: String(e) }));
+    }
+  };
+
+  const setRule = (exe: string, key: "force" | "relaunch", v: boolean) =>
+    s.set(
+      "closeDuringPlay",
+      s.closeDuringPlay.map((c) => (c.exe.toLowerCase() === exe.toLowerCase() ? { ...c, [key]: v } : c)),
+    );
+
+  const addApp = () => {
+    const exe = add.trim();
+    if (!EXE_RE.test(exe)) {
+      toast({ tone: "error", title: "Type a program name", body: "For example Spotify.exe" });
+      return;
+    }
+    apply(exe, "calm");
+    setAdd("");
+  };
+
+  const toggleService = (name: string, on: boolean) => s.set("pauseServices", on ? [...s.pauseServices, name] : s.pauseServices.filter((n) => n !== name));
+
+  return (
+    <div className="space-y-5">
+      <p className="text-[13px] text-t2">
+        What Game Mode does to other apps while you play. Nothing here runs outside a Game Mode session, and everything is put back when it ends. Protected apps
+        are never touched, whatever you pick.
+      </p>
+
+      <Panel
+        title="Apps during play"
+        right={<GlassTooltip text="Your choices apply to every game. A game's own profile can list different apps to calm. Keep untouched also stops the RAM cleaner and Usage Monitor's actions on that app." />}
+      >
+        <ul className="divide-y divide-white/[0.06]" aria-label="Apps during play">
+          {rows.map((r) => {
+            const rule = s.closeDuringPlay.find((c) => c.exe.toLowerCase() === r.exe.toLowerCase());
+            const k = kb[r.exe.toLowerCase()];
+            return (
+              <li key={r.exe.toLowerCase()} aria-label={r.exe} className="flex flex-wrap items-center gap-x-4 gap-y-2 py-2.5">
+                <div className="min-w-0 flex-1">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="truncate font-medium text-t1">{k?.name ?? r.exe}</span>
+                    {r.running && <GlassBadge tone="info">Running</GlassBadge>}
+                  </div>
+                  <div className="truncate text-[12px] text-t2">
+                    {r.exe} · {CATEGORY_LABEL[r.category] ?? "App"}
+                  </div>
+                </div>
+                {r.t === "close" && rule && (
+                  <div className="flex items-center gap-4 text-[13px] text-t2">
+                    <label className="flex items-center gap-2" title="End it if it doesn't close within 10 seconds. Unsaved work in it is lost.">
+                      <input type="checkbox" className="otx-check" checked={rule.force} onChange={(e) => setRule(r.exe, "force", e.target.checked)} />
+                      Force
+                    </label>
+                    <label className="flex items-center gap-2">
+                      <input type="checkbox" className="otx-check" checked={rule.relaunch} onChange={(e) => setRule(r.exe, "relaunch", e.target.checked)} />
+                      Reopen after
+                    </label>
+                  </div>
+                )}
+                {r.t === "protected" ? (
+                  <span className="w-[200px] text-right text-[13px] text-t2" title={TREATMENT_VIEW.protected.hint}>
+                    Protected — never touched
+                  </span>
+                ) : (
+                  <GlassSelect<Exclude<Treatment, "protected">> className="w-[200px]" label={`During play: ${r.exe}`} value={r.t} options={CHOICES} onChange={(v) => apply(r.exe, v)} />
+                )}
+              </li>
+            );
+          })}
+        </ul>
+        <form
+          className="mt-3 flex items-center gap-2"
+          onSubmit={(e) => {
+            e.preventDefault();
+            addApp();
+          }}
+        >
+          <input
+            aria-label="Program name to add"
+            placeholder="Add an app, e.g. Spotify.exe"
+            value={add}
+            onChange={(e) => setAdd(e.target.value)}
+            className="glass h-10 flex-1 rounded-[14px] bg-transparent px-4 text-sm text-t1 placeholder:text-t2"
+          />
+          <GlassButton type="submit" kind="secondary" icon={<Plus size={14} aria-hidden />}>
+            Add
+          </GlassButton>
+        </form>
+        <p className="mt-3 text-[12px] text-t2">
+          Close during play asks the app to close, like clicking X, and waits 10 seconds. It is only ended if you tick Force. Defaults:{" "}
+          {DEFAULT_PROFILE.backgroundApps.join(", ")} are calmed.
+        </p>
+      </Panel>
+
+      <Panel
+        title="Pause services during play"
+        right={
+          <div className="flex items-center gap-2">
+            <EvidenceBadge evidence="community" />
+            <GlassTooltip text="A short, checked list: the search indexer and known updaters, matched by service name and by the publisher who signed the program. Windows Update, security, network, audio, input, Xbox and anti-cheat services are never paused. Each one is started again when the session ends." />
+          </div>
+        }
+      >
+        <ul className="divide-y divide-white/[0.06]" aria-label="Services to pause">
+          {services.map((v) => (
+            <li key={v.name} className="flex items-center gap-4 py-2.5">
+              <div className="min-w-0 flex-1">
+                <div className="flex items-center gap-2">
+                  <span className="font-medium text-t1">{v.displayName}</span>
+                  {!v.verified && (
+                    <GlassBadge tone="neutral" title="Name and signer taken from the publisher's documentation; not yet checked on a real PC.">
+                      Not yet checked on a PC
+                    </GlassBadge>
+                  )}
+                </div>
+                <div className="text-[12px] text-t2">
+                  {v.why}{" "}
+                  <a className="inline-flex items-center gap-0.5 underline underline-offset-2 hover:text-t1" href={v.source} target="_blank" rel="noreferrer noopener">
+                    Source <ExternalLink size={11} aria-hidden />
+                  </a>
+                </div>
+              </div>
+              <GlassToggle label={`Pause ${v.displayName} during play`} checked={s.pauseServices.includes(v.name)} onChange={(on) => toggleService(v.name, on)} />
+            </li>
+          ))}
+        </ul>
+        <p className="mt-3 text-[12px] text-t2">Off by default. Pausing an updater delays its updates until after you play; it does not turn them off.</p>
+      </Panel>
+    </div>
+  );
+}

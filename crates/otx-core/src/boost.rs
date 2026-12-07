@@ -243,7 +243,10 @@ pub fn clean_memory(
     if !names_ok(allow) || !names_ok(skip) || allow.len() > 200 || skip.len() > 20 {
         return Err(err(ErrorCode::Validation, "allow and skip lists must be plain exe names"));
     }
-    let o = crate::ram::clean(methods, allow, skip, dry_run || state.dry_run);
+    // Apps the user keeps untouched are never trimmed.
+    let mut allow = allow.to_vec();
+    allow.extend(state.keep.lock().unwrap_or_else(|p| p.into_inner()).iter().cloned());
+    let o = crate::ram::clean(methods, &allow, skip, dry_run || state.dry_run);
     tracing::info!(
         dry_run = o.report.dry_run,
         before_mb = o.report.available_before_mb,

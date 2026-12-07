@@ -64,6 +64,8 @@ pub enum RevertOp {
     StartupTask { path: String, enabled: bool },
     /// Restore a third-party service's delayed-start setting.
     ServiceDelayed { name: String, delayed: bool },
+    /// A curated service paused for a session: start (or stop) it again.
+    ServiceRunning { name: String, running: bool },
 }
 
 /// The change class of a journal entry (see the module docs).

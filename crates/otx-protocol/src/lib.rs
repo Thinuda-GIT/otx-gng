@@ -206,6 +206,11 @@ pub enum Request {
         delayed: bool,
         dry_run: bool,
     },
+    /// Replace the user's "keep untouched" list (plain exe names, 3.3). The Core stores it and
+    /// refuses every process action on those apps.
+    SetKeepUntouched {
+        exes: Vec<String>,
+    },
 }
 
 #[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq, TS)]
@@ -285,6 +290,13 @@ pub struct SessionProfile {
     /// Change the power mode or plan on battery too (default: leave it as is on battery).
     #[serde(default)]
     pub power_on_battery: bool,
+    /// Services to stop for the session and start again afterwards (only names on the curated
+    /// `data/services_pausable.json` list are honoured; PC Boost → Background, Step 8.5).
+    #[serde(default)]
+    pub pause_services: Vec<String>,
+    /// The user's "keep untouched" list (exe names): never calmed, trimmed or ended.
+    #[serde(default)]
+    pub keep: Vec<String>,
 }
 
 #[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq, TS)]

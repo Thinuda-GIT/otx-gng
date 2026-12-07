@@ -189,6 +189,8 @@ fn default_profile() -> SessionProfile {
         allow: vec![],
         high_performance_power: true,
         power_on_battery: false,
+        pause_services: vec![],
+        keep: vec![],
     }
 }
 

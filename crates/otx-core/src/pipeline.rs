@@ -110,6 +110,12 @@ pub trait BoostEnv {
     fn set_performance_plan(&self, dry: bool) -> Result<Ids, String>;
     /// Returns the ids and the measured MB of extra available memory.
     fn clean_memory(&self, methods: &[RamMethod], allow: &[String], skip: &[String], dry: bool) -> Result<(Ids, i64), String>;
+    /// The Core's stored "keep untouched" list (lower-case exe names).
+    fn kept(&self) -> Vec<String> {
+        vec![]
+    }
+    /// Stops the chosen curated services that are running (journaled per service).
+    fn pause_services(&self, names: &[String], dry: bool) -> crate::services::Paused;
 }
 
 #[derive(Debug, Default)]
@@ -169,6 +175,13 @@ impl<'a> Run<'a> {
 
     fn push(&mut self, s: SessionStep) {
         self.out.steps.push(s);
+    }
+
+    /// The user's keep-untouched apps: the profile's list plus the one the Core stores.
+    fn keep(&self) -> Vec<String> {
+        let mut k: Vec<String> = self.profile.keep.iter().map(|s| s.to_ascii_lowercase()).collect();
+        k.extend(self.env.kept());
+        k
     }
 
     fn game_exe(&self, ps: &[Proc]) -> Option<String> {
@@ -291,7 +304,14 @@ impl<'a> Run<'a> {
     /// Never a protected process, a service (session 0) or the game. Their CPU is measured
     /// before and after.
     pub fn calm_background(&mut self, ps: &[Proc], exe: Option<&str>) {
-        let wanted: Vec<String> = self.profile.background.iter().map(|s| s.to_ascii_lowercase()).collect();
+        let keep = self.keep();
+        let wanted: Vec<String> = self
+            .profile
+            .background
+            .iter()
+            .map(|s| s.to_ascii_lowercase())
+            .filter(|s| !keep.contains(s))
+            .collect();
         if wanted.is_empty() {
             return self.push(step(
                 "cpu-bg",
@@ -347,12 +367,36 @@ impl<'a> Run<'a> {
 
     /// 5. Services and updaters the user opted into (PC Boost → Services, Step 8).
     pub fn services(&mut self) {
-        self.push(step(
-            "services",
-            "Pause services and updaters",
-            StepStatus::Skipped,
-            "None chosen (you pick them in PC Boost → Services)",
-        ));
+        const L: &str = "Pause services and updaters";
+        if self.profile.pause_services.is_empty() {
+            return self.push(step(
+                "services",
+                L,
+                StepStatus::Skipped,
+                "None chosen (you pick them in PC Boost → Background)",
+            ));
+        }
+        let r = self.env.pause_services(&self.profile.pause_services, self.dry);
+        self.out.entries.extend(r.ids);
+        let mut parts = Vec::new();
+        if !r.paused.is_empty() {
+            let verb = if self.dry { "Would pause" } else { "Paused" };
+            parts.push(format!("{verb} {} until the session ends", r.paused.join(", ")));
+        }
+        if r.idle > 0 {
+            parts.push(format!("{} not running", r.idle));
+        }
+        if !r.refused.is_empty() {
+            parts.push(format!("left alone: {}", r.refused.join("; ")));
+        }
+        let status = if !r.paused.is_empty() {
+            StepStatus::Done
+        } else if r.refused.is_empty() {
+            StepStatus::Skipped
+        } else {
+            StepStatus::Failed
+        };
+        self.push(step("services", L, status, parts.join("; ")));
     }
 
     /// 6. Network: Focus mode and Wi-Fi game mode are separate switches with their own undo.
@@ -431,7 +475,9 @@ impl<'a> Run<'a> {
             ));
         }
         let skip: Vec<String> = exe.iter().map(|s| s.to_string()).collect();
-        match self.env.clean_memory(&m.smart_methods(), &self.profile.allow, &skip, self.dry) {
+        let mut allow = self.profile.allow.clone();
+        allow.extend(self.keep());
+        match self.env.clean_memory(&m.smart_methods(), &allow, &skip, self.dry) {
             Ok((ids, freed)) => {
                 self.out.entries.extend(ids);
                 self.out.freed_mb = freed;
@@ -618,6 +664,12 @@ impl BoostEnv for CoreEnv<'_> {
         };
         Ok((ids, o.report.freed_mb))
     }
+    fn kept(&self) -> Vec<String> {
+        self.state.keep.lock().unwrap_or_else(|p| p.into_inner()).clone()
+    }
+    fn pause_services(&self, names: &[String], dry: bool) -> crate::services::Paused {
+        crate::services::pause_all(self.state, names, dry)
+    }
 }
 
 /* ---------- Tests (fake environment; nothing touches Windows) ---------- */
@@ -637,6 +689,7 @@ pub mod fake {
         pub fail_power: bool,
         pub calls: RefCell<Vec<String>>,
         pub next: RefCell<u32>,
+        pub keep: Vec<String>,
     }
 
     impl FakeEnv {
@@ -700,6 +753,21 @@ pub mod fake {
         fn clean_memory(&self, methods: &[RamMethod], _a: &[String], skip: &[String], dry: bool) -> Result<(Ids, i64), String> {
             Ok((self.id(format!("ram skip={skip:?} methods={methods:?}"), dry), 512))
         }
+        fn kept(&self) -> Vec<String> {
+            self.keep.clone()
+        }
+        fn pause_services(&self, names: &[String], dry: bool) -> crate::services::Paused {
+            let mut p = crate::services::Paused::default();
+            for n in names {
+                if crate::services::entry_for(n).is_some() {
+                    p.paused.push(n.clone());
+                    p.ids.extend(self.id(format!("pause {n}"), dry));
+                } else {
+                    p.refused.push(n.clone());
+                }
+            }
+            p
+        }
     }
 }
 
@@ -727,6 +795,8 @@ mod tests {
             allow: vec![],
             high_performance_power: true,
             power_on_battery: false,
+            pause_services: vec![],
+            keep: vec![],
         }
     }
     fn env() -> FakeEnv {
@@ -881,6 +951,62 @@ mod tests {
         assert!(!calls.iter().any(|c| c.contains("700")), "{calls:?}");
     }
 
+    /// Keep untouched (3.3, 8.5): the profile's list and the Core's stored list both win over
+    /// the calm list, and kept apps are added to the RAM cleaner's allow list.
+    #[test]
+    fn kept_apps_are_never_calmed_or_trimmed() {
+        let e = FakeEnv {
+            procs: vec![
+                proc(100, "game.exe"),
+                proc(200, "helper.exe"),
+                proc(201, "OBS64.exe"),
+                proc(202, "Spotify.exe"),
+            ],
+            keep: vec!["spotify.exe".into()],
+            mem: Some(Memory {
+                available_pct: 4.0,
+                commit_pct: 50.0,
+            }),
+            ..env()
+        };
+        let p = SessionProfile {
+            background: vec!["helper.exe".into(), "obs64.exe".into(), "spotify.exe".into()],
+            keep: vec!["OBS64.exe".into()],
+            ..profile()
+        };
+        let mut r = Run::new(&e, &p, game(), false);
+        r.calm_background(&e.processes(), Some("game.exe"));
+        let calls: Vec<String> = e.calls.borrow().iter().filter(|c| c.starts_with("calm")).cloned().collect();
+        assert_eq!(calls, ["calm 200"]);
+        // The allow list handed to the cleaner holds both kept apps.
+        let mut r = Run::new(&e, &p, game(), false);
+        r.memory(Some("game.exe"));
+        assert_eq!(r.out.steps[0].status, StepStatus::Done);
+        assert_eq!(r.keep(), ["obs64.exe", "spotify.exe"]);
+    }
+
+    #[test]
+    fn services_step_pauses_only_curated_services() {
+        let e = env();
+        let none = profile();
+        let mut r = Run::new(&e, &none, game(), false);
+        r.services();
+        assert_eq!(r.out.steps[0].status, StepStatus::Skipped);
+
+        let p = SessionProfile {
+            pause_services: vec!["WSearch".into(), "wuauserv".into()],
+            ..profile()
+        };
+        let mut r = Run::new(&e, &p, game(), false);
+        r.services();
+        let s = &r.out.steps[0];
+        assert_eq!(s.status, StepStatus::Done);
+        let d = s.detail.as_deref().unwrap();
+        assert!(d.contains("Paused WSearch") && d.contains("left alone: wuauserv"), "{d}");
+        assert_eq!(r.out.entries.len(), 1);
+        assert!(!e.calls.borrow().iter().any(|c| c.contains("wuauserv")));
+    }
+
     #[test]
     fn background_never_touches_protected_services_or_the_game() {
         let mut e = env();
@@ -971,6 +1097,8 @@ mod tests {
 
         let p = SessionProfile {
             power_on_battery: true,
+            pause_services: vec![],
+            keep: vec![],
             ..profile()
         };
         let mut r = Run::new(&e, &p, game(), false);

@@ -17,4 +17,13 @@ allow: Array<string>, highPerformancePower: boolean,
 /**
  * Change the power mode or plan on battery too (default: leave it as is on battery).
  */
-powerOnBattery: boolean, };
+powerOnBattery: boolean, 
+/**
+ * Services to stop for the session and start again afterwards (only names on the curated
+ * `data/services_pausable.json` list are honoured; PC Boost → Background, Step 8.5).
+ */
+pauseServices: Array<string>, 
+/**
+ * The user's "keep untouched" list (exe names): never calmed, trimmed or ended.
+ */
+keep: Array<string>, };

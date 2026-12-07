@@ -46,16 +46,17 @@ const ICONS: Record<string, LucideIcon> = {
   HardDrive, MemoryStick, Search, Zap, Gamepad2, Mouse, Network, SlidersHorizontal, Timer,
 };
 
-type Tab = "tweaks" | "startup" | "ram" | "dns";
+type Tab = "tweaks" | "startup" | "background" | "ram" | "dns";
 
 const StartupTab = lazy(() => import("./boost/StartupTab").then((m) => ({ default: m.StartupTab })));
+const BackgroundTab = lazy(() => import("./boost/BackgroundTab").then((m) => ({ default: m.BackgroundTab })));
 
 export function PcBoost() {
   const tab = (useUi((s) => s.subTab.boost) as Tab | undefined) ?? "tweaks";
   const setSubTab = useUi((s) => s.setSubTab);
   return (
     <div>
-      <PageHeader title="PC Boost" subtitle="System tweaks, startup apps, memory cleaning and DNS, each one explained, measured and reversible." tier={0} />
+      <PageHeader title="PC Boost" subtitle="System tweaks, startup and background apps, memory cleaning and DNS, each one explained, measured and reversible." tier={0} />
       <div className="mb-6">
         <GlassSegmented<Tab>
           role="tabs"
@@ -65,6 +66,7 @@ export function PcBoost() {
           options={[
             { value: "tweaks", label: "System Tweaks", icon: <SlidersHorizontal size={16} /> },
             { value: "startup", label: "Startup", icon: <Power size={16} /> },
+            { value: "background", label: "Background", icon: <Layers size={16} /> },
             { value: "ram", label: "RAM Cleaner", icon: <MemoryStick size={16} /> },
             { value: "dns", label: "DNS Optimizer", icon: <Globe size={16} /> },
           ]}
@@ -74,6 +76,11 @@ export function PcBoost() {
       {tab === "startup" && (
         <Suspense fallback={<div className="h-40 text-t2">Loading…</div>}>
           <StartupTab />
+        </Suspense>
+      )}
+      {tab === "background" && (
+        <Suspense fallback={<div className="h-40 text-t2">Loading…</div>}>
+          <BackgroundTab />
         </Suspense>
       )}
       {tab === "ram" && <RamCleaner />}

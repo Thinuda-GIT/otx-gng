@@ -1,5 +1,6 @@
 /** Persisted user settings (General Settings page). Stored locally; nothing leaves the PC. */
 import { create } from "zustand";
+import type { CloseRule } from "../lib/background";
 import { persist, createJSONStorage } from "zustand/middleware";
 import type { GlassQuality } from "../lib/glassQuality";
 
@@ -60,6 +61,12 @@ export interface Settings {
   ramScheduleOn: boolean;
   ramSmartMode: boolean;
   ramAllowList: string[];
+  // PC Boost → Background (Step 8.5)
+  /** Never calmed, trimmed, closed or ended (sent to the Core, which enforces it). */
+  keepUntouched: string[];
+  closeDuringPlay: CloseRule[];
+  /** Curated services (data/services_pausable.json) to pause during play. Off by default. */
+  pauseServices: string[];
   // Game Mode
   autoGameMode: boolean;
   multiFailover: boolean;
@@ -111,6 +118,9 @@ export const DEFAULT_SETTINGS: Settings = {
   ramScheduleOn: false,
   ramSmartMode: true,
   ramAllowList: ["Discord.exe", "obs64.exe"],
+  keepUntouched: [],
+  closeDuringPlay: [],
+  pauseServices: [],
   autoGameMode: true,
   multiFailover: true,
   relays: [],

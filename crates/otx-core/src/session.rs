@@ -218,6 +218,8 @@ mod tests {
             allow: vec![],
             high_performance_power: false,
             power_on_battery: false,
+            pause_services: vec![],
+            keep: vec![],
         };
         let Response::Session(r) = start(&st, Some(g), &profile, false, std::process::id())
             .map_err(|e| e.message)
@@ -277,6 +279,8 @@ mod tests {
             allow: vec![],
             high_performance_power: false,
             power_on_battery: false,
+            pause_services: vec![],
+            keep: vec![],
         };
         let Response::Session(r) = start(&st, None, &profile, false, owner.id()).map_err(|e| e.message).unwrap() else {
             panic!()
@@ -316,6 +320,8 @@ mod tests {
             allow: vec![],
             high_performance_power: true,
             power_on_battery: false,
+            pause_services: vec![],
+            keep: vec![],
         };
         let Response::Session(r) = start(&st, None, &profile, true, std::process::id()).map_err(|e| e.message).unwrap() else {
             panic!()

@@ -267,6 +267,7 @@ pub fn dispatch(state: &Arc<CoreState>, f: RequestFrame, client_pid: u32) -> Res
             dry_run,
         } => result(f.id, crate::startup::set(state, location, &name, enable, dry_run)),
         Request::SetServiceDelayed { name, delayed, dry_run } => result(f.id, crate::startup::delay(state, &name, delayed, dry_run)),
+        Request::SetKeepUntouched { exes } => result(f.id, crate::keep::set(state, &exes)),
         Request::GetTraffic => match crate::traffic::snapshot() {
             Ok(t) => ResponseFrame::ok(f.id, Response::Traffic(t)),
             Err(e) => ResponseFrame::err(f.id, ErrorCode::Unsupported, e),

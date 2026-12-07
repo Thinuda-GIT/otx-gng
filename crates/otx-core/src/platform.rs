@@ -66,6 +66,13 @@ pub trait Platform: Send + Sync {
     fn startup_flag_set(&self, location: otx_startup::StartupLocation, name: &str, value: Option<&[u8]>) -> Result<(), String>;
     fn startup_task_set(&self, path: &str, enabled: bool) -> Result<(), String>;
     fn service_delayed_set(&self, name: &str, delayed: bool) -> Result<(), String>;
+    // PC Boost → Background: pause curated services during play.
+    fn service_query(&self, name: &str) -> Result<Option<otx_startup::win::svc::Svc>, String>;
+    fn service_names(&self, prefix: &str) -> Vec<String>;
+    /// Starts (true) or stops a service and waits for it.
+    fn service_run(&self, name: &str, run: bool) -> Result<(), String>;
+    /// The signer of a program file (embedded Authenticode signature), if any.
+    fn file_signer(&self, path: &str) -> Option<String>;
 }
 
 /// The real Windows implementation.
@@ -149,6 +156,18 @@ impl Platform for Windows {
     fn service_delayed_set(&self, name: &str, delayed: bool) -> Result<(), String> {
         otx_startup::win::set_service_delayed(name, delayed, false).map(|_| ())
     }
+    fn service_query(&self, name: &str) -> Result<Option<otx_startup::win::svc::Svc>, String> {
+        otx_startup::win::svc::query(name)
+    }
+    fn service_names(&self, prefix: &str) -> Vec<String> {
+        otx_startup::win::svc::names_with_prefix(prefix)
+    }
+    fn service_run(&self, name: &str, run: bool) -> Result<(), String> {
+        otx_startup::win::svc::run(name, run)
+    }
+    fn file_signer(&self, path: &str) -> Option<String> {
+        otx_monitor::details::signature(path).1
+    }
     fn restore_point(&self, description: &str) -> RestorePoint {
         crate::boost::create_restore_point(description)
     }
@@ -229,6 +248,15 @@ impl Reverter for PlatformReverter<'_> {
                 }
                 p.service_delayed_set(name, *delayed)
             }
+            RevertOp::ServiceRunning { name, running } => {
+                // Only services on the curated list are ever started or stopped from the journal.
+                if crate::services::entry_for(name).is_none() {
+                    return Err(format!(
+                        "{name} is not on the list of services OTX.GNG may pause, so it was not changed"
+                    ));
+                }
+                p.service_run(name, *running)
+            }
             RevertOp::BcdPlatformClock { value } => {
                 if value.as_deref().is_some_and(|v| !crate::checkup::BCD_BOOLS.contains(&v)) {
                     return Err(format!("journal useplatformclock value {value:?} is not a boolean"));
@@ -265,6 +293,9 @@ pub mod fake {
         pub startup_flags: BTreeMap<String, Vec<u8>>,
         pub tasks_enabled: BTreeMap<String, bool>,
         pub services_delayed: BTreeMap<String, bool>,
+        pub services: BTreeMap<String, otx_startup::win::svc::Svc>,
+        /// File path → signer.
+        pub signers: BTreeMap<String, String>,
         pub dns_flushes: u32,
         /// Operations whose name contains this text fail.
         pub fail_on: BTreeSet<String>,
@@ -442,6 +473,27 @@ pub mod fake {
         fn service_delayed_set(&self, name: &str, delayed: bool) -> Result<(), String> {
             self.guard("service_delayed_set")?.services_delayed.insert(name.into(), delayed);
             Ok(())
+        }
+        fn service_query(&self, name: &str) -> Result<Option<otx_startup::win::svc::Svc>, String> {
+            Ok(self.guard("service_query")?.services.get(name).cloned())
+        }
+        fn service_names(&self, prefix: &str) -> Vec<String> {
+            let p = prefix.to_ascii_lowercase();
+            let s = self.state.lock().unwrap();
+            s.services
+                .keys()
+                .filter(|n| n.to_ascii_lowercase().starts_with(&p))
+                .cloned()
+                .collect()
+        }
+        fn service_run(&self, name: &str, run: bool) -> Result<(), String> {
+            let mut s = self.guard(if run { "service_start" } else { "service_stop" })?;
+            let svc = s.services.get_mut(name).ok_or_else(|| format!("{name} is not installed"))?;
+            svc.running = run;
+            Ok(())
+        }
+        fn file_signer(&self, path: &str) -> Option<String> {
+            self.state.lock().unwrap().signers.get(path).cloned()
         }
         fn restore_point(&self, description: &str) -> RestorePoint {
             let r = self.next_restore_point.lock().unwrap().clone();

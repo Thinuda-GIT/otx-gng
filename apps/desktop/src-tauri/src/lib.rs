@@ -5,6 +5,7 @@
 //! "close to tray", and collects system facts itself when the Core is not running.
 
 mod automation;
+mod background;
 mod boost;
 mod checkup;
 mod core_client;
@@ -353,6 +354,9 @@ pub fn run() {
             boost::tweak_set,
             checkup::checkup_run,
             startup::startup_list,
+            background::close_apps,
+            background::relaunch_closed,
+            background::keep_set,
             startup::startup_set,
             startup::startup_delay,
             checkup::checkup_repair,

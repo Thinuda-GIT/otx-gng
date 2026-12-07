@@ -26,6 +26,8 @@ pub struct CoreState {
     pub session: Mutex<Option<crate::session::Active>>,
     /// The system layer: real Windows, or a fake in tests.
     pub platform: std::sync::Arc<dyn crate::platform::Platform>,
+    /// The user's "keep untouched" list (lower-case exe names, 3.3).
+    pub keep: Mutex<Vec<String>>,
 }
 
 const SYSINFO_TTL: Duration = Duration::from_secs(30);
@@ -43,6 +45,7 @@ impl CoreState {
         recovered_changes: u32,
         journal: Journal,
     ) -> Self {
+        let keep = Mutex::new(crate::keep::load(&data_dir));
         Self {
             mode,
             dev,
@@ -57,6 +60,7 @@ impl CoreState {
             sysinfo_cache: Mutex::new(None),
             session: Mutex::new(None),
             platform: std::sync::Arc::new(crate::platform::Windows),
+            keep,
         }
     }
 

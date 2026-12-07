@@ -413,7 +413,9 @@ export class MockBackend implements Backend {
           ? { id: "cpu-game", label: "Prioritize the game", result: "skipped", detail: "Protected by anti-cheat — skipped (this is normal)" }
           : { id: "cpu-game", label: "Prioritize the game", result: "done", detail: `${dry ? "Would set " : ""}game: priority Above Normal, power throttling off` },
       { id: "cpu-bg", label: "Calm background apps", result: "done", detail: dry ? "Would calm 5 apps (Below Normal + efficiency mode)" : "5 apps calmed (Below Normal + efficiency mode); their CPU 6.2% → 1.4% (measured)" },
-      { id: "services", label: "Pause services and updaters", result: "skipped", detail: "None chosen (you pick them in PC Boost → Services)" },
+      useSettings.getState().pauseServices.length
+        ? { id: "services", label: "Pause services and updaters", result: "done", detail: `${dry ? "Would pause" : "Paused"} ${useSettings.getState().pauseServices.join(", ")} until the session ends` }
+        : { id: "services", label: "Pause services and updaters", result: "skipped", detail: "None chosen (you pick them in PC Boost → Background)" },
       { id: "network", label: "Focus network on the game", result: "skipped", detail: "Focus mode is a separate switch in Traffic Shaper" },
       { id: "power", label: "Power", result: "done", detail: `${dry ? "Would switch" : "Switched"} power mode Balanced → Best performance; restored when the session ends` },
       pressure
@@ -641,6 +643,11 @@ export class MockBackend implements Backend {
     if (!it) throw new Error(`${name} is not an automatic service`);
     if (!dryRun) it.delayed = delayed;
     return { dryRun, changes: [`Service ${it.display}: start type → ${delayed ? "Automatic (Delayed Start)" : "Automatic"}`], changeId: null };
+  }
+
+  async setKeepUntouched(_exes: string[]): Promise<boolean> {
+    await sleep(80);
+    return true;
   }
 
   /* ---------------- Sessions (Step 5) ---------------- */
