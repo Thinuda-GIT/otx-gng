@@ -1,3 +1,5 @@
+import { tr } from "../i18n";
+import "../i18n/ui/pages_library";
 import { Download, Play, Plus, ShieldAlert, Trash2, Upload } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { backend } from "../backend";
@@ -89,11 +91,11 @@ export function Library() {
       if (g.profile.ramCleanOnLaunch) await cleanRamAuto("boost").catch(() => undefined);
       await backend.launchGame(g.id);
       if (!isTauri()) setSetting("simulateGameId", g.id); // browser preview: pretend it started
-      toast({ tone: "ok", title: `Starting ${g.name}`, body: "Its profile applies when the game's process appears, and reverts when it closes." });
+      toast({ tone: "ok", title: tr("ui.pages_library.starting", { name: g.name }), body: tr("ui.pages_library.itsProfileAppliesWhenThe") });
       logActivity(`Played ${g.name} from Library`);
       go("home");
     } catch (e) {
-      toast({ tone: "error", title: `Could not start ${g.name}`, body: e instanceof Error ? e.message : String(e) });
+      toast({ tone: "error", title: tr("ui.pages_library.couldNotStart", { name: g.name }), body: e instanceof Error ? e.message : String(e) });
     } finally {
       setLaunching(null);
     }
@@ -105,7 +107,7 @@ export function Library() {
       setGames((xs) => xs.map((x) => (x.id === g.id ? { ...x, profile: p } : x)));
       setOpen({ ...g, profile: p });
     } catch (e) {
-      toast({ tone: "error", title: "Setting not changed", body: String(e) });
+      toast({ tone: "error", title: tr("ui.pages_library.settingNotChanged"), body: String(e) });
     }
   };
 
@@ -113,18 +115,18 @@ export function Library() {
     await backend.removeManualGame(g.id);
     setGames((xs) => xs.filter((x) => x.id !== g.id));
     setOpen(null);
-    toast({ tone: "info", title: `${g.name} removed from the Library`, body: "Its files are untouched." });
+    toast({ tone: "info", title: tr("ui.pages_library.removedFromTheLibrary", { name: g.name }), body: tr("ui.pages_library.itsFilesAreUntouched") });
   };
 
   return (
     <div>
       <PageHeader
-        title="Library"
-        subtitle="Games found by reading launcher data (read-only). Pictures come from your launchers' own caches; OTX.GNG ships and downloads no game art."
+        title={tr("ui.pages_library.library")}
+        subtitle={tr("ui.pages_library.gamesFoundByReadingLauncher")}
         tier={0}
         actions={
           <GlassButton icon={<Plus size={16} />} onClick={() => setAdding(true)}>
-            Add game
+            {tr("ui.pages_library.addGame")}
           </GlassButton>
         }
       />
@@ -146,7 +148,7 @@ export function Library() {
                 <button
                   type="button"
                   aria-haspopup="dialog"
-                  title={`Open the ${g.name} profile`}
+                  title={tr("ui.pages_library.openTheProfile", { name: g.name })}
                   onClick={(e) => {
                     e.stopPropagation();
                     setOpen(g);
@@ -157,54 +159,54 @@ export function Library() {
                 </button>
                 <div className="text-[13px] text-t2">
                   {LAUNCHER[g.launcher]}
-                  {g.sizeGB > 0 && ` · ${g.sizeGB.toFixed(1)} GB`}
+                  {g.sizeGB > 0 && tr("ui.pages_library.gb", { v: g.sizeGB.toFixed(1) })}
                 </div>
               </div>
             </div>
             <div className="flex flex-wrap gap-1.5">
               {g.antiCheat && (
-                <GlassBadge tone="neutral" title="OTX.GNG never touches this game's memory or files. Driver-based modules stay off while it runs.">
+                <GlassBadge tone="neutral" title={tr("ui.pages_library.otxGngNeverTouchesThis")}>
                   <ShieldAlert size={12} aria-hidden /> {g.antiCheat}
                 </GlassBadge>
               )}
               {isStrict(g.profile, g.antiCheat) && (
-                <GlassBadge tone="neutral" title="Strict policy: no CPU core changes; the Mini HUD stays off unless you allow it for this game.">
-                  Strict policy
+                <GlassBadge tone="neutral" title={tr("ui.pages_library.strictPolicyNoCpuCore")}>
+                  {tr("ui.pages_library.strictPolicy")}
                 </GlassBadge>
               )}
-              {g.engine === "unreal" && <GlassBadge tone="beta">UE config tuner</GlassBadge>}
+              {g.engine === "unreal" && <GlassBadge tone="beta">{tr("ui.pages_library.ueConfigTuner")}</GlassBadge>}
             </div>
             <div className="mt-auto flex items-center justify-between gap-3">
-              <span className="text-[13px] text-t2">{g.canPlay ? (g.lastPlayed ? `Played ${timeAgo(g.lastPlayed)}` : "Never played") : g.launchNote}</span>
+              <span className="text-[13px] text-t2">{g.canPlay ? (g.lastPlayed ? tr("ui.pages_library.played", { lastPlayed: timeAgo(g.lastPlayed) }) : tr("ui.pages_library.neverPlayed")) : g.launchNote}</span>
               <GlassButton
                 kind="primary"
                 size="sm"
                 icon={<Play size={14} />}
                 loading={launching === g.id}
                 disabled={!g.canPlay}
-                title={g.canPlay ? `Start ${g.name} through ${LAUNCHER[g.launcher]}` : (g.launchNote ?? undefined)}
+                title={g.canPlay ? tr("ui.pages_library.startThrough", { name: g.name, launcher: LAUNCHER[g.launcher] }) : (g.launchNote ?? undefined)}
                 onClick={(e) => {
                   e.stopPropagation();
                   void play(g);
                 }}
               >
-                Play
+                {tr("ui.pages_library.play")}
               </GlassButton>
             </div>
           </Glass>
         ))}
       </div>
 
-      <GlassModal open={open !== null} onClose={() => setOpen(null)} title={open ? `${open.name} profile` : ""} width={680}>
+      <GlassModal open={open !== null} onClose={() => setOpen(null)} title={open ? tr("ui.pages_library.profile", { name: open.name }) : ""} width={680}>
         {open && <ProfileEditor game={open} onChange={(p) => void saveProfile(open, p)} onRemove={open.launcher === "manual" ? () => void remove(open) : undefined} />}
       </GlassModal>
-      <GlassModal open={adding} onClose={() => setAdding(false)} title="Add a game" width={560}>
+      <GlassModal open={adding} onClose={() => setAdding(false)} title={tr("ui.pages_library.addAGame")} width={560}>
         {adding && (
           <AddGame
             onAdded={(g) => {
               setGames((xs) => [...xs.filter((x) => x.id !== g.id), g]);
               setAdding(false);
-              toast({ tone: "ok", title: `${g.name} added`, body: "Play starts its program directly, and its profile applies when it runs." });
+              toast({ tone: "ok", title: tr("ui.pages_library.added", { name: g.name }), body: tr("ui.pages_library.playStartsItsProgramDirectly") });
             }}
           />
         )}
@@ -237,24 +239,23 @@ function AddGame({ onAdded }: { onAdded: (g: Game) => void }) {
       }}
     >
       <p className="mb-3 text-[13px] text-t2">
-        For games no launcher knows about. Paste the full path of the game's program (in File Explorer: Shift + right-click the .exe → Copy as path). Games from a
-        launcher are found automatically and start through it, because their anti-cheat expects that.
+        {tr("ui.pages_library.forGamesNoLauncherKnows")}
       </p>
       <label className="mb-1 block text-[13px] text-t2" htmlFor="add-path">
-        Program file
+        {tr("ui.pages_library.programFile")}
       </label>
-      <input id="add-path" className="otx-input num mb-3 w-full" value={path} onChange={(e) => setPath(e.target.value)} placeholder="D:\Games\My Game\MyGame.exe" aria-invalid={error !== null} />
+      <input id="add-path" className="otx-input num mb-3 w-full" value={path} onChange={(e) => setPath(e.target.value)} placeholder={tr("ui.pages_library.dGamesMyGameMygame")} aria-invalid={error !== null} />
       <label className="mb-1 block text-[13px] text-t2" htmlFor="add-name">
-        Name (optional)
+        {tr("ui.pages_library.nameOptional")}
       </label>
-      <input id="add-name" className="otx-input mb-3 w-full" value={name} maxLength={80} onChange={(e) => setName(e.target.value)} placeholder="My Game" />
+      <input id="add-name" className="otx-input mb-3 w-full" value={name} maxLength={80} onChange={(e) => setName(e.target.value)} placeholder={tr("ui.pages_library.myGame")} />
       {error && (
         <p className="mb-3 text-[13px] text-warn" role="alert">
           {error}
         </p>
       )}
       <GlassButton kind="primary" type="submit" loading={busy} disabled={!path.trim()}>
-        Add to Library
+        {tr("ui.pages_library.addToLibrary")}
       </GlassButton>
     </form>
   );
@@ -265,20 +266,20 @@ function CloseAppsEditor({ list, onChange }: { list: CloseRule[]; onChange: (l: 
   const ok = EXE_RE.test(exe.trim());
   return (
     <div className="py-2">
-      <div className="mb-1 text-t1">Apps to close during play</div>
-      <p className="mb-2 text-[12px] text-t2">Asked to close like clicking X, on top of PC Boost → Background's list. Protected apps, games and launchers are never closed.</p>
-      <ul className="mb-2 flex flex-wrap gap-1.5" aria-label="Apps to close">
+      <div className="mb-1 text-t1">{tr("ui.pages_library.appsToCloseDuringPlay")}</div>
+      <p className="mb-2 text-[12px] text-t2">{tr("ui.pages_library.askedToCloseLikeClicking")}</p>
+      <ul className="mb-2 flex flex-wrap gap-1.5" aria-label={tr("ui.pages_library.appsToClose")}>
         {list.map((c) => (
           <li key={c.exe}>
             <GlassBadge tone="neutral">
               {c.exe}
-              <button type="button" className="ml-1 text-t2 hover:text-t1" aria-label={`Don't close ${c.exe}`} onClick={() => onChange(list.filter((x) => x.exe !== c.exe))}>
+              <button type="button" className="ml-1 text-t2 hover:text-t1" aria-label={tr("ui.pages_library.donTClose", { exe: c.exe })} onClick={() => onChange(list.filter((x) => x.exe !== c.exe))}>
                 ×
               </button>
             </GlassBadge>
           </li>
         ))}
-        {list.length === 0 && <li className="text-[12px] text-t2">None</li>}
+        {list.length === 0 && <li className="text-[12px] text-t2">{tr("ui.pages_library.none")}</li>}
       </ul>
       <form
         className="flex gap-2"
@@ -289,9 +290,9 @@ function CloseAppsEditor({ list, onChange }: { list: CloseRule[]; onChange: (l: 
           setExe("");
         }}
       >
-        <input className="otx-input num w-56" value={exe} onChange={(e) => setExe(e.target.value)} placeholder="Spotify.exe" aria-label="App to close (program name)" aria-invalid={exe !== "" && !ok} />
+        <input className="otx-input num w-56" value={exe} onChange={(e) => setExe(e.target.value)} placeholder="Spotify.exe" aria-label={tr("ui.pages_library.appToCloseProgramName")} aria-invalid={exe !== "" && !ok} />
         <GlassButton size="sm" type="submit" disabled={!ok}>
-          Add
+          {tr("ui.pages_library.add")}
         </GlassButton>
       </form>
     </div>
@@ -320,9 +321,9 @@ function ProfileEditor({ game, onChange, onRemove }: { game: Game; onChange: (p:
       const r = await importProfile(await f.text(), (exes) => backend.vetApps(exes));
       onChange(r.profile);
       setNotes(r.profile.notes);
-      toast({ tone: r.notes.length ? "warn" : "ok", title: "Profile imported", body: r.notes.length ? r.notes.join(" ") : "Every setting was valid." });
+      toast({ tone: r.notes.length ? "warn" : "ok", title: tr("ui.pages_library.profileImported"), body: r.notes.length ? r.notes.join(" ") : tr("ui.pages_library.everySettingWasValid") });
     } catch (e) {
-      toast({ tone: "error", title: "Profile not imported", body: e instanceof Error ? e.message : String(e) });
+      toast({ tone: "error", title: tr("ui.pages_library.profileNotImported"), body: e instanceof Error ? e.message : String(e) });
     }
   };
 
@@ -334,23 +335,23 @@ function ProfileEditor({ game, onChange, onRemove }: { game: Game; onChange: (p:
       </p>
       <div className="mb-3 flex flex-wrap items-center gap-2">
         <GlassSelect<TemplateId | "">
-          label="Apply a template"
+          label={tr("ui.pages_library.applyATemplate")}
           value=""
           onChange={(v) => v && onChange(applyTemplate(p, v))}
-          options={[{ value: "", label: "Apply a template…" }, ...(Object.keys(TEMPLATES) as TemplateId[]).map((t) => ({ value: t, label: TEMPLATES[t].label }))]}
+          options={[{ value: "", label: tr("ui.pages_library.applyATemplate2") }, ...(Object.keys(TEMPLATES) as TemplateId[]).map((t) => ({ value: t, label: TEMPLATES[t].label }))]}
         />
         <GlassButton size="sm" icon={<Download size={14} />} onClick={doExport}>
-          Export
+          {tr("ui.pages_library.export")}
         </GlassButton>
         <GlassButton size="sm" icon={<Upload size={14} />} onClick={() => file.current?.click()}>
-          Import
+          {tr("ui.pages_library.import")}
         </GlassButton>
         <input
           ref={file}
           type="file"
           accept=".json,application/json"
           className="hidden"
-          aria-label="Profile file to import"
+          aria-label={tr("ui.pages_library.profileFileToImport")}
           onChange={(e) => {
             const f = e.target.files?.[0];
             e.target.value = "";
@@ -359,34 +360,33 @@ function ProfileEditor({ game, onChange, onRemove }: { game: Game; onChange: (p:
         />
         {onRemove && (
           <GlassButton size="sm" icon={<Trash2 size={14} />} onClick={onRemove}>
-            Remove from Library
+            {tr("ui.pages_library.removeFromLibrary")}
           </GlassButton>
         )}
       </div>
 
-      <h3 className="otx-section-title mt-2">Policy</h3>
+      <h3 className="otx-section-title mt-2">{tr("ui.pages_library.policy")}</h3>
       <Row
-        label="Boost policy"
+        label={tr("ui.pages_library.boostPolicy")}
         hint={
           strict
-            ? "Strict: no CPU core changes, and the Mini HUD stays off unless you allow it for this game."
-            : "Automatic: strict for games with a kernel-level anti-cheat, normal otherwise."
+            ? tr("ui.pages_library.strictNoCpuCoreChanges")
+            : tr("ui.pages_library.automaticStrictForGamesWith")
         }
       >
-        <GlassSelect label="Boost policy" value={p.boostPolicy} onChange={(v) => set("boostPolicy", v)} options={[{ value: "auto", label: "Automatic" }, { value: "strict", label: "Strict" }]} />
+        <GlassSelect label={tr("ui.pages_library.boostPolicy")} value={p.boostPolicy} onChange={(v) => set("boostPolicy", v)} options={[{ value: "auto", label: tr("ui.pages_library.automatic") }, { value: "strict", label: tr("ui.pages_library.strict") }]} />
       </Row>
       <Divider />
       <ToggleRow
-        label="Allow the Mini HUD"
-        hint="An external window over the game; it never injects into it."
+        label={tr("ui.pages_library.allowTheMiniHud")}
+        hint={tr("ui.pages_library.anExternalWindowOverThe")}
         checked={p.miniHud}
         onChange={(v) => (v && strict ? setHudNotice(true) : set("miniHud", v))}
       />
       {hudNotice && (
-        <div className="my-2 rounded-[12px] border border-white/10 p-3 text-[13px]" role="alertdialog" aria-label="Mini HUD notice">
+        <div className="my-2 rounded-[12px] border border-white/10 p-3 text-[13px]" role="alertdialog" aria-label={tr("ui.pages_library.miniHudNotice")}>
           <p className="mb-2">
-            {game.antiCheat ?? "This game's anti-cheat"} watches for windows drawn over the game. The Mini HUD is a normal, separate window and reads nothing from the
-            game, but no one can promise every anti-cheat accepts it. Allow it for {game.name}?
+            {game.antiCheat ?? tr("ui.pages_library.thisGameSAntiCheat")}{" "}{tr("ui.pages_library.watchesForWindowsDrawnOver")}{" "}{game.name}?
           </p>
           <div className="flex gap-2">
             <GlassButton
@@ -397,107 +397,107 @@ function ProfileEditor({ game, onChange, onRemove }: { game: Game; onChange: (p:
                 set("miniHud", true);
               }}
             >
-              Allow for this game
+              {tr("ui.pages_library.allowForThisGame")}
             </GlassButton>
             <GlassButton size="sm" onClick={() => setHudNotice(false)}>
-              Keep it off
+              {tr("ui.pages_library.keepItOff")}
             </GlassButton>
           </div>
         </div>
       )}
 
-      <h3 className="otx-section-title mt-4">When the game starts</h3>
-      <Row label="Tweak preset">
-        <GlassSelect label="Tweak preset" value={p.tweakPreset} onChange={(v) => set("tweakPreset", v)} options={[{ value: "default", label: "Windows defaults" }, { value: "high", label: "High performance" }, { value: "custom", label: "Custom" }]} />
+      <h3 className="otx-section-title mt-4">{tr("ui.pages_library.whenTheGameStarts")}</h3>
+      <Row label={tr("ui.pages_library.tweakPreset")}>
+        <GlassSelect label={tr("ui.pages_library.tweakPreset")} value={p.tweakPreset} onChange={(v) => set("tweakPreset", v)} options={[{ value: "default", label: tr("ui.pages_library.windowsDefaults") }, { value: "high", label: tr("ui.pages_library.highPerformance") }, { value: "custom", label: tr("ui.pages_library.custom") }]} />
       </Row>
       <Divider />
-      <ToggleRow label="Clean RAM on launch" checked={p.ramCleanOnLaunch} onChange={(v) => set("ramCleanOnLaunch", v)} />
+      <ToggleRow label={tr("ui.pages_library.cleanRamOnLaunch")} checked={p.ramCleanOnLaunch} onChange={(v) => set("ramCleanOnLaunch", v)} />
       {p.ramCleanOnLaunch && (
         <Row
-          label="When"
+          label={tr("ui.pages_library.when")}
           hint={
             p.ramCleanWhen === "always"
-              ? "Every launch, even with plenty of free memory. Only gentle methods are used (Windows' file cache is never emptied), but trimmed apps reload their memory from disk when you switch back to them."
-              : "Only when memory is low, by the RAM Cleaner's rules. With enough free memory, cleaning gains nothing."
+              ? tr("ui.pages_library.everyLaunchEvenWithPlenty")
+              : tr("ui.pages_library.onlyWhenMemoryIsLow")
           }
         >
-          <GlassSelect label="Clean RAM when" value={p.ramCleanWhen} onChange={(v) => set("ramCleanWhen", v)} options={[{ value: "pressure", label: "When memory is low" }, { value: "always", label: "Always" }]} />
+          <GlassSelect label={tr("ui.pages_library.cleanRamWhen")} value={p.ramCleanWhen} onChange={(v) => set("ramCleanWhen", v)} options={[{ value: "pressure", label: tr("ui.pages_library.whenMemoryIsLow") }, { value: "always", label: tr("ui.pages_library.always") }]} />
         </Row>
       )}
       <Divider />
-      <Row label="CPU priority" hint="High at most. Realtime is never used: it can freeze input and audio.">
-        <GlassSelect label="CPU priority" value={p.cpuPriority} onChange={(v) => set("cpuPriority", v)} options={[{ value: "normal", label: "Normal" }, { value: "above", label: "Above normal" }, { value: "high", label: "High" }]} />
+      <Row label={tr("ui.pages_library.cpuPriority")} hint={tr("ui.pages_library.highAtMostRealtimeIs")}>
+        <GlassSelect label={tr("ui.pages_library.cpuPriority")} value={p.cpuPriority} onChange={(v) => set("cpuPriority", v)} options={[{ value: "normal", label: tr("ui.pages_library.normal") }, { value: "above", label: tr("ui.pages_library.aboveNormal") }, { value: "high", label: tr("ui.pages_library.high") }]} />
       </Row>
       <Divider />
-      <Row label="CPU cores" hint={strict ? "Off under the strict policy." : "Not applied in this version: Windows decides."} badge={<GlassBadge tone="neutral" title="Saved with the profile but not applied in this version: steering a game onto chosen cores (CPU Sets) needs proof on each PC that it helps, and can hurt on hybrid CPUs. Windows decides.">Held back</GlassBadge>} disabled={strict}>
+      <Row label={tr("ui.pages_library.cpuCores")} hint={strict ? tr("ui.pages_library.offUnderTheStrictPolicy") : tr("ui.pages_library.notAppliedInThisVersion")} badge={<GlassBadge tone="neutral" title={tr("ui.pages_library.savedWithTheProfileBut")}>{tr("ui.pages_library.heldBack")}</GlassBadge>} disabled={strict}>
         <GlassSelect
-          label="CPU cores"
+          label={tr("ui.pages_library.cpuCores")}
           value={strict ? "off" : p.cpuSets}
           onChange={(v) => set("cpuSets", v)}
-          options={[{ value: "auto", label: "Automatic" }, { value: "performance-cores", label: "Prefer performance cores" }, { value: "off", label: "Windows decides" }]}
+          options={[{ value: "auto", label: tr("ui.pages_library.automatic") }, { value: "performance-cores", label: tr("ui.pages_library.preferPerformanceCores") }, { value: "off", label: tr("ui.pages_library.windowsDecides") }]}
         />
       </Row>
       <Divider />
-      <Row label="I/O priority" badge={<GlassBadge tone="neutral" title="Saved with the profile but not applied: Windows has no documented way for an app to raise another program's I/O priority, so OTX.GNG doesn't use the undocumented one.">Held back</GlassBadge>}>
-        <GlassSelect label="I/O priority" value={p.ioPriority} onChange={(v) => set("ioPriority", v)} options={[{ value: "normal", label: "Normal" }, { value: "high", label: "High" }]} />
+      <Row label={tr("ui.pages_library.iOPriority")} badge={<GlassBadge tone="neutral" title={tr("ui.pages_library.savedWithTheProfileBut2")}>{tr("ui.pages_library.heldBack")}</GlassBadge>}>
+        <GlassSelect label={tr("ui.pages_library.iOPriority")} value={p.ioPriority} onChange={(v) => set("ioPriority", v)} options={[{ value: "normal", label: tr("ui.pages_library.normal") }, { value: "high", label: tr("ui.pages_library.high") }]} />
       </Row>
       <Divider />
-      <Row label="Power mode" hint={p.powerMode === "auto" ? "Follows the tweak preset (best performance with High performance)." : undefined}>
-        <GlassSelect label="Power mode" value={p.powerMode} onChange={(v) => set("powerMode", v)} options={[{ value: "auto", label: "Follow the preset" }, { value: "performance", label: "Best performance" }, { value: "leave", label: "Don't change" }]} />
+      <Row label={tr("ui.pages_library.powerMode")} hint={p.powerMode === "auto" ? tr("ui.pages_library.followsTheTweakPresetBest") : undefined}>
+        <GlassSelect label={tr("ui.pages_library.powerMode")} value={p.powerMode} onChange={(v) => set("powerMode", v)} options={[{ value: "auto", label: tr("ui.pages_library.followThePreset") }, { value: "performance", label: tr("ui.pages_library.bestPerformance") }, { value: "leave", label: tr("ui.pages_library.donTChange") }]} />
       </Row>
       <Divider />
-      <Row label="GPU preference" badge={<GlassBadge tone="beta">Beta</GlassBadge>}>
-        <GlassSelect label="GPU preference" value={p.gpuPreference} onChange={(v) => set("gpuPreference", v)} options={[{ value: "default", label: "Let Windows decide" }, { value: "power-saving", label: "Power saving" }, { value: "high-performance", label: "High performance" }]} />
+      <Row label={tr("ui.pages_library.gpuPreference")} badge={<GlassBadge tone="beta">{tr("ui.pages_library.beta")}</GlassBadge>}>
+        <GlassSelect label={tr("ui.pages_library.gpuPreference")} value={p.gpuPreference} onChange={(v) => set("gpuPreference", v)} options={[{ value: "default", label: tr("ui.pages_library.letWindowsDecide") }, { value: "power-saving", label: tr("ui.pages_library.powerSaving") }, { value: "high-performance", label: tr("ui.pages_library.highPerformance") }]} />
       </Row>
       <Divider />
-      <ToggleRow label="Disable fullscreen optimizations" hint="Per-game Windows compatibility flag. Helps some older games; most modern games are fine either way." checked={p.disableFullscreenOptimizations} onChange={(v) => set("disableFullscreenOptimizations", v)} />
+      <ToggleRow label={tr("ui.pages_library.disableFullscreenOptimizations")} hint={tr("ui.pages_library.perGameWindowsCompatibilityFlag")} checked={p.disableFullscreenOptimizations} onChange={(v) => set("disableFullscreenOptimizations", v)} />
 
-      <h3 className="otx-section-title mt-4">During play</h3>
-      <Row label="Background apps calmed" hint={p.backgroundApps.join(", ") || "None"}>
+      <h3 className="otx-section-title mt-4">{tr("ui.pages_library.duringPlay")}</h3>
+      <Row label={tr("ui.pages_library.backgroundAppsCalmed")} hint={p.backgroundApps.join(", ") || tr("ui.pages_library.none")}>
         <span />
       </Row>
       <Divider />
       <CloseAppsEditor list={p.closeApps} onChange={(l) => set("closeApps", l)} />
       <Divider />
-      <Row label="Pause services" hint="The services you chose in PC Boost → Background; started again when the game closes.">
-        <GlassSelect label="Pause services" value={p.pauseServices} onChange={(v) => set("pauseServices", v)} options={[{ value: "default", label: "As in PC Boost" }, { value: "off", label: "Don't pause any" }]} />
+      <Row label={tr("ui.pages_library.pauseServices")} hint={tr("ui.pages_library.theServicesYouChoseIn")}>
+        <GlassSelect label={tr("ui.pages_library.pauseServices")} value={p.pauseServices} onChange={(v) => set("pauseServices", v)} options={[{ value: "default", label: tr("ui.pages_library.asInPcBoost") }, { value: "off", label: tr("ui.pages_library.donTPauseAny") }]} />
       </Row>
       <Divider />
-      <Row label="Record the session" hint="Frame times and what OTX.GNG changed, saved to Sessions.">
-        <GlassSelect label="Record the session" value={p.recordSession} onChange={(v) => set("recordSession", v)} options={[{ value: "default", label: "As in Settings" }, { value: "on", label: "Always" }, { value: "off", label: "Never" }]} />
+      <Row label={tr("ui.pages_library.recordTheSession")} hint={tr("ui.pages_library.frameTimesAndWhatOtx")}>
+        <GlassSelect label={tr("ui.pages_library.recordTheSession")} value={p.recordSession} onChange={(v) => set("recordSession", v)} options={[{ value: "default", label: tr("ui.pages_library.asInSettings") }, { value: "on", label: tr("ui.pages_library.always") }, { value: "off", label: tr("ui.pages_library.never") }]} />
       </Row>
 
-      <h3 className="otx-section-title mt-4">Network</h3>
-      <Row label="Focus template" hint="Turns on Focus mode (your Traffic Shaper rules) while this game runs, and off when it closes.">
-        <GlassSelect label="Focus template" value={p.focusTemplate} onChange={(v) => set("focusTemplate", v)} options={[{ value: "none", label: "Off" }, { value: "focus", label: "Focus mode" }]} />
+      <h3 className="otx-section-title mt-4">{tr("ui.pages_library.network")}</h3>
+      <Row label={tr("ui.pages_library.focusTemplate")} hint={tr("ui.pages_library.turnsOnFocusModeYour")}>
+        <GlassSelect label={tr("ui.pages_library.focusTemplate")} value={p.focusTemplate} onChange={(v) => set("focusTemplate", v)} options={[{ value: "none", label: tr("ui.pages_library.off") }, { value: "focus", label: tr("ui.pages_library.focusMode") }]} />
       </Row>
       <Divider />
       <ToggleRow
-        label="Pause internet for chosen apps"
-        hint="Blocks the apps in Network Analyzer → Background for this session only (temporary firewall rules). Never the game, its launcher, voice chat or anti-cheat."
+        label={tr("ui.pages_library.pauseInternetForChosenApps")}
+        hint={tr("ui.pages_library.blocksTheAppsInNetwork")}
         checked={p.networkProfile !== "none"}
         onChange={(v) => set("networkProfile", v ? "focus" : "none")}
       />
       <Divider />
       <ToggleRow
-        label="Wi-Fi game mode"
-        hint="Asks Windows to pause background Wi-Fi scans and use media streaming mode while you play; both are put back when the game closes."
-        badge={<GlassBadge tone="warn">Experimental</GlassBadge>}
+        label={tr("ui.pages_library.wiFiGameMode")}
+        hint={tr("ui.pages_library.asksWindowsToPauseBackground")}
+        badge={<GlassBadge tone="warn">{tr("ui.pages_library.experimental")}</GlassBadge>}
         checked={p.wifiGameMode}
         onChange={(v) => set("wifiGameMode", v)}
       />
 
-      <h3 className="otx-section-title mt-4">Notes</h3>
+      <h3 className="otx-section-title mt-4">{tr("ui.pages_library.notes")}</h3>
       <textarea
         className="otx-input min-h-[72px] w-full"
-        aria-label="Notes"
+        aria-label={tr("ui.pages_library.notes")}
         maxLength={2000}
         value={notes}
         onChange={(e) => setNotes(e.target.value)}
         onBlur={() => notes !== p.notes && set("notes", notes)}
-        placeholder="Settings you use in this game, a crosshair code…"
+        placeholder={tr("ui.pages_library.settingsYouUseInThis")}
       />
-      {game.antiCheat && <p className="mt-3 text-[13px]">{game.antiCheat} detected: OTX.GNG never touches the game's memory or files, and optional driver modules stay off while it runs.</p>}
+      {game.antiCheat && <p className="mt-3 text-[13px]">{game.antiCheat}{" "}{tr("ui.pages_library.detectedOtxGngNeverTouches")}</p>}
     </div>
   );
 }

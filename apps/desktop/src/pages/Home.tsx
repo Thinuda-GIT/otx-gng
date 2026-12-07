@@ -1,3 +1,5 @@
+import { tr } from "../i18n";
+import "../i18n/ui/pages_home";
 import { AnimatePresence, animate, motion, useMotionValue, useTransform } from "motion/react";
 import { RotateCcw, Square, Timer, Zap } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
@@ -102,17 +104,17 @@ export function Home() {
       refreshChanges();
       if (res.dryRun) {
         fire("appliedDry");
-        toast({ tone: "warn", title: "Dry run: nothing changed", body: "Turn off Dry run in PC Boost to apply these steps for real." });
+        toast({ tone: "warn", title: tr("ui.pages_home.dryRunNothingChanged"), body: tr("ui.pages_home.turnOffDryRunIn") });
         return;
       }
       fire("applied");
       setBoostSince(Date.now());
       setNow(Date.now());
-      toast({ tone: "ok", title: g ? `Boost active for ${g.name}` : "Tune-up active", body: "Everything reverts when the session ends." });
+      toast({ tone: "ok", title: g ? tr("ui.pages_home.boostActiveFor", { name: g.name }) : tr("ui.pages_home.tuneUpActive"), body: tr("ui.pages_home.everythingRevertsWhenTheSession") });
       logActivity(g ? `Boost applied for ${g.name}` : "Quick tune-up");
     } catch (e) {
       fire("failed");
-      toast({ tone: "error", title: "Boost could not start", body: String(e) });
+      toast({ tone: "error", title: tr("ui.pages_home.boostCouldNotStart"), body: String(e) });
     }
   };
 
@@ -151,12 +153,12 @@ export function Home() {
   return (
     <div>
       <PageHeader
-        title="Home"
-        subtitle="One click prepares your PC for a game. Everything OTX.GNG changes is listed below and can be undone."
+        title={tr("ui.pages_home.home")}
+        subtitle={tr("ui.pages_home.oneClickPreparesYourPc")}
         tier={0}
         actions={
           <GlassButton icon={<Timer size={16} />} onClick={() => go("benchmark")}>
-            Benchmark Lab
+            {tr("ui.pages_home.benchmarkLab")}
           </GlassButton>
         }
       />
@@ -165,18 +167,18 @@ export function Home() {
         {/* Boost orb */}
         <Glass className="relative flex flex-col items-center overflow-hidden p-7" variant="clear">
           <div className="mb-2 flex w-full items-center justify-between">
-            <h2 className="otx-section-title">Boost</h2>
+            <h2 className="otx-section-title">{tr("ui.pages_home.boost")}</h2>
             <GlassSelect
-              label="Game to boost"
+              label={tr("ui.pages_home.gameToBoost")}
               value={target}
               onChange={setTarget}
-              options={[{ value: "none", label: "No game: general tune-up" }, ...games.map((g) => ({ value: g.id, label: g.name }))]}
+              options={[{ value: "none", label: tr("ui.pages_home.noGameGeneralTuneUp") }, ...games.map((g) => ({ value: g.id, label: g.name }))]}
             />
           </div>
           {dryRun && (
             <div className="mb-1">
-              <StatusBadge status="warn" title="Dry run is on: Boost only reports what it would change. Turn it off in PC Boost.">
-                DRY RUN
+              <StatusBadge status="warn" title={tr("ui.pages_home.dryRunIsOnBoost")}>
+                {tr("ui.pages_home.dryRun")}
               </StatusBadge>
             </div>
           )}
@@ -184,7 +186,7 @@ export function Home() {
           {phase === "active" && (
             <div className="mb-2 flex w-full max-w-md flex-col items-center gap-3">
               <div className="flex flex-wrap items-center justify-center gap-2 text-sm text-t2">
-                <span className="num text-t1" aria-label="Boost active for">
+                <span className="num text-t1" aria-label={tr("ui.pages_home.boostActiveFor2")}>
                   {elapsed(now - (boostSince ?? now))}
                 </span>
                 <span aria-hidden>·</span>
@@ -201,35 +203,35 @@ export function Home() {
                 )}
               </div>
               <GlassButton kind="secondary" size="sm" icon={<Square size={13} aria-hidden />} onClick={() => void endBoost()}>
-                End boost and revert
+                {tr("ui.pages_home.endBoostAndRevert")}
               </GlassButton>
             </div>
           )}
           <div className="mt-4 w-full max-w-md">
             {steps.length === 0 ? (
               <p className="text-center text-t2">
-                Gives the game priority, calms the background apps you chose, sets the best power mode and frees memory only when it is short. Every step is measured, journaled and reverted when the session ends.
+                {tr("ui.pages_home.givesTheGamePriorityCalms")}
               </p>
             ) : (
               <div aria-live="polite">
-                <Stepper label="Boost steps" steps={steps.map((x) => ({ label: x.label, state: stepState(x.status), detail: x.detail }))} />
+                <Stepper label={tr("ui.pages_home.boostSteps")} steps={steps.map((x) => ({ label: x.label, state: stepState(x.status), detail: x.detail }))} />
               </div>
             )}
           </div>
         </Glass>
 
         {/* Health score */}
-        <Panel title="PC Health Score" help="Built only from measured values. Each factor shows its own score and why it matters.">
+        <Panel title={tr("ui.pages_home.pcHealthScore")} help={tr("ui.pages_home.builtOnlyFromMeasuredValues")}>
           {health ? (
             <div className="flex flex-col items-center gap-5 sm:flex-row sm:items-start">
-              <GlassGauge value={health.score} color={scoreColor} label="out of 100" />
+              <GlassGauge value={health.score} color={scoreColor} label={tr("ui.pages_home.outOf100")} />
               <ul className="w-full flex-1 space-y-2.5">
                 {health.factors.map((f) => (
                   <li key={f.id}>
                     <div className="flex items-center justify-between gap-2 text-sm">
                       <span className="flex items-center gap-1.5 text-t1">
                         {f.label}
-                        <GlassTooltip text={`${f.explain} Measured: ${f.value}. Weight ${f.weight}%.`} />
+                        <GlassTooltip text={tr("ui.pages_home.measuredWeight", { explain: f.explain, value: f.value, weight: f.weight })} />
                       </span>
                       <span className="num text-t2">{f.score}</span>
                     </div>
@@ -241,11 +243,11 @@ export function Home() {
               </ul>
             </div>
           ) : (
-            <div className="flex h-48 items-center justify-center text-t2">Measuring…</div>
+            <div className="flex h-48 items-center justify-center text-t2">{tr("ui.pages_home.measuring")}</div>
           )}
           {findings.length > 0 && (
             <div className="mt-5">
-              <h3 className="mb-2 text-[13px] font-semibold uppercase tracking-wider text-t2">Top findings</h3>
+              <h3 className="mb-2 text-[13px] font-semibold uppercase tracking-wider text-t2">{tr("ui.pages_home.topFindings")}</h3>
               <ul className="space-y-2">
                 {findings.map((f) => (
                   <li key={f.id} className="flex items-center gap-3 text-sm">
@@ -265,12 +267,12 @@ export function Home() {
       </div>
 
       {/* Telemetry rail */}
-      <div className="mt-5 grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-5" aria-label="Live telemetry" role="group">
+      <div className="mt-5 grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-5" aria-label={tr("ui.pages_home.liveTelemetry")} role="group">
         <StatTile label="CPU" value={latest ? latest.cpu.toFixed(0) : null} unit="%" spark={history.map((m) => m.cpu)} />
         <StatTile label="GPU" value={latest ? latest.gpu.d3.toFixed(0) : null} unit="%" color="var(--accent-violet)" spark={history.map((m) => m.gpu.d3)} />
-        <StatTile label="RAM in use" value={latest ? (latest.ram.usedMB / 1024).toFixed(1) : null} unit="GB" color="var(--accent-cyan)" spark={history.map((m) => m.ram.usedMB)} />
-        <StatTile label="Disk active" value={latest?.disk.activePct != null ? latest.disk.activePct.toFixed(0) : null} unit="%" color="var(--accent-amber)" spark={history.map((m) => m.disk.activePct ?? 0)} />
-        <StatTile label="Ping" value={latest?.ping ? latest.ping.ms.toFixed(0) : null} unit="ms" color="var(--info)" hint={latest?.ping ? undefined : "No game server yet"} spark={history.map((m) => m.ping?.ms ?? 0)} />
+        <StatTile label={tr("ui.pages_home.ramInUse")} value={latest ? (latest.ram.usedMB / 1024).toFixed(1) : null} unit="GB" color="var(--accent-cyan)" spark={history.map((m) => m.ram.usedMB)} />
+        <StatTile label={tr("ui.pages_home.diskActive")} value={latest?.disk.activePct != null ? latest.disk.activePct.toFixed(0) : null} unit="%" color="var(--accent-amber)" spark={history.map((m) => m.disk.activePct ?? 0)} />
+        <StatTile label={tr("ui.pages_home.ping")} value={latest?.ping ? latest.ping.ms.toFixed(0) : null} unit="ms" color="var(--info)" hint={latest?.ping ? undefined : tr("ui.pages_home.noGameServerYet")} spark={history.map((m) => m.ping?.ms ?? 0)} />
       </div>
 
       {/* Active game HUD */}
@@ -282,8 +284,8 @@ export function Home() {
         >
           <span className="hud-corners" aria-hidden />
           <div className="mb-4 flex items-center justify-between">
-            <h2 className="otx-section-title">Active game</h2>
-            {running ? <GlassBadge tone="ok">Running</GlassBadge> : <GlassBadge tone="neutral">Waiting for a game</GlassBadge>}
+            <h2 className="otx-section-title">{tr("ui.pages_home.activeGame")}</h2>
+            {running ? <GlassBadge tone="ok">{tr("ui.pages_home.running")}</GlassBadge> : <GlassBadge tone="neutral">{tr("ui.pages_home.waitingForAGame")}</GlassBadge>}
           </div>
           {running && latest ? (
             <div className="flex flex-col gap-5">
@@ -292,7 +294,7 @@ export function Home() {
                 <div>
                   <div className="font-head text-2xl font-bold">{running.name}</div>
                   <div className="text-[13px] text-t2">
-                    {realGame?.reason ? `Detected: ${realGame.reason}. ` : ""}Anti-cheat: {running.antiCheat ?? "none"}
+                    {realGame?.reason ? tr("ui.pages_home.detected", { reason: realGame.reason }) : ""}{tr("ui.pages_home.antiCheat")}{" "}{running.antiCheat ?? "none"}
                   </div>
                   {realGame && (
                     <button
@@ -303,53 +305,53 @@ export function Home() {
                         setSetting("userMarks", marks);
                       }}
                     >
-                      Not a game? Stop treating {realGame.exe} as one
+                      {tr("ui.pages_home.notAGameStopTreating")}{" "}{realGame.exe}{" "}{tr("ui.pages_home.asOne")}
                     </button>
                   )}
                 </div>
               </div>
               <div className="grid grid-cols-3 gap-4 md:grid-cols-6">
-                <Stat label="Ping" value={latest.ping ? formatMs(latest.ping.ms) : "-"} color="var(--accent-cyan)" />
-                <Stat label="Jitter" value={latest.ping ? formatMs(latest.ping.jitter, 1) : "-"} />
-                <Stat label="Loss" value={latest.ping ? `${latest.ping.loss.toFixed(1)}%` : "-"} />
+                <Stat label={tr("ui.pages_home.ping")} value={latest.ping ? formatMs(latest.ping.ms) : "-"} color="var(--accent-cyan)" />
+                <Stat label={tr("ui.pages_home.jitter")} value={latest.ping ? formatMs(latest.ping.jitter, 1) : "-"} />
+                <Stat label={tr("ui.pages_home.loss")} value={latest.ping ? `${latest.ping.loss.toFixed(1)}%` : "-"} />
                 <Stat label="CPU" value={`${latest.cpu.toFixed(0)}%`} />
                 <Stat label="GPU" value={`${latest.gpu.d3.toFixed(0)}%`} color="var(--accent-violet)" />
                 <Stat label="RAM" value={formatGB(latest.ram.usedMB)} />
               </div>
               {liveVerdict && (
                 <div className="glass glass--clear p-3" style={{ ["--radius" as string]: "16px" }}>
-                  <div className="mb-1 text-[12px] uppercase tracking-wide text-t2">Live bottleneck (last 30 s)</div>
+                  <div className="mb-1 text-[12px] uppercase tracking-wide text-t2">{tr("ui.pages_home.liveBottleneckLast30S")}</div>
                   <VerdictCard verdict={liveVerdict} compact />
                 </div>
               )}
               <div className="grid grid-cols-2 gap-4">
                 <div className="glass glass--clear p-3" style={{ ["--radius" as string]: "16px" }}>
-                  <Stat label="FPS (avg)" value={latest.fps ? latest.fps.avg.toFixed(0) : "Capture off"} sub="Benchmark capture" />
+                  <Stat label={tr("ui.pages_home.fpsAvg")} value={latest.fps ? latest.fps.avg.toFixed(0) : "Capture off"} sub="Benchmark capture" />
                   <Sparkline values={history.map((m) => m.fps?.avg ?? 0)} color="var(--rgb-green)" />
                 </div>
                 <div className="glass glass--clear p-3" style={{ ["--radius" as string]: "16px" }}>
-                  <Stat label="1% low" value={latest.fps ? latest.fps.low1.toFixed(0) : "-"} sub="Slowest 1% of frames" />
+                  <Stat label={tr("ui.pages_home.n1Low")} value={latest.fps ? latest.fps.low1.toFixed(0) : "-"} sub="Slowest 1% of frames" />
                   <Sparkline values={history.map((m) => m.fps?.low1 ?? 0)} color="var(--rgb-cyan)" />
                 </div>
               </div>
             </div>
           ) : (
             <div className="text-t2">
-              Start a game from the Library or your usual launcher. OTX.GNG detects it and can run Game Mode automatically.
+              {tr("ui.pages_home.startAGameFromThe")}
               <div className="mt-4 flex gap-2">
-                <GlassButton onClick={() => go("library")}>Open Library</GlassButton>
+                <GlassButton onClick={() => go("library")}>{tr("ui.pages_home.openLibrary")}</GlassButton>
                 <GlassButton kind="ghost" onClick={() => go("settings", "dev")}>
-                  Simulate a game (preview)
+                  {tr("ui.pages_home.simulateAGamePreview")}
                 </GlassButton>
               </div>
             </div>
           )}
         </Glass>
 
-        <Panel title="Quick toggles">
+        <Panel title={tr("ui.pages_home.quickToggles")}>
           <ToggleRow
-            label="Focus mode"
-            hint="Pauses or limits non-game network use for this session."
+            label={tr("ui.pages_home.focusMode")}
+            hint={tr("ui.pages_home.pausesOrLimitsNonGame")}
             checked={focusOn}
             onChange={(v) => {
               setFocusOn(v);
@@ -357,11 +359,11 @@ export function Home() {
             }}
           />
           <Divider />
-          <ToggleRow label="Automatic RAM cleanups" hint="Runs when a game starts or memory gets low." checked={ramAutoClean} onChange={(v) => setSetting("ramAutoClean", v)} />
+          <ToggleRow label={tr("ui.pages_home.automaticRamCleanups")} hint={tr("ui.pages_home.runsWhenAGameStarts")} checked={ramAutoClean} onChange={(v) => setSetting("ramAutoClean", v)} />
           {!isTauri() && <Divider />}
           {!isTauri() && <ToggleRow
-            label="Simulate a running game"
-            hint="Preview only: tests the HUD and glass auto-degrade."
+            label={tr("ui.pages_home.simulateARunningGame")}
+            hint={tr("ui.pages_home.previewOnlyTestsTheHud")}
             checked={simulateGameId !== null}
             onChange={(v) => setSetting("simulateGameId", v ? (target !== "none" ? target : "valorant") : null)}
           />}
@@ -374,16 +376,16 @@ export function Home() {
       {/* Changes + activity */}
       <div className="mt-5 grid grid-cols-1 gap-5 xl:grid-cols-[1.25fr_1fr]">
         <Panel
-          title="What OTX.GNG changed"
-          help="Every change is logged with its previous value and can be undone. Temporary changes revert automatically when the game closes, after a crash or on reboot."
+          title={tr("ui.pages_home.whatOtxGngChanged")}
+          help={tr("ui.pages_home.everyChangeIsLoggedWith")}
           right={
             <GlassButton kind="destructive" size="sm" icon={<RotateCcw size={14} />} onClick={() => setConfirmRevert(true)} disabled={changes.length === 0}>
-              Revert everything
+              {tr("ui.pages_home.revertEverything")}
             </GlassButton>
           }
         >
           {changes.length === 0 ? (
-            <p className="text-t2">Nothing changed. Your PC is at its saved snapshot.</p>
+            <p className="text-t2">{tr("ui.pages_home.nothingChangedYourPcIs")}</p>
           ) : (
             <div className="space-y-4">
               {(
@@ -408,7 +410,7 @@ export function Home() {
                           <GlassButton
                             size="sm"
                             kind="ghost"
-                            aria-label={`Undo: ${c.title}`}
+                            aria-label={tr("ui.pages_home.undo", { title: c.title })}
                             onClick={() =>
                               void backend.revertChange(c.id).then(() => {
                                 refreshChanges();
@@ -416,7 +418,7 @@ export function Home() {
                               })
                             }
                           >
-                            Undo
+                            {tr("ui.pages_home.undo2")}
                           </GlassButton>
                         </li>
                       ))}
@@ -427,9 +429,9 @@ export function Home() {
           )}
         </Panel>
 
-        <Panel title="Recent activity">
+        <Panel title={tr("ui.pages_home.recentActivity")}>
           {activity.length === 0 ? (
-            <p className="text-t2">No activity in this session yet.</p>
+            <p className="text-t2">{tr("ui.pages_home.noActivityInThisSession")}</p>
           ) : (
             <ul className="space-y-2">
               {activity.slice(0, 8).map((a) => (
@@ -445,11 +447,11 @@ export function Home() {
 
       <ConfirmDialog
         open={confirmRevert}
-        title="Revert everything?"
+        title={tr("ui.pages_home.revertEverything2")}
         intro="OTX.GNG puts back the saved previous state of each item. Settings that need a reboot are restored on the next restart."
         changes={changes.map((c) => `${c.title} — ${c.detail}`)}
         changesTitle="These changes will be undone:"
-        confirmLabel="Revert everything"
+        confirmLabel={tr("ui.pages_home.revertEverything")}
         destructive
         onCancel={() => setConfirmRevert(false)}
         onConfirm={() => {
@@ -470,7 +472,7 @@ const ORB_LABEL: Record<OrbState, { title: string; sub: string; rgb: string }> =
   boosting: { title: "BOOSTING", sub: "Applying steps…", rgb: "var(--rgb-red)" },
   active: { title: "ACTIVE", sub: "Click to end", rgb: "var(--rgb-green)" },
   reverting: { title: "REVERTING", sub: "Undoing changes…", rgb: "var(--rgb-amber)" },
-  dry: { title: "DRY RUN", sub: "Nothing changed", rgb: "var(--rgb-amber)" },
+  dry: { title: tr("ui.pages_home.dryRun"), sub: "Nothing changed", rgb: "var(--rgb-amber)" },
 };
 
 function BoostOrb({ state, freed, onClick }: { state: OrbState; freed: number; onClick: () => void }) {
@@ -553,26 +555,26 @@ function CheckupCard() {
   const toFix = counts ? counts.problems + counts.canImprove : 0;
   return (
     <Panel
-      title="PC Checkup"
+      title={tr("ui.pages_home.pcCheckup")}
       className="mt-5"
       right={
         <GlassButton size="sm" onClick={() => go("checkup")}>
-          {last ? "Open PC Checkup" : "Run a checkup"}
+          {last ? tr("ui.pages_home.openPcCheckup") : tr("ui.pages_home.runACheckup")}
         </GlassButton>
       }
     >
       {!last || !counts ? (
-        <p className="text-t2">A read-only scan of power, display, memory, storage, drivers, leftovers from other tweak packs, security and network. It changes nothing.</p>
+        <p className="text-t2">{tr("ui.pages_home.aReadOnlyScanOf")}</p>
       ) : (
         <div className="flex flex-wrap items-center gap-x-8 gap-y-3">
           <div>
-            <div className="font-medium text-t1">{toFix === 0 ? "Nothing to fix" : `${toFix} item${toFix === 1 ? "" : "s"} to look at`}</div>
-            <div className="text-[13px] text-t2">Scanned {timeAgo(last.finishedUnix * 1000)}</div>
+            <div className="font-medium text-t1">{toFix === 0 ? tr("ui.pages_home.nothingToFix") : tr("ui.pages_home.itemToLookAt", { toFix: toFix, toFix1s: toFix === 1 ? "" : "s" })}</div>
+            <div className="text-[13px] text-t2">{tr("ui.pages_home.scanned")}{" "}{timeAgo(last.finishedUnix * 1000)}</div>
           </div>
-          <Stat label="Problems" value={String(counts.problems)} />
-          <Stat label="Can improve" value={String(counts.canImprove)} />
+          <Stat label={tr("ui.pages_home.problems")} value={String(counts.problems)} />
+          <Stat label={tr("ui.pages_home.canImprove")} value={String(counts.canImprove)} />
           <Stat label="OK" value={String(counts.ok)} />
-          <Stat label="Unknown" value={String(counts.unknown)} />
+          <Stat label={tr("ui.pages_home.unknown")} value={String(counts.unknown)} />
         </div>
       )}
     </Panel>
@@ -589,11 +591,11 @@ function LastSession() {
   if (!last) return null;
   return (
     <Panel
-      title="Last session"
+      title={tr("ui.pages_home.lastSession")}
       className="mt-5"
       right={
         <GlassButton size="sm" onClick={() => go("sessions")}>
-          Open report
+          {tr("ui.pages_home.openReport")}
         </GlassButton>
       }
     >
@@ -602,10 +604,10 @@ function LastSession() {
           <div className="font-medium text-t1">{last.name}</div>
           <div className="text-[13px] text-t2">{sessionLabel(last)}</div>
         </div>
-        <Stat label="Average FPS" value={last.avgFps === null ? "-" : last.avgFps.toFixed(0)} />
-        <Stat label="1% low" value={last.low1Fps === null ? "Not enough frames" : last.low1Fps.toFixed(0)} />
-        <Stat label="Stutters" value={String(last.stutters)} />
-        <Stat label="Ping" value={last.pingMedianMs === null ? "-" : formatMs(last.pingMedianMs)} />
+        <Stat label={tr("ui.pages_home.averageFps")} value={last.avgFps === null ? "-" : last.avgFps.toFixed(0)} />
+        <Stat label={tr("ui.pages_home.n1Low")} value={last.low1Fps === null ? "Not enough frames" : last.low1Fps.toFixed(0)} />
+        <Stat label={tr("ui.pages_home.stutters")} value={String(last.stutters)} />
+        <Stat label={tr("ui.pages_home.ping")} value={last.pingMedianMs === null ? "-" : formatMs(last.pingMedianMs)} />
       </div>
     </Panel>
   );

@@ -1,4 +1,6 @@
 /** Page-level building blocks shared by all pages. */
+import { tr } from "../i18n";
+import "../i18n/ui/components_ui";
 import type { ReactNode } from "react";
 import { Glass, GlassToggle, GlassTooltip, TierBadge } from "../design-system";
 
@@ -8,7 +10,7 @@ export function PageHeader({ title, subtitle, tier, actions }: { title: string; 
     <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
       <div className="min-w-0">
         <div className="hud-kicker mb-2" aria-hidden>
-          OTX.GNG <span className="sep">//</span> SYS://{slug} <span className="sep">//</span> THINUDA
+          OTX.GNG <span className="sep">//</span>{" "}{tr("ui.components_ui.sys")}{slug} <span className="sep">//</span> THINUDA
         </div>
         <div className="flex items-center gap-3">
           <h1 className="font-display neon-text text-[32px] leading-none">{title}</h1>

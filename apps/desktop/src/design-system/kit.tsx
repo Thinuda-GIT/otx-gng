@@ -1,5 +1,7 @@
 /** Neon Glass 2.0 components (Step 3). Built once, used everywhere; every state is shown in the
  *  development gallery (src/shell/Gallery.tsx). */
+import { tr } from "../i18n";
+import "../i18n/ui/designsystem_kit";
 import { AnimatePresence, motion } from "motion/react";
 import { AlertTriangle, Check, CheckCircle2, CircleDashed, Copy, Loader2, Minus, RotateCcw, X } from "lucide-react";
 import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
@@ -45,7 +47,7 @@ export function StatTile({ label, value, unit, change, changeTone = "neutral", s
           </span>
         )}
       </div>
-      {spark && spark.length > 1 && <Sparkline values={spark} color={color} height={28} label={`${label} trend`} />}
+      {spark && spark.length > 1 && <Sparkline values={spark} color={color} height={28} label={tr("ui.designsystem_kit.trend", { label: label })} />}
       {hint && <div className="text-[12px] text-t2">{hint}</div>}
     </Glass>
   );
@@ -73,29 +75,29 @@ export function StatusBadge({ status, children, title }: { status: Status; child
 }
 
 const RISK: Record<Risk, { tone: BadgeTone; text: string; title: string }> = {
-  safe: { tone: "ok", text: "Safe", title: "Undone automatically; no known side effects." },
-  moderate: { tone: "warn", text: "Moderate", title: "Has side effects (power, heat or compatibility). Read the card." },
-  advanced: { tone: "danger", text: "Advanced", title: "Only for specific setups. Read the side effects first." },
+  safe: { tone: "ok", text: tr("ui.designsystem_kit.safe"), title: tr("ui.designsystem_kit.undoneAutomaticallyNoKnownSide") },
+  moderate: { tone: "warn", text: tr("ui.designsystem_kit.moderate"), title: tr("ui.designsystem_kit.hasSideEffectsPowerHeat") },
+  advanced: { tone: "danger", text: tr("ui.designsystem_kit.advanced"), title: tr("ui.designsystem_kit.onlyForSpecificSetupsRead") },
 };
 export function RiskBadge({ risk }: { risk: Risk }) {
   const r = RISK[risk];
   return (
     <GlassBadge tone={r.tone} title={r.title}>
-      Risk: {r.text}
+      {tr("ui.designsystem_kit.risk")}{" "}{r.text}
     </GlassBadge>
   );
 }
 
 const EVIDENCE: Record<Evidence, { tone: BadgeTone; text: string; title: string }> = {
-  documented: { tone: "info", text: "Documented", title: "Microsoft or the vendor documents the effect." },
-  community: { tone: "violet", text: "Community", title: "Reported by testers; not documented by the vendor." },
-  experimental: { tone: "beta", text: "Experimental", title: "Little evidence. Test it on your PC before relying on it." },
+  documented: { tone: "info", text: tr("ui.designsystem_kit.documented"), title: tr("ui.designsystem_kit.microsoftOrTheVendorDocuments") },
+  community: { tone: "violet", text: tr("ui.designsystem_kit.community"), title: tr("ui.designsystem_kit.reportedByTestersNotDocumented") },
+  experimental: { tone: "beta", text: tr("ui.designsystem_kit.experimental"), title: tr("ui.designsystem_kit.littleEvidenceTestItOn") },
 };
 export function EvidenceBadge({ evidence }: { evidence: Evidence }) {
   const e = EVIDENCE[evidence];
   return (
     <GlassBadge tone={e.tone} title={e.title}>
-      Evidence: {e.text}
+      {tr("ui.designsystem_kit.evidence")}{" "}{e.text}
     </GlassBadge>
   );
 }
@@ -103,11 +105,11 @@ export function EvidenceBadge({ evidence }: { evidence: Evidence }) {
 /** Result of "Test this on my PC" (MASTER_PROMPT 5.3). */
 export type PersonalResult = "helped" | "noDifference" | "worse" | "retest" | "untested";
 const PERSONAL: Record<PersonalResult, { tone: BadgeTone; text: string }> = {
-  helped: { tone: "ok", text: "Helped on this PC" },
-  noDifference: { tone: "neutral", text: "No measurable difference" },
-  worse: { tone: "danger", text: "Worse on this PC — reverted" },
-  retest: { tone: "warn", text: "Re-test recommended" },
-  untested: { tone: "neutral", text: "Not tested on this PC" },
+  helped: { tone: "ok", text: tr("ui.designsystem_kit.helpedOnThisPc") },
+  noDifference: { tone: "neutral", text: tr("ui.designsystem_kit.noMeasurableDifference") },
+  worse: { tone: "danger", text: tr("ui.designsystem_kit.worseOnThisPcReverted") },
+  retest: { tone: "warn", text: tr("ui.designsystem_kit.reTestRecommended") },
+  untested: { tone: "neutral", text: tr("ui.designsystem_kit.notTestedOnThisPc") },
 };
 export function PersonalEvidenceBadge({ result, detail }: { result: PersonalResult; detail?: string }) {
   const p = PERSONAL[result];
@@ -217,11 +219,11 @@ export function ErrorState({ title, message, diagnostics, onRetry }: { title: st
       <div className="mt-2 flex gap-2">
         {onRetry && (
           <GlassButton size="sm" icon={<RotateCcw size={14} aria-hidden />} onClick={onRetry}>
-            Retry
+            {tr("ui.designsystem_kit.retry")}
           </GlassButton>
         )}
         <GlassButton size="sm" kind="ghost" icon={<Copy size={14} aria-hidden />} onClick={copy}>
-          {copied ? "Copied" : "Copy diagnostics"}
+          {copied ? tr("ui.designsystem_kit.copied") : tr("ui.designsystem_kit.copyDiagnostics")}
         </GlassButton>
       </div>
     </div>
@@ -264,7 +266,7 @@ export function ConfirmDialog({
       footer={
         <>
           <GlassButton kind="ghost" onClick={onCancel}>
-            Cancel
+            {tr("ui.designsystem_kit.cancel")}
           </GlassButton>
           <GlassButton kind={destructive ? "destructive" : "primary"} onClick={onConfirm}>
             {confirmLabel}
@@ -274,7 +276,7 @@ export function ConfirmDialog({
     >
       {intro && <p className="mb-3">{intro}</p>}
       {changes.length === 0 ? (
-        <p>Nothing will change.</p>
+        <p>{tr("ui.designsystem_kit.nothingWillChange")}</p>
       ) : (
         <>
           <p className="mb-2 text-t1">{changesTitle}</p>
@@ -326,7 +328,7 @@ export function Drawer({ open, onClose, title, children, width = 420 }: { open: 
               <h2 id={titleId} className="text-lg">
                 {title}
               </h2>
-              <button type="button" onClick={onClose} aria-label="Close" className="inline-flex h-8 w-8 items-center justify-center rounded-full text-t2 hover:bg-white/10 hover:text-t1">
+              <button type="button" onClick={onClose} aria-label={tr("ui.designsystem_kit.close")} className="inline-flex h-8 w-8 items-center justify-center rounded-full text-t2 hover:bg-white/10 hover:text-t1">
                 <X size={18} aria-hidden />
               </button>
             </div>
@@ -433,26 +435,26 @@ export function TweakCard(p: TweakCardViewProps) {
           {p.heldBack && <p className="mt-2 text-[12px] text-t2">{p.heldBack}</p>}
         </div>
         {p.heldBack ? (
-          <GlassBadge tone="neutral">Held back</GlassBadge>
+          <GlassBadge tone="neutral">{tr("ui.designsystem_kit.heldBack")}</GlassBadge>
         ) : (
           <TriToggle state={p.state} onChange={p.onToggle} label={p.name} disabled={p.disabled} />
         )}
       </div>
       <div className="mt-3 flex gap-2">
         <button type="button" className="text-[13px] font-medium text-[var(--accent)] hover:underline" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
-          {open ? "Hide details" : "When it helps, side effects"}
+          {open ? tr("ui.designsystem_kit.hideDetails") : tr("ui.designsystem_kit.whenItHelpsSideEffects")}
         </button>
         {p.onTest && !p.heldBack && (
           <button type="button" className="text-[13px] font-medium text-[var(--info)] hover:underline" onClick={p.onTest}>
-            Test this on my PC
+            {tr("ui.designsystem_kit.testThisOnMyPc")}
           </button>
         )}
       </div>
       {open && (
         <div className="mt-3 grid gap-3 text-[13px] text-t2 md:grid-cols-3">
-          <CardList title="Helps when" items={p.helpsWhen} />
-          <CardList title="Does not help when" items={p.doesNotHelpWhen} />
-          <CardList title="Side effects" items={p.sideEffects} empty="None known" />
+          <CardList title={tr("ui.designsystem_kit.helpsWhen")} items={p.helpsWhen} />
+          <CardList title={tr("ui.designsystem_kit.doesNotHelpWhen")} items={p.doesNotHelpWhen} />
+          <CardList title={tr("ui.designsystem_kit.sideEffects")} items={p.sideEffects} empty="None known" />
           {p.details && <div className="md:col-span-3">{p.details}</div>}
         </div>
       )}

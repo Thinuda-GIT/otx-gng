@@ -1,3 +1,5 @@
+import { tr } from "../i18n";
+import "../i18n/ui/pages_networkAnalyzer";
 import { Activity, CheckCircle2, Info, Wrench } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { backend } from "../backend";
@@ -16,16 +18,16 @@ type Tab =
   "live" | "connections" | "quality" | "wifi" | "background" | "tuneup";
 
 const PURPOSE: Record<TrafficApp["purpose"], { label: string; tone: "ok" | "info" | "warn" | "violet" | "neutral" | "danger" }> = {
-  game: { label: "Game traffic", tone: "ok" },
-  launcher: { label: "Launcher", tone: "info" },
-  update: { label: "Update / download", tone: "warn" },
-  "cloud-sync": { label: "Cloud sync", tone: "warn" },
-  streaming: { label: "Streaming", tone: "violet" },
-  browser: { label: "Browser", tone: "violet" },
-  telemetry: { label: "Telemetry", tone: "neutral" },
-  voice: { label: "Voice chat", tone: "info" },
-  system: { label: "System", tone: "neutral" },
-  unknown: { label: "Unknown", tone: "danger" },
+  game: { label: tr("ui.pages_networkAnalyzer.gameTraffic"), tone: "ok" },
+  launcher: { label: tr("ui.pages_networkAnalyzer.launcher"), tone: "info" },
+  update: { label: tr("ui.pages_networkAnalyzer.updateDownload"), tone: "warn" },
+  "cloud-sync": { label: tr("ui.pages_networkAnalyzer.cloudSync"), tone: "warn" },
+  streaming: { label: tr("ui.pages_networkAnalyzer.streaming"), tone: "violet" },
+  browser: { label: tr("ui.pages_networkAnalyzer.browser"), tone: "violet" },
+  telemetry: { label: tr("ui.pages_networkAnalyzer.telemetry"), tone: "neutral" },
+  voice: { label: tr("ui.pages_networkAnalyzer.voiceChat"), tone: "info" },
+  system: { label: tr("ui.pages_networkAnalyzer.system"), tone: "neutral" },
+  unknown: { label: tr("ui.pages_networkAnalyzer.unknown"), tone: "danger" },
 };
 
 export function NetworkAnalyzer() {
@@ -33,20 +35,20 @@ export function NetworkAnalyzer() {
   const setSubTab = useUi((s) => s.setSubTab);
   return (
     <div>
-      <PageHeader title="Network Analyzer" subtitle="See which app uses your connection and for what, test its quality, and fix what can be fixed on this PC." tier={0} />
+      <PageHeader title={tr("ui.pages_networkAnalyzer.networkAnalyzer")} subtitle={tr("ui.pages_networkAnalyzer.seeWhichAppUsesYour")} tier={0} />
       <div className="mb-6">
         <GlassSegmented<Tab>
           role="tabs"
-          label="Network Analyzer sections"
+          label={tr("ui.pages_networkAnalyzer.networkAnalyzerSections")}
           value={tab}
           onChange={(v) => setSubTab("network", v)}
           options={[
-            { value: "live", label: "Live Traffic" },
-            { value: "connections", label: "Connections" },
-            { value: "quality", label: "Bufferbloat" },
-            { value: "wifi", label: "Wi-Fi Doctor" },
-            { value: "background", label: "Background" },
-            { value: "tuneup", label: "Tune-up" },
+            { value: "live", label: tr("ui.pages_networkAnalyzer.liveTraffic") },
+            { value: "connections", label: tr("ui.pages_networkAnalyzer.connections") },
+            { value: "quality", label: tr("ui.pages_networkAnalyzer.bufferbloat") },
+            { value: "wifi", label: tr("ui.pages_networkAnalyzer.wiFiDoctor") },
+            { value: "background", label: tr("ui.pages_networkAnalyzer.background") },
+            { value: "tuneup", label: tr("ui.pages_networkAnalyzer.tuneUp") },
           ]}
         />
       </div>
@@ -110,20 +112,20 @@ function LiveTraffic() {
     <div className="space-y-5">
       <Glass className="grid grid-cols-2 gap-5 p-5 md:grid-cols-4">
         <Stat
-          label="Download (all apps)"
+          label={tr("ui.pages_networkAnalyzer.downloadAllApps")}
           value={latest ? formatRate(latest.net.downKbps) : "-"}
           color="var(--accent-cyan)"
         />
         <Stat
-          label="Upload (all apps)"
+          label={tr("ui.pages_networkAnalyzer.uploadAllApps")}
           value={latest ? formatRate(latest.net.upKbps) : "-"}
           color="var(--accent-violet)"
         />
-        <Stat label="Connection" value={link?.value ?? "-"} sub={link?.sub} />
-        <Stat label="Apps using the network" value={apps.length} />
+        <Stat label={tr("ui.pages_networkAnalyzer.connection")} value={link?.value ?? "-"} sub={link?.sub} />
+        <Stat label={tr("ui.pages_networkAnalyzer.appsUsingTheNetwork")} value={apps.length} />
       </Glass>
       {error && <p className="text-warn">{error}</p>}
-      <Panel title="Top talkers" help="Measured per process from Windows network events (ETW). The 'what is it for' label is a heuristic from the process, its publisher and where it connects.">
+      <Panel title={tr("ui.pages_networkAnalyzer.topTalkers")} help={tr("ui.pages_networkAnalyzer.measuredPerProcessFromWindows")}>
         <ul className="space-y-3">
           {sorted.map((a) => {
             const total = a.downKbps + a.upKbps;
@@ -176,18 +178,16 @@ function Connections() {
         <input
           className="otx-input max-w-sm"
           type="search"
-          placeholder="Filter by app, address or network"
+          placeholder={tr("ui.pages_networkAnalyzer.filterByAppAddressOr")}
           value={q}
           onChange={(e) => setQ(e.target.value)}
-          aria-label="Filter connections"
+          aria-label={tr("ui.pages_networkAnalyzer.filterConnections")}
         />
         <span className="text-[13px] text-t2">
-          Country and network names come from the DB-IP Lite files you download
-          in Settings → Network names (shown as "-" until then); nothing is
-          looked up online. <DbIpCredit />.
+          {tr("ui.pages_networkAnalyzer.countryAndNetworkNamesCome")}{" "}<DbIpCredit />.
         </span>
       </div>
-      <GlassTable label="Connections" rows={filtered} columns={columns} rowKey={(r) => r.id} height={480} initialSort={{ key: "app", dir: "asc" }} />
+      <GlassTable label={tr("ui.pages_networkAnalyzer.connections")} rows={filtered} columns={columns} rowKey={(r) => r.id} height={480} initialSort={{ key: "app", dir: "asc" }} />
     </Glass>
   );
 }
@@ -201,11 +201,11 @@ function TuneUp() {
   return (
     <div className="space-y-5">
       <Panel
-        title="Diagnosis"
-        help="Diagnose first, then fix. Each fix is reversible and labelled with how well the evidence supports it."
+        title={tr("ui.pages_networkAnalyzer.diagnosis")}
+        help={tr("ui.pages_networkAnalyzer.diagnoseFirstThenFixEach")}
         right={
-          <GlassButton size="sm" kind="ghost" onClick={() => toast({ tone: "ok", title: "Network settings reset to defaults", body: "Preview only: nothing was changed." })}>
-            Reset all to default
+          <GlassButton size="sm" kind="ghost" onClick={() => toast({ tone: "ok", title: tr("ui.pages_networkAnalyzer.networkSettingsResetToDefaults"), body: tr("ui.pages_networkAnalyzer.previewOnlyNothingWasChanged") })}>
+            {tr("ui.pages_networkAnalyzer.resetAllToDefault")}
           </GlassButton>
         }
       >
@@ -217,7 +217,7 @@ function TuneUp() {
                 <div className="flex flex-wrap items-center gap-2 text-t1">
                   {f.title}
                   <GlassBadge tone={f.evidence === "documented" ? "info" : f.evidence === "community" ? "neutral" : "violet"}>
-                    {f.evidence === "documented" ? "Documented" : f.evidence === "community" ? "Community-reported" : "Experimental"}
+                    {f.evidence === "documented" ? tr("ui.pages_networkAnalyzer.documented") : f.evidence === "community" ? tr("ui.pages_networkAnalyzer.communityReported") : tr("ui.pages_networkAnalyzer.experimental")}
                   </GlassBadge>
                 </div>
                 <p className="mt-0.5 text-[13px] text-t2">{f.detail}</p>
@@ -229,7 +229,7 @@ function TuneUp() {
                   onClick={() => {
                     if (!f.fixTweak) return;
                     void backend.setTweak(f.fixTweak, true, false).then((r) =>
-                      toast(r.ok ? { tone: "ok", title: f.fixLabel!, body: r.changes.join("; ") } : { tone: "error", title: "Not changed", body: r.error }),
+                      toast(r.ok ? { tone: "ok", title: f.fixLabel!, body: r.changes.join("; ") } : { tone: "error", title: tr("ui.pages_networkAnalyzer.notChanged"), body: r.error }),
                     );
                   }}
                 >

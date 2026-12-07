@@ -1,6 +1,8 @@
 /** Floating glass sidebar, collapsible to icons, with collapsible groups (PLAY, OPTIMIZE, MONITOR,
  *  NETWORK TOOLS, SYSTEM). Neon OTX.GNG wordmark, active item = red-tinted capsule with a neon edge
  *  bar, and the creator player card (Thinuda) at the bottom. */
+import { tr } from "../i18n";
+import "../i18n/ui/shell_sidebar";
 import { motion } from "motion/react";
 import { ChevronDown } from "lucide-react";
 import { useTranslation } from "react-i18next";
@@ -21,7 +23,7 @@ export function Sidebar() {
 
   return (
     <motion.nav
-      aria-label="Main"
+      aria-label={tr("ui.shell_sidebar.main")}
       className="absolute bottom-4 left-4 top-4 z-50"
       animate={{ width: collapsed ? SIDEBAR_W.collapsed : SIDEBAR_W.open }}
       transition={fastTransition}

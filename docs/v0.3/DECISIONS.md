@@ -443,3 +443,15 @@ Format: date · decision · why · alternatives considered.
   with the app" or "Added by you"; Test is disabled with a reason for relays without a client ID and token.
 - **Left as is (noted):** the rollback floor is a plain file a local user can delete (a local attacker can already
   replace the app); 192.88.99.0/24 (deprecated 6to4 relay anycast) is not refused, it is public unicast space today.
+
+## 2026-12-07 — D-v3-28: Translations, diagnostics and privacy (Step 16)
+- **Every UI string in resource files.** `tools/i18n/extract.mjs` (TypeScript AST) moved 1,256 strings from pages, shell,
+  components and the design system into `src/i18n/ui/en-US/<file>.json`, replacing them with `tr("ui.<file>.<key>")`.
+  `tr` is the module-level i18next `t`, so constants and helpers translate too. `--check` fails CI when new hard-coded
+  text appears.
+- **Strings travel with their code.** Each file imports a generated `i18n/ui/<file>.ts` that registers its strings, so a
+  lazy page's text loads with that page. One en.json would have put 72 KB into the startup chunk (672 KB > 620 KB).
+- **Budgets:** startup chunk gzip 200 → 204 KB (keys in Home and the shell), all JS 950 → 1,100 KB (each string now
+  also has a key; lazy chunks only). Raw startup chunk stays under 620 KB.
+- **Pseudo-locale** `pseudo`: accented, +30% `~`, wrapped in `[ ]`; chosen in Settings → Language; the page reloads so
+  module-level text is rebuilt.

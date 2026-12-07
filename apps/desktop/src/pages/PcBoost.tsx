@@ -1,3 +1,5 @@
+import { tr } from "../i18n";
+import "../i18n/ui/pages_pcBoost";
 import {
   AlertTriangle,
   ArrowDownWideNarrow,
@@ -59,30 +61,30 @@ export function PcBoost() {
   const setSubTab = useUi((s) => s.setSubTab);
   return (
     <div>
-      <PageHeader title="PC Boost" subtitle="System tweaks, startup and background apps, memory cleaning and DNS, each one explained, measured and reversible." tier={0} />
+      <PageHeader title={tr("ui.pages_pcBoost.pcBoost")} subtitle={tr("ui.pages_pcBoost.systemTweaksStartupAndBackground")} tier={0} />
       <div className="mb-6">
         <GlassSegmented<Tab>
           role="tabs"
-          label="PC Boost sections"
+          label={tr("ui.pages_pcBoost.pcBoostSections")}
           value={tab}
           onChange={(v) => setSubTab("boost", v)}
           options={[
-            { value: "tweaks", label: "System Tweaks", icon: <SlidersHorizontal size={16} /> },
-            { value: "startup", label: "Startup", icon: <Power size={16} /> },
-            { value: "background", label: "Background", icon: <Layers size={16} /> },
-            { value: "ram", label: "RAM Cleaner", icon: <MemoryStick size={16} /> },
-            { value: "dns", label: "DNS Optimizer", icon: <Globe size={16} /> },
+            { value: "tweaks", label: tr("ui.pages_pcBoost.systemTweaks"), icon: <SlidersHorizontal size={16} /> },
+            { value: "startup", label: tr("ui.pages_pcBoost.startup"), icon: <Power size={16} /> },
+            { value: "background", label: tr("ui.pages_pcBoost.background"), icon: <Layers size={16} /> },
+            { value: "ram", label: tr("ui.pages_pcBoost.ramCleaner"), icon: <MemoryStick size={16} /> },
+            { value: "dns", label: tr("ui.pages_pcBoost.dnsOptimizer"), icon: <Globe size={16} /> },
           ]}
         />
       </div>
       {tab === "tweaks" && <SystemTweaks />}
       {tab === "startup" && (
-        <Suspense fallback={<div className="h-40 text-t2">Loading…</div>}>
+        <Suspense fallback={<div className="h-40 text-t2">{tr("ui.pages_pcBoost.loading")}</div>}>
           <StartupTab />
         </Suspense>
       )}
       {tab === "background" && (
-        <Suspense fallback={<div className="h-40 text-t2">Loading…</div>}>
+        <Suspense fallback={<div className="h-40 text-t2">{tr("ui.pages_pcBoost.loading")}</div>}>
           <BackgroundTab />
         </Suspense>
       )}
@@ -119,16 +121,16 @@ function SystemTweaks() {
     const r = await backend.setTweak(t.id, on, dryRun);
     setBusy(null);
     if (!r.ok) {
-      toast({ tone: "error", title: `Could not change “${t.title}”`, body: r.error });
+      toast({ tone: "error", title: tr("ui.pages_pcBoost.couldNotChange", { title: t.title }), body: r.error });
       return;
     }
     if (dryRun) {
-      setPreview({ title: `Dry run: ${on ? "apply" : "revert"} “${t.title}”`, changes: r.changes });
+      setPreview({ title: tr("ui.pages_pcBoost.dryRun", { onapplyrevert: on ? "apply" : "revert", title: t.title }), changes: r.changes });
       return;
     }
     setPreset("custom");
     logActivity(`${on ? "Applied" : "Reverted"}: ${t.title}`);
-    if (t.requiresReboot) toast({ tone: "info", title: "Reboot required", body: `“${t.title}” takes effect after a restart.` });
+    if (t.requiresReboot) toast({ tone: "info", title: tr("ui.pages_pcBoost.rebootRequired"), body: tr("ui.pages_pcBoost.takesEffectAfterARestart", { title: t.title }) });
     load();
   };
 
@@ -148,15 +150,15 @@ function SystemTweaks() {
     setAsk(null);
     setSetting("presetOffered", true);
     if (dryRun) {
-      setPreview({ title: `Dry run: ${PRESET_VIEW[p].label} preset`, changes: (await backend.applyPreset(p, true)).changes });
+      setPreview({ title: tr("ui.pages_pcBoost.dryRunPreset", { label: PRESET_VIEW[p].label }), changes: (await backend.applyPreset(p, true)).changes });
       return;
     }
     setBusy("preset");
     const r = await backend.applyPreset(p, false);
     setBusy(null);
     setPreset(p);
-    if (!r.ok) toast({ tone: "warn", title: "Some tweaks didn't apply", body: r.error });
-    else toast({ tone: "ok", title: `${PRESET_VIEW[p].label} applied`, body: r.changes.length === 0 ? "Nothing needed to change." : `${r.changes.length} values changed. Each one is in the change log.` });
+    if (!r.ok) toast({ tone: "warn", title: tr("ui.pages_pcBoost.someTweaksDidnTApply"), body: r.error });
+    else toast({ tone: "ok", title: tr("ui.pages_pcBoost.applied", { label: PRESET_VIEW[p].label }), body: r.changes.length === 0 ? tr("ui.pages_pcBoost.nothingNeededToChange") : tr("ui.pages_pcBoost.valuesChangedEachOneIs", { length: r.changes.length }) });
     logActivity(`Preset applied: ${PRESET_VIEW[p].label}`);
     load();
   };
@@ -177,36 +179,36 @@ function SystemTweaks() {
       {!presetOffered && preferred !== "custom" && preferred !== "default" && (
         <Glass className="mb-4 flex flex-wrap items-center gap-3 p-4" variant="clear" role="note">
           <span className="flex-1 text-t1">
-            In the first-run wizard you chose <b>{PRESET_VIEW[preferred].label}</b>. Nothing has been applied yet.
+            {tr("ui.pages_pcBoost.inTheFirstRunWizard")}{" "}<b>{PRESET_VIEW[preferred].label}</b>{tr("ui.pages_pcBoost.nothingHasBeenAppliedYet")}
           </span>
           <GlassButton size="sm" kind="primary" onClick={() => void choosePreset(preferred)} disabled={busy !== null}>
-            Review and apply
+            {tr("ui.pages_pcBoost.reviewAndApply")}
           </GlassButton>
           <GlassButton size="sm" kind="ghost" onClick={() => setSetting("presetOffered", true)}>
-            Not now
+            {tr("ui.pages_pcBoost.notNow")}
           </GlassButton>
         </Glass>
       )}
       <Glass className="mb-5 flex flex-wrap items-center justify-between gap-4 p-4" variant="clear">
         <div className="flex flex-wrap items-center gap-3">
-          <span className="font-medium text-t1">Preset</span>
+          <span className="font-medium text-t1">{tr("ui.pages_pcBoost.preset")}</span>
           <GlassSegmented<TweakPreset>
-            label="Tweak preset"
+            label={tr("ui.pages_pcBoost.tweakPreset")}
             value={preset}
             onChange={(v) => void choosePreset(v)}
             options={[
-              { value: "default", label: "Default" },
-              { value: "onlyWhatWorks", label: `Only what works (${owwCount})` },
-              { value: "high", label: "High performance" },
-              { value: "custom", label: "Custom" },
+              { value: "default", label: tr("ui.pages_pcBoost.default") },
+              { value: "onlyWhatWorks", label: tr("ui.pages_pcBoost.onlyWhatWorks", { owwCount: owwCount }) },
+              { value: "high", label: tr("ui.pages_pcBoost.highPerformance") },
+              { value: "custom", label: tr("ui.pages_pcBoost.custom") },
             ]}
           />
-          <GlassTooltip text={`${PRESET_VIEW.default.label}: ${PRESET_VIEW.default.help} ${PRESET_VIEW.onlyWhatWorks.label} (recommended): ${PRESET_VIEW.onlyWhatWorks.help} ${PRESET_VIEW.high.label}: ${PRESET_VIEW.high.help} Custom is whatever you choose below.`} />
+          <GlassTooltip text={tr("ui.pages_pcBoost.recommendedCustomIsWhateverYou", { label: PRESET_VIEW.default.label, help: PRESET_VIEW.default.help, label2: PRESET_VIEW.onlyWhatWorks.label, help2: PRESET_VIEW.onlyWhatWorks.help, label3: PRESET_VIEW.high.label, help3: PRESET_VIEW.high.help })} />
         </div>
         <label className="flex items-center gap-3">
-          <span className="text-t1">Dry run</span>
-          <GlassTooltip text="Shows exactly what would change without changing anything." />
-          <GlassToggle label="Dry run" checked={dryRun} onChange={(v) => setSetting("dryRun", v)} />
+          <span className="text-t1">{tr("ui.pages_pcBoost.dryRun2")}</span>
+          <GlassTooltip text={tr("ui.pages_pcBoost.showsExactlyWhatWouldChange")} />
+          <GlassToggle label={tr("ui.pages_pcBoost.dryRun2")} checked={dryRun} onChange={(v) => setSetting("dryRun", v)} />
         </label>
       </Glass>
 
@@ -238,12 +240,12 @@ function SystemTweaks() {
                   personal={personal(benchResults[t.id], sysInfo)}
                   badges={
                     <>
-                      {t.beta && <GlassBadge tone="beta">Experimental</GlassBadge>}
-                      {qualifiesOnlyWhatWorks(t) && <GlassBadge tone="recommended">Only what works</GlassBadge>}
+                      {t.beta && <GlassBadge tone="beta">{tr("ui.pages_pcBoost.experimental")}</GlassBadge>}
+                      {qualifiesOnlyWhatWorks(t) && <GlassBadge tone="recommended">{tr("ui.pages_pcBoost.onlyWhatWorks2")}</GlassBadge>}
                       {t.supported && (t.notRecommendedIf.length > 0 || t.conflictNote) && (
                         <button type="button" onClick={() => setSheet(t)} className={`inline-flex items-center gap-1 text-[12px] underline-offset-2 hover:underline ${warn ? "text-warn" : "text-t2"}`}>
                           {warn && <AlertTriangle size={12} aria-hidden />}
-                          {warn ? "Not recommended for this PC" : "Not recommended if…"}
+                          {warn ? tr("ui.pages_pcBoost.notRecommendedForThisPc") : tr("ui.pages_pcBoost.notRecommendedIf")}
                         </button>
                       )}
                     </>
@@ -257,15 +259,15 @@ function SystemTweaks() {
       ))}
 
       <p className="text-[13px] text-t2">
-        Never included: turning off Defender, the firewall, UAC, Memory Integrity/VBS, Secure Boot, or Windows Update for good. Many games and anti-cheats need them.
+        {tr("ui.pages_pcBoost.neverIncludedTurningOffDefender")}
       </p>
 
       <ConfirmDialog
         open={ask !== null}
-        title={ask ? `Apply “${PRESET_VIEW[ask.preset].label}”?` : ""}
+        title={ask ? tr("ui.pages_pcBoost.apply", { label: PRESET_VIEW[ask.preset].label }) : ""}
         intro={ask ? `${PRESET_VIEW[ask.preset].help}${ask.changes.length === 0 ? " Nothing needs to change on this PC." : ""}` : undefined}
         changes={ask?.changes ?? []}
-        confirmLabel={dryRun ? "Run dry" : "Apply"}
+        confirmLabel={dryRun ? tr("ui.pages_pcBoost.runDry") : tr("ui.pages_pcBoost.apply2")}
         onConfirm={() => ask && void applyPreset(ask.preset)}
         onCancel={() => setAsk(null)}
       />
@@ -275,11 +277,11 @@ function SystemTweaks() {
           <div className="space-y-4">
             {sheet.notRecommendedIf.length > 0 && (
               <div>
-                <div className="mb-2 font-medium text-t1">Not recommended if… (checked against this PC)</div>
+                <div className="mb-2 font-medium text-t1">{tr("ui.pages_pcBoost.notRecommendedIfCheckedAgainst")}</div>
                 <ul className="space-y-2">
                   {sheet.notRecommendedIf.map((r) => (
                     <li key={r.label} className="flex items-center gap-2">
-                      <GlassBadge tone={r.matches ? "warn" : "ok"}>{r.matches ? "Applies to this PC" : "Not this PC"}</GlassBadge>
+                      <GlassBadge tone={r.matches ? "warn" : "ok"}>{r.matches ? tr("ui.pages_pcBoost.appliesToThisPc") : tr("ui.pages_pcBoost.notThisPc")}</GlassBadge>
                       <span className="text-t1">{r.label}</span>
                     </li>
                   ))}
@@ -288,7 +290,7 @@ function SystemTweaks() {
             )}
             {sheet.conflictNote && (
               <div>
-                <div className="mb-1 font-medium text-t1">Known conflict and how it is handled</div>
+                <div className="mb-1 font-medium text-t1">{tr("ui.pages_pcBoost.knownConflictAndHowIt")}</div>
                 <p>{sheet.conflictNote}</p>
               </div>
             )}
@@ -296,9 +298,9 @@ function SystemTweaks() {
         )}
       </GlassModal>
 
-      <GlassModal open={preview !== null} onClose={() => setPreview(null)} title={preview?.title ?? ""} footer={<GlassButton onClick={() => setPreview(null)}>Close</GlassButton>}>
-        {preview && (preview.changes.length === 0 ? <p>Nothing would change.</p> : <ul className="num list-disc space-y-1.5 pl-5 text-[13px] text-t1">{preview.changes.map((c, i) => <li key={i}>{c}</li>)}</ul>)}
-        <p className="mt-4 text-[13px]">Nothing was changed. Turn off Dry run to apply.</p>
+      <GlassModal open={preview !== null} onClose={() => setPreview(null)} title={preview?.title ?? ""} footer={<GlassButton onClick={() => setPreview(null)}>{tr("ui.pages_pcBoost.close")}</GlassButton>}>
+        {preview && (preview.changes.length === 0 ? <p>{tr("ui.pages_pcBoost.nothingWouldChange")}</p> : <ul className="num list-disc space-y-1.5 pl-5 text-[13px] text-t1">{preview.changes.map((c, i) => <li key={i}>{c}</li>)}</ul>)}
+        <p className="mt-4 text-[13px]">{tr("ui.pages_pcBoost.nothingWasChangedTurnOff")}</p>
       </GlassModal>
     </div>
   );
@@ -309,11 +311,11 @@ function CardDetails({ card }: { card: TweakCardData }) {
   return (
     <dl className="grid gap-3 border-t border-white/[0.06] pt-3 md:grid-cols-2">
       <div>
-        <dt className="font-medium text-t1">The problem it addresses</dt>
+        <dt className="font-medium text-t1">{tr("ui.pages_pcBoost.theProblemItAddresses")}</dt>
         <dd>{card.problem}</dd>
       </div>
       <div>
-        <dt className="font-medium text-t1">What it changes</dt>
+        <dt className="font-medium text-t1">{tr("ui.pages_pcBoost.whatItChanges")}</dt>
         <dd>
           {card.mechanism.summary}
           {card.mechanism.changes.length > 0 && (
@@ -328,19 +330,19 @@ function CardDetails({ card }: { card: TweakCardData }) {
         </dd>
       </div>
       <div>
-        <dt className="font-medium text-t1">Scope</dt>
+        <dt className="font-medium text-t1">{tr("ui.pages_pcBoost.scope")}</dt>
         <dd>
           {SCOPE_LABEL[card.scope]}
-          {card.preconditions.length > 0 && <> · Needs: {card.preconditions.join("; ")}</>}
+          {card.preconditions.length > 0 && <>{" "}{tr("ui.pages_pcBoost.needs")}{" "}{card.preconditions.join("; ")}</>}
         </dd>
       </div>
       <div>
-        <dt className="font-medium text-t1">How to tell if it helps ({card.successMetric.measure})</dt>
+        <dt className="font-medium text-t1">{tr("ui.pages_pcBoost.howToTellIfIt")}{card.successMetric.measure})</dt>
         <dd>{card.successMetric.testPlan}</dd>
       </div>
       {card.sources.length > 0 && (
         <div className="md:col-span-2">
-          <dt className="font-medium text-t1">Sources</dt>
+          <dt className="font-medium text-t1">{tr("ui.pages_pcBoost.sources")}</dt>
           <dd className="flex flex-wrap gap-x-4 gap-y-1">
             {card.sources.map((u) => (
               <a key={u} href={u} target="_blank" rel="noreferrer noopener" className="inline-flex items-center gap-1 underline underline-offset-2 hover:text-t1">
@@ -359,12 +361,12 @@ function CardDetails({ card }: { card: TweakCardData }) {
 
 /** `smart` says when Smart mode uses the method: under pressure, only when Critical, or never. */
 const METHODS: { id: RamMethod; label: string; help: string; smart: "pressure" | "critical" | "never" }[] = [
-  { id: "memoryPriority", label: "Lower memory priority of background apps", help: "Windows trims low-priority pages first when the game needs memory. Gentle and safe.", smart: "pressure" },
-  { id: "trimWorkingSets", label: "Trim working sets of background apps", help: "Moves idle pages of background apps out of RAM. They page back in if the app needs them.", smart: "pressure" },
-  { id: "flushModified", label: "Flush the modified page list", help: "Writes changed pages to disk so they can be reused.", smart: "pressure" },
-  { id: "purgeLowPriorityStandby", label: "Purge low-priority standby memory", help: "Drops only the least useful cached pages. Smart mode does this first, and only when memory is Critical.", smart: "critical" },
-  { id: "purgeStandby", label: "Purge the whole standby list", help: "Empties all cached file data. Windows may have to read it from disk again, so things can feel slower for a while. Smart mode does this only if memory is still Critical after the low-priority purge.", smart: "critical" },
-  { id: "trimFileCache", label: "Trim the system file cache", help: "Shrinks the cache Windows keeps for recently used files.", smart: "never" },
+  { id: "memoryPriority", label: tr("ui.pages_pcBoost.lowerMemoryPriorityOfBackground"), help: tr("ui.pages_pcBoost.windowsTrimsLowPriorityPages"), smart: "pressure" },
+  { id: "trimWorkingSets", label: tr("ui.pages_pcBoost.trimWorkingSetsOfBackground"), help: tr("ui.pages_pcBoost.movesIdlePagesOfBackground"), smart: "pressure" },
+  { id: "flushModified", label: tr("ui.pages_pcBoost.flushTheModifiedPageList"), help: tr("ui.pages_pcBoost.writesChangedPagesToDisk"), smart: "pressure" },
+  { id: "purgeLowPriorityStandby", label: tr("ui.pages_pcBoost.purgeLowPriorityStandbyMemory"), help: tr("ui.pages_pcBoost.dropsOnlyTheLeastUseful"), smart: "critical" },
+  { id: "purgeStandby", label: tr("ui.pages_pcBoost.purgeTheWholeStandbyList"), help: tr("ui.pages_pcBoost.emptiesAllCachedFileData"), smart: "critical" },
+  { id: "trimFileCache", label: tr("ui.pages_pcBoost.trimTheSystemFileCache"), help: tr("ui.pages_pcBoost.shrinksTheCacheWindowsKeeps"), smart: "never" },
 ];
 
 function RamCleaner() {
@@ -403,8 +405,8 @@ function RamCleaner() {
     setCleaning(false);
     toast({
       tone: r.freedMB > 0 ? "ok" : "info",
-      title: r.freedMB > 0 ? `${r.freedMB} MB more memory available` : "No measurable change",
-      body: `Measured available memory: ${formatGB(r.availableBeforeMB)} → ${formatGB(r.availableAfterMB)}`,
+      title: r.freedMB > 0 ? tr("ui.pages_pcBoost.mbMoreMemoryAvailable", { freedMB: r.freedMB }) : tr("ui.pages_pcBoost.noMeasurableChange"),
+      body: tr("ui.pages_pcBoost.measuredAvailableMemory", { availableBeforeMB: formatGB(r.availableBeforeMB), availableAfterMB: formatGB(r.availableAfterMB) }),
     });
     logActivity(`RAM cleaned: ${r.freedMB} MB`);
     refresh();
@@ -416,40 +418,40 @@ function RamCleaner() {
   return (
     <div className="grid grid-cols-1 gap-5 xl:grid-cols-[1fr_1.1fr]">
       <div className="space-y-5">
-        <Panel title="Memory" help="Used = in use by apps and Windows. Free here means available: memory Windows can give to a program right away, including the standby cache.">
+        <Panel title={tr("ui.pages_pcBoost.memory")} help={tr("ui.pages_pcBoost.usedInUseByApps")}>
           {status ? (
             <div className="flex flex-col items-center gap-6 sm:flex-row">
-              <GlassGauge value={usedPct} color={level === "critical" ? "var(--rgb-red)" : level === "pressure" ? "var(--rgb-amber)" : "var(--rgb-green)"} label="% used" />
+              <GlassGauge value={usedPct} color={level === "critical" ? "var(--rgb-red)" : level === "pressure" ? "var(--rgb-amber)" : "var(--rgb-green)"} label={tr("ui.pages_pcBoost.used")} />
               <div className="grid flex-1 grid-cols-3 gap-4">
-                <Stat label="Used" value={formatGB(status.usedMB)} />
-                <Stat label="Free" value={formatGB(status.availableMB)} color="var(--accent-green)" />
-                <Stat label="Total" value={formatGB(status.totalMB, 0)} />
+                <Stat label={tr("ui.pages_pcBoost.used2")} value={formatGB(status.usedMB)} />
+                <Stat label={tr("ui.pages_pcBoost.free")} value={formatGB(status.availableMB)} color="var(--accent-green)" />
+                <Stat label={tr("ui.pages_pcBoost.total")} value={formatGB(status.totalMB, 0)} />
                 <div className="col-span-3">
                   <div className="flex items-center gap-2">
                     <GlassBadge tone={view.tone}>{view.label}</GlassBadge>
                     <span className="text-[13px] text-t2">{status.reason}</span>
                   </div>
                   {status.hardFaultsPerSec !== null && (
-                    <div className="num mt-1 text-[13px] text-t2">Hard faults: {Math.round(status.hardFaultsPerSec)}/s (reads from disk because memory was paged out)</div>
+                    <div className="num mt-1 text-[13px] text-t2">{tr("ui.pages_pcBoost.hardFaults")}{" "}{Math.round(status.hardFaultsPerSec)}/s (reads from disk because memory was paged out)</div>
                   )}
                   <div className="mt-3">
                     <GlassButton kind="primary" size="lg" icon={<Eraser size={18} />} loading={cleaning} onClick={() => void clean()}>
-                      Clean
+                      {tr("ui.pages_pcBoost.clean")}
                     </GlassButton>
                   </div>
                 </div>
               </div>
             </div>
           ) : (
-            <div className="h-40 text-t2">Measuring…</div>
+            <div className="h-40 text-t2">{tr("ui.pages_pcBoost.measuring")}</div>
           )}
           <p className="mt-4 text-[13px] text-t2">
-            Honest note: spare memory is doing work — Windows keeps recently used files in it so they open faster. After a cleanup, Windows may have to read that data from disk again. Smart mode acts only when memory is under pressure, and touches the standby cache only when it is Critical.
+            {tr("ui.pages_pcBoost.honestNoteSpareMemoryIs")}
           </p>
         </Panel>
 
-        <Panel title="Cleaning methods">
-          <ToggleRow label="Smart mode" badge={<GlassBadge tone="recommended">Recommended</GlassBadge>} hint="Automatic cleanups only when memory is under pressure; the standby cache only when Critical." checked={s.ramSmartMode} onChange={(v) => s.set("ramSmartMode", v)} />
+        <Panel title={tr("ui.pages_pcBoost.cleaningMethods")}>
+          <ToggleRow label={tr("ui.pages_pcBoost.smartMode")} badge={<GlassBadge tone="recommended">{tr("ui.pages_pcBoost.recommended")}</GlassBadge>} hint={tr("ui.pages_pcBoost.automaticCleanupsOnlyWhenMemory")} checked={s.ramSmartMode} onChange={(v) => s.set("ramSmartMode", v)} />
           <Divider />
           <ul className="mt-3 space-y-2.5">
             {METHODS.map((m) => {
@@ -466,60 +468,60 @@ function RamCleaner() {
                   />
                   <label htmlFor={`m-${m.id}`} className="flex-1 text-t1">
                     {m.label}
-                    {s.ramSmartMode && m.smart === "critical" && <span className="ml-2 text-[12px] text-t2">only when Critical</span>}
+                    {s.ramSmartMode && m.smart === "critical" && <span className="ml-2 text-[12px] text-t2">{tr("ui.pages_pcBoost.onlyWhenCritical")}</span>}
                   </label>
                   <GlassTooltip text={m.help} />
                 </li>
               );
             })}
           </ul>
-          <p className="mt-4 text-[13px] text-t2">Never touched: the game, protected system processes, anti-cheat services, audio services and apps on your allow list.</p>
+          <p className="mt-4 text-[13px] text-t2">{tr("ui.pages_pcBoost.neverTouchedTheGameProtected")}</p>
         </Panel>
       </div>
 
       <div className="space-y-5">
-        <Panel title="Routine">
-          <ToggleRow label="Automate cleanups" checked={s.ramAutoClean} onChange={(v) => s.set("ramAutoClean", v)} />
+        <Panel title={tr("ui.pages_pcBoost.routine")}>
+          <ToggleRow label={tr("ui.pages_pcBoost.automateCleanups")} checked={s.ramAutoClean} onChange={(v) => s.set("ramAutoClean", v)} />
           <div className={`space-y-1 pl-1 ${s.ramAutoClean ? "" : "pointer-events-none opacity-50"}`} aria-disabled={!s.ramAutoClean}>
-            <CheckRow label="When a game starts and memory is under pressure" checked={s.ramOnGameStart} onChange={(v) => s.set("ramOnGameStart", v)} />
-            <CheckRow label="When memory turns “Under pressure” or “Critical”" checked={s.ramOnStatus} onChange={(v) => s.set("ramOnStatus", v)} />
+            <CheckRow label={tr("ui.pages_pcBoost.whenAGameStartsAnd")} checked={s.ramOnGameStart} onChange={(v) => s.set("ramOnGameStart", v)} />
+            <CheckRow label={tr("ui.pages_pcBoost.whenMemoryTurnsUnderPressure")} checked={s.ramOnStatus} onChange={(v) => s.set("ramOnStatus", v)} />
             <div className="flex items-center gap-3 py-1.5">
               <input id="ram-sched" type="checkbox" className="otx-check" checked={s.ramScheduleOn} onChange={(e) => s.set("ramScheduleOn", e.target.checked)} />
               <label htmlFor="ram-sched" className="text-t1">
-                Every
+                {tr("ui.pages_pcBoost.every")}
               </label>
               <div className="w-56">
-                <GlassSlider label="Hours between cleanups" min={1} max={24} value={s.ramEveryHours} onChange={(v) => s.set("ramEveryHours", v)} format={(v) => `${v} h`} disabled={!s.ramScheduleOn} />
+                <GlassSlider label={tr("ui.pages_pcBoost.hoursBetweenCleanups")} min={1} max={24} value={s.ramEveryHours} onChange={(v) => s.set("ramEveryHours", v)} format={(v) => `${v} h`} disabled={!s.ramScheduleOn} />
               </div>
             </div>
             {s.ramScheduleOn && (
               <p className="flex items-start gap-2 text-[13px] text-warn" role="note">
                 <AlertTriangle size={14} className="mt-0.5 shrink-0" aria-hidden />
-                Timed cleanups run even when memory is healthy (Smart mode then skips them). Cleaning healthy memory throws away Windows' file cache and can make things slower for a while.
+                {tr("ui.pages_pcBoost.timedCleanupsRunEvenWhen")}
               </p>
             )}
           </div>
           <p className="mt-3 text-[13px] text-t2">
-            Before-launch cleaning is guaranteed when you start a game with Play in the Library or through a watched launcher (Steam, Epic, Riot, Battle.net, EA, Ubisoft). Other launches are cleaned within a few seconds of the game starting.
+            {tr("ui.pages_pcBoost.beforeLaunchCleaningIsGuaranteed")}
           </p>
         </Panel>
 
         <Panel
-          title="Keep your essential apps untouched"
+          title={tr("ui.pages_pcBoost.keepYourEssentialAppsUntouched")}
           right={
             <GlassButton size="sm" icon={<Plus size={14} />} onClick={() => setPicker(true)}>
-              Add app
+              {tr("ui.pages_pcBoost.addApp")}
             </GlassButton>
           }
         >
           {s.ramAllowList.length === 0 ? (
-            <Empty>No apps on the allow list.</Empty>
+            <Empty>{tr("ui.pages_pcBoost.noAppsOnTheAllow")}</Empty>
           ) : (
             <ul className="flex flex-wrap gap-2">
               {s.ramAllowList.map((a) => (
                 <li key={a} className="glass glass--clear flex h-9 items-center gap-2 pl-3 pr-1.5" style={{ ["--radius" as string]: "999px" }}>
                   <span className="num text-[13px]">{a}</span>
-                  <button type="button" aria-label={`Remove ${a}`} onClick={() => s.set("ramAllowList", s.ramAllowList.filter((x) => x !== a))} className="inline-flex h-6 w-6 items-center justify-center rounded-full text-t2 hover:bg-white/10 hover:text-t1">
+                  <button type="button" aria-label={tr("ui.pages_pcBoost.remove", { a: a })} onClick={() => s.set("ramAllowList", s.ramAllowList.filter((x) => x !== a))} className="inline-flex h-6 w-6 items-center justify-center rounded-full text-t2 hover:bg-white/10 hover:text-t1">
                     <Trash2 size={13} aria-hidden />
                   </button>
                 </li>
@@ -528,16 +530,16 @@ function RamCleaner() {
           )}
         </Panel>
 
-        <Panel title="History">
+        <Panel title={tr("ui.pages_pcBoost.history")}>
           {history.length === 0 ? (
-            <Empty>No cleanups yet.</Empty>
+            <Empty>{tr("ui.pages_pcBoost.noCleanupsYet")}</Empty>
           ) : (
             <ul className="divide-y divide-white/[0.06]">
               {history.slice(0, 8).map((h) => (
                 <li key={h.id} className="flex items-center justify-between py-2 text-sm">
                   <span className="num text-t1">
-                    {formatGB(h.availableBeforeMB)} → {formatGB(h.availableAfterMB)} available ({h.freedMB >= 0 ? "+" : ""}
-                    {h.freedMB} MB)
+                    {formatGB(h.availableBeforeMB)} → {formatGB(h.availableAfterMB)}{" "}{tr("ui.pages_pcBoost.available")}{h.freedMB >= 0 ? "+" : ""}
+                    {h.freedMB}{" "}{tr("ui.pages_pcBoost.mb")}
                   </span>
                   <span className="text-t2">
                     {h.trigger} · {timeAgo(h.at)}
@@ -551,10 +553,10 @@ function RamCleaner() {
 
       <ConfirmDialog
         open={healthyAsk}
-        title="Memory is healthy"
+        title={tr("ui.pages_pcBoost.memoryIsHealthy")}
         intro="Windows is using spare memory as a cache for files you used recently, which makes them open faster. Cleaning now throws that cache away, so things may feel slower for a while as Windows reads them from disk again."
         changes={methods.map((m) => METHODS.find((x) => x.id === m)?.label ?? m)}
-        confirmLabel="Clean anyway"
+        confirmLabel={tr("ui.pages_pcBoost.cleanAnyway")}
         onConfirm={() => void clean(true)}
         onCancel={() => setHealthyAsk(false)}
       />
@@ -591,8 +593,8 @@ export function ProcessPicker({ open, onClose, onPick }: { open: boolean; onClos
   }, [open]);
   const list = procs.filter((p) => !p.protected && (p.name + p.exe).toLowerCase().includes(q.toLowerCase()));
   return (
-    <GlassModal open={open} onClose={onClose} title="Add an app">
-      <input className="otx-input mb-3" type="search" placeholder="Filter running apps" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Filter running apps" />
+    <GlassModal open={open} onClose={onClose} title={tr("ui.pages_pcBoost.addAnApp")}>
+      <input className="otx-input mb-3" type="search" placeholder={tr("ui.pages_pcBoost.filterRunningApps")} value={q} onChange={(e) => setQ(e.target.value)} aria-label={tr("ui.pages_pcBoost.filterRunningApps")} />
       <ul className="max-h-72 space-y-1 overflow-y-auto">
         {list.map((p) => (
           <li key={p.id}>
@@ -603,7 +605,7 @@ export function ProcessPicker({ open, onClose, onPick }: { open: boolean; onClos
           </li>
         ))}
       </ul>
-      <p className="mt-3 text-[13px]">A file picker for apps that are not running arrives with the Core service (Phase 2).</p>
+      <p className="mt-3 text-[13px]">{tr("ui.pages_pcBoost.aFilePickerForApps")}</p>
     </GlassModal>
   );
 }
@@ -654,7 +656,7 @@ function DnsOptimizer() {
     await backend.applyDns(s.id);
     setApplying(null);
     setActive(s.id);
-    toast({ tone: "ok", title: `DNS set to ${s.name}`, body: "Applied to the active adapter (IPv4 and IPv6), cache flushed and verified. The previous setting was backed up." });
+    toast({ tone: "ok", title: tr("ui.pages_pcBoost.dnsSetTo", { name: s.name }), body: tr("ui.pages_pcBoost.appliedToTheActiveAdapter") });
     logActivity(`DNS set to ${s.name}`);
   };
 
@@ -663,17 +665,17 @@ function DnsOptimizer() {
   return (
     <div className="space-y-5">
       <p className="flex items-center gap-2 text-t1" role="note">
-        <GlassBadge tone="info">What it does</GlassBadge>
-        Faster lookups when connections start. It does not change in-game ping.
+        <GlassBadge tone="info">{tr("ui.pages_pcBoost.whatItDoes")}</GlassBadge>
+        {tr("ui.pages_pcBoost.fasterLookupsWhenConnectionsStart")}
       </p>
       <Glass className="flex flex-wrap items-center justify-between gap-4 p-4" variant="clear">
         <div className="text-t2">
-          Real DNS queries for uncached names, 10 samples per server. Median, jitter and failures are reported.
-          {updatedAt && <span className="ml-2 text-t1">Updated {timeAgo(updatedAt)}</span>}
+          {tr("ui.pages_pcBoost.realDnsQueriesForUncached")}
+          {updatedAt && <span className="ml-2 text-t1">{tr("ui.pages_pcBoost.updated")}{" "}{timeAgo(updatedAt)}</span>}
         </div>
         <div className="flex gap-2">
           <GlassButton size="sm" icon={<Plus size={14} />} onClick={() => setAddOpen(true)}>
-            Add server
+            {tr("ui.pages_pcBoost.addServer")}
           </GlassButton>
           <GlassButton
             size="sm"
@@ -681,14 +683,14 @@ function DnsOptimizer() {
             onClick={() =>
               void backend.resetDns().then(() => {
                 setActive(null);
-                toast({ tone: "ok", title: "Windows default DNS restored" });
+                toast({ tone: "ok", title: tr("ui.pages_pcBoost.windowsDefaultDnsRestored") });
               })
             }
           >
-            Reset Windows default
+            {tr("ui.pages_pcBoost.resetWindowsDefault")}
           </GlassButton>
           <GlassButton kind="primary" size="sm" icon={<RefreshCw size={14} />} loading={progress !== null} onClick={() => void run()}>
-            Run benchmark
+            {tr("ui.pages_pcBoost.runBenchmark")}
           </GlassButton>
         </div>
       </Glass>
@@ -704,11 +706,11 @@ function DnsOptimizer() {
           <thead>
             <tr className="border-b border-white/[0.08] text-left text-[12px] uppercase tracking-wider text-t2">
               <th className="px-5 py-3 font-semibold">#</th>
-              <th className="py-3 font-semibold">Server</th>
-              <th className="py-3 font-semibold">Addresses</th>
-              <th className="py-3 text-right font-semibold">Median</th>
-              <th className="py-3 text-right font-semibold">Jitter</th>
-              <th className="py-3 text-right font-semibold">Failures</th>
+              <th className="py-3 font-semibold">{tr("ui.pages_pcBoost.server")}</th>
+              <th className="py-3 font-semibold">{tr("ui.pages_pcBoost.addresses")}</th>
+              <th className="py-3 text-right font-semibold">{tr("ui.pages_pcBoost.median")}</th>
+              <th className="py-3 text-right font-semibold">{tr("ui.pages_pcBoost.jitter")}</th>
+              <th className="py-3 text-right font-semibold">{tr("ui.pages_pcBoost.failures")}</th>
               <th className="px-5 py-3" />
             </tr>
           </thead>
@@ -723,22 +725,22 @@ function DnsOptimizer() {
                       {s.name}
                       {s.id === fastest && (
                         <GlassBadge tone="ok">
-                          <Trophy size={11} aria-hidden /> Fastest
+                          <Trophy size={11} aria-hidden />{" "}{tr("ui.pages_pcBoost.fastest")}
                         </GlassBadge>
                       )}
-                      {s.filtering && <GlassBadge tone="info" title="Blocks ad and tracker domains. Some sites or game services may behave differently.">Filtering</GlassBadge>}
-                      {s.custom && <GlassBadge tone="neutral">Custom</GlassBadge>}
-                      {active === s.id && <GlassBadge tone="ok">In use</GlassBadge>}
+                      {s.filtering && <GlassBadge tone="info" title={tr("ui.pages_pcBoost.blocksAdAndTrackerDomains")}>{tr("ui.pages_pcBoost.filtering")}</GlassBadge>}
+                      {s.custom && <GlassBadge tone="neutral">{tr("ui.pages_pcBoost.custom")}</GlassBadge>}
+                      {active === s.id && <GlassBadge tone="ok">{tr("ui.pages_pcBoost.inUse")}</GlassBadge>}
                     </div>
                   </td>
                   <td className="num py-3 text-[13px] text-t2">{s.v4.join(", ")}</td>
-                  <td className="num py-3 text-right text-t1">{r ? (failed ? "-" : `${r.medianMs.toFixed(0)} ms`) : "-"}</td>
-                  <td className="num py-3 text-right text-t2">{r && !failed ? `${r.jitterMs.toFixed(0)} ms` : "-"}</td>
+                  <td className="num py-3 text-right text-t1">{r ? (failed ? "-" : tr("ui.pages_pcBoost.ms", { v: r.medianMs.toFixed(0) })) : "-"}</td>
+                  <td className="num py-3 text-right text-t2">{r && !failed ? tr("ui.pages_pcBoost.ms", { v: r.jitterMs.toFixed(0) }) : "-"}</td>
                   <td className={`num py-3 text-right ${r && r.failures ? "text-warn" : "text-t2"}`}>{r ? `${r.failures}/${r.samples}` : "-"}</td>
                   <td className="px-5 py-3 text-right">
                     {!s.isp && (
                       <GlassButton size="sm" kind={active === s.id ? "ghost" : "secondary"} disabled={active === s.id || failed} loading={applying === s.id} onClick={() => void choose(s)}>
-                        {active === s.id ? "Chosen" : "Choose"}
+                        {active === s.id ? tr("ui.pages_pcBoost.chosen") : tr("ui.pages_pcBoost.choose")}
                       </GlassButton>
                     )}
                   </td>
@@ -750,16 +752,16 @@ function DnsOptimizer() {
       </Glass>
 
       <p className="text-[13px] text-t2">
-        DNS speed affects how fast connections start, not your in-game ping. DNS-over-HTTPS is offered only where Windows supports it (Windows 11). Verisign's public resolver availability is unverified; if it fails every query it is shown as failed rather than hidden.
+        {tr("ui.pages_pcBoost.dnsSpeedAffectsHowFast")}
       </p>
 
       <GlassModal
         open={addOpen}
         onClose={() => setAddOpen(false)}
-        title="Add a DNS server"
+        title={tr("ui.pages_pcBoost.addADnsServer")}
         footer={
           <>
-            <GlassButton onClick={() => setAddOpen(false)}>Cancel</GlassButton>
+            <GlassButton onClick={() => setAddOpen(false)}>{tr("ui.pages_pcBoost.cancel")}</GlassButton>
             <GlassButton
               kind="primary"
               disabled={!ipValid || !newName.trim()}
@@ -772,17 +774,17 @@ function DnsOptimizer() {
                 })
               }
             >
-              Add
+              {tr("ui.pages_pcBoost.add")}
             </GlassButton>
           </>
         }
       >
         <div className="space-y-3">
-          <Row label="Name">
-            <input className="otx-input w-64" value={newName} onChange={(e) => setNewName(e.target.value)} aria-label="Server name" />
+          <Row label={tr("ui.pages_pcBoost.name")}>
+            <input className="otx-input w-64" value={newName} onChange={(e) => setNewName(e.target.value)} aria-label={tr("ui.pages_pcBoost.serverName")} />
           </Row>
-          <Row label="IPv4 address" hint={newIp && !ipValid ? "Enter an address like 1.1.1.1" : undefined}>
-            <input className="otx-input num w-64" value={newIp} onChange={(e) => setNewIp(e.target.value)} aria-label="IPv4 address" aria-invalid={newIp !== "" && !ipValid} />
+          <Row label={tr("ui.pages_pcBoost.ipv4Address")} hint={newIp && !ipValid ? tr("ui.pages_pcBoost.enterAnAddressLike1") : undefined}>
+            <input className="otx-input num w-64" value={newIp} onChange={(e) => setNewIp(e.target.value)} aria-label={tr("ui.pages_pcBoost.ipv4Address")} aria-invalid={newIp !== "" && !ipValid} />
           </Row>
         </div>
       </GlassModal>

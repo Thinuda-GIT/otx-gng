@@ -1,0 +1,23 @@
+{
+  "dryRunNothingChanged": "Dry run: nothing changed",
+  "connectionPreferenceSet": "Connection preference set",
+  "backToAutomatic": "Back to automatic",
+  "notChanged": "Not changed",
+  "multiInternet": "Multi Internet",
+  "everyConnectionMeasuredSeparatelyEach": "Every connection, measured separately (each health check is sent from that connection's own address). Prefer one, and fail over when it drops.",
+  "internet": "Internet",
+  "noInternet": "No internet",
+  "inUse": "In use",
+  "ping": "Ping",
+  "loss": "Loss",
+  "metric": "Metric",
+  "preferThisConnection": "Prefer this connection",
+  "failover": "Failover",
+  "automaticFailover": "Automatic failover",
+  "whenTheConnectionInUse": "When the connection in use stops reaching the internet three checks in a row and another connection works, OTX.GNG prefers the working one and tells you. Needs the Core service.",
+  "onlyOneConnectionReachesThe": "Only one connection reaches the internet right now, so there is nothing to fail over to.",
+  "connectionsReachTheInternet": "{{length}} connections reach the internet.",
+  "backToAutomaticWindowsDecides": "Back to automatic (Windows decides)",
+  "windowsCannotMergeTwoInternet": "Windows cannot merge two internet connections into one faster connection on its own. What is possible with a relay: send each game packet over two connections to the same relay, which keeps the first copy and drops the duplicate. That hides packet loss on one path; it does not add speed.",
+  "needsARelayFromCommunity": "Needs a relay from Community Servers and a second connected adapter."
+}

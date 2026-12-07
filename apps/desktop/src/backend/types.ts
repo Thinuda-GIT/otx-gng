@@ -353,6 +353,11 @@ export interface CommunityEntry {
   favorite: boolean;
   signatureOk: boolean;
   source: string;
+  /** Where the entry comes from: the list shipped in the app, a downloaded list whose signature
+   * was checked, or a relay the user added. */
+  origin: "bundled" | "signed" | "yours";
+  /** A relay with a client ID and token stored here: Test can measure it. */
+  testable: boolean;
 }
 
 /** The community list in use (Step 15). */
@@ -368,7 +373,7 @@ export interface CommunityStatus {
 
 /** "Would a relay help?": the relay's own ICMP echoes to the game server (Step 15). */
 export interface RelayProbe {
-  status: "ok" | "refused" | "rateLimited" | "badRequest" | "noReply";
+  status: "ok" | "refused" | "rateLimited" | "badRequest" | "unavailable" | "noReply";
   /** Median round trip from the relay; null when the target ignores ICMP. */
   targetMs: number | null;
   sent: number;

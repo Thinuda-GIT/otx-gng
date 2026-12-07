@@ -1,5 +1,7 @@
 // Wi-Fi Doctor (Step 11.3): read-only WLAN API facts and plain advice.
 
+import { tr } from "../../i18n";
+import "../../i18n/ui/pages_network_wifiDoctor";
 import { RefreshCw, Wifi } from "lucide-react";
 import { useEffect, useState } from "react";
 import { backend } from "../../backend";
@@ -11,10 +13,10 @@ export function signalLabel(dbm: number | null): {
   text: string;
   tone: "ok" | "warn" | "danger" | "neutral";
 } {
-  if (dbm === null) return { text: "Unknown", tone: "neutral" };
-  if (dbm > -60) return { text: "Good", tone: "ok" };
-  if (dbm > -70) return { text: "Fair", tone: "warn" };
-  return { text: "Weak", tone: "danger" };
+  if (dbm === null) return { text: tr("ui.pages_network_wifiDoctor.unknown"), tone: "neutral" };
+  if (dbm > -60) return { text: tr("ui.pages_network_wifiDoctor.good"), tone: "ok" };
+  if (dbm > -70) return { text: tr("ui.pages_network_wifiDoctor.fair"), tone: "warn" };
+  return { text: tr("ui.pages_network_wifiDoctor.weak"), tone: "danger" };
 }
 
 export function WifiDoctor() {
@@ -38,8 +40,8 @@ export function WifiDoctor() {
   return (
     <div className="grid grid-cols-1 gap-5 xl:grid-cols-2">
       <Panel
-        title="Your Wi-Fi"
-        help="Read from Windows' Native Wifi API. Nothing is changed and no scan is started; the list of networks is the one Windows already has."
+        title={tr("ui.pages_network_wifiDoctor.yourWiFi")}
+        help={tr("ui.pages_network_wifiDoctor.readFromWindowsNativeWifi")}
         right={
           <GlassButton
             size="sm"
@@ -47,33 +49,31 @@ export function WifiDoctor() {
             loading={busy}
             onClick={load}
           >
-            Refresh
+            {tr("ui.pages_network_wifiDoctor.refresh")}
           </GlassButton>
         }
       >
         {error && <p className="text-warn">{error}</p>}
         {!r ? (
-          <p className="text-t2">Reading…</p>
+          <p className="text-t2">{tr("ui.pages_network_wifiDoctor.reading")}</p>
         ) : !r.adapter ? (
           <p className="text-t2">
-            This PC has no Wi-Fi adapter, or Windows' WLAN service isn't
-            running.
+            {tr("ui.pages_network_wifiDoctor.thisPcHasNoWi")}
           </p>
         ) : !r.connected ? (
           <p className="text-t2">
-            Wi-Fi isn't connected. You're probably on a cable, which is the best
-            case for games.
+            {tr("ui.pages_network_wifiDoctor.wiFiIsnTConnected")}
           </p>
         ) : (
           <div className="space-y-5">
             <div className="flex items-center gap-2 text-t1">
-              <Wifi size={16} aria-hidden /> {r.ssid ?? "Connected network"}
+              <Wifi size={16} aria-hidden /> {r.ssid ?? tr("ui.pages_network_wifiDoctor.connectedNetwork")}
             </div>
             <div className="grid grid-cols-2 gap-4 md:grid-cols-3">
-              <Stat label="Band" value={r.band ? `${r.band} GHz` : "-"} />
-              <Stat label="Channel" value={r.channel ?? "-"} />
+              <Stat label={tr("ui.pages_network_wifiDoctor.band")} value={r.band ? `${r.band} GHz` : "-"} />
+              <Stat label={tr("ui.pages_network_wifiDoctor.channel")} value={r.channel ?? "-"} />
               <Stat
-                label="Signal"
+                label={tr("ui.pages_network_wifiDoctor.signal")}
                 value={
                   r.rssiDbm !== null
                     ? `${r.rssiDbm} dBm`
@@ -84,7 +84,7 @@ export function WifiDoctor() {
                 sub={<GlassBadge tone={sig.tone}>{sig.text}</GlassBadge>}
               />
               <Stat
-                label="Link speed"
+                label={tr("ui.pages_network_wifiDoctor.linkSpeed")}
                 value={r.rxMbps !== null ? `${r.rxMbps.toFixed(0)} Mbps` : "-"}
                 sub={
                   r.txMbps !== null
@@ -93,20 +93,20 @@ export function WifiDoctor() {
                 }
               />
               <Stat
-                label="Wi-Fi type"
+                label={tr("ui.pages_network_wifiDoctor.wiFiType")}
                 value={<span className="text-base">{r.phy ?? "-"}</span>}
               />
-              <Stat label="Networks nearby" value={r.nearby} />
+              <Stat label={tr("ui.pages_network_wifiDoctor.networksNearby")} value={r.nearby} />
             </div>
             <p className="text-[13px] text-t2">
-              Link speed is the radio rate, not your internet speed.
+              {tr("ui.pages_network_wifiDoctor.linkSpeedIsTheRadio")}
             </p>
           </div>
         )}
         {r?.note && <p className="mt-3 text-[13px] text-t2">{r.note}</p>}
       </Panel>
 
-      <Panel title="Advice">
+      <Panel title={tr("ui.pages_network_wifiDoctor.advice")}>
         {r?.connected && r.advice.length > 0 ? (
           <ul className="list-disc space-y-2 pl-5 text-[13px] text-t1">
             {r.advice.map((a) => (
@@ -114,21 +114,21 @@ export function WifiDoctor() {
             ))}
           </ul>
         ) : (
-          <p className="text-t2">Nothing to suggest.</p>
+          <p className="text-t2">{tr("ui.pages_network_wifiDoctor.nothingToSuggest")}</p>
         )}
         {r?.connected && (
           <div className="mt-5">
             <div className="mb-2 font-medium text-t1">
-              Other networks on your channel
+              {tr("ui.pages_network_wifiDoctor.otherNetworksOnYourChannel")}
             </div>
             {r.sameChannel.length === 0 ? (
-              <p className="text-[13px] text-t2">None seen.</p>
+              <p className="text-[13px] text-t2">{tr("ui.pages_network_wifiDoctor.noneSeen")}</p>
             ) : (
               <ul className="space-y-1 text-[13px]">
                 {r.sameChannel.map((n, i) => (
                   <li key={`${n.ssid}-${i}`} className="flex justify-between">
                     <span className="text-t1">
-                      {n.ssid || "(hidden network)"}
+                      {n.ssid || tr("ui.pages_network_wifiDoctor.hiddenNetwork")}
                     </span>
                     <span className="num text-t2">{n.rssiDbm} dBm</span>
                   </li>
@@ -138,10 +138,7 @@ export function WifiDoctor() {
           </div>
         )}
         <p className="mt-5 text-[13px] text-t2">
-          Wi-Fi game mode (Experimental, in each game's profile) asks Windows to
-          pause background Wi-Fi scans and to use media streaming mode while you
-          play, and puts both back when the game closes. Microsoft doesn't
-          document how much it helps, so it's marked Experimental.
+          {tr("ui.pages_network_wifiDoctor.wiFiGameModeExperimental")}
         </p>
       </Panel>
     </div>

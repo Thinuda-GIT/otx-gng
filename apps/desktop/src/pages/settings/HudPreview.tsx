@@ -1,4 +1,6 @@
 /** A picture of the Mini HUD in the chosen style and corner (the real HUD is a native window). */
+import { tr } from "../../i18n";
+import "../../i18n/ui/pages_settings_hudPreview";
 import type { HudCorner } from "../../backend/generated/HudCorner";
 import type { HudStyle } from "../../backend/generated/HudStyle";
 import { HUD_COLOURS, hudLines, SAMPLE } from "../../lib/hud";
@@ -27,7 +29,7 @@ export function HudPreview({ style, corner }: { style: HudStyle; corner: HudCorn
           ))}
         </div>
       </div>
-      <figcaption className="mt-1 text-[12px] text-t2">Preview with sample numbers.</figcaption>
+      <figcaption className="mt-1 text-[12px] text-t2">{tr("ui.pages_settings_hudPreview.previewWithSampleNumbers")}</figcaption>
     </figure>
   );
 }

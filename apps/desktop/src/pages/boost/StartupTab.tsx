@@ -1,5 +1,7 @@
 /** PC Boost → Startup (MASTER_PROMPT 8.4). Items are turned off and on the way Task Manager
  *  does it, so Task Manager shows the same state. Nothing is deleted or uninstalled. */
+import { tr } from "../../i18n";
+import "../../i18n/ui/pages_boost_startupTab";
 import { ExternalLink, Info } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { backend } from "../../backend";
@@ -75,14 +77,14 @@ export function StartupTab() {
     setBusy(key(i));
     try {
       const r = await act();
-      if (r.dryRun) toast({ tone: "info", title: dryRun ? "Dry run" : "Nothing to change", body: r.changes.join("\n") });
+      if (r.dryRun) toast({ tone: "info", title: dryRun ? tr("ui.pages_boost_startupTab.dryRun") : tr("ui.pages_boost_startupTab.nothingToChange"), body: r.changes.join("\n") });
       else {
-        toast({ tone: "ok", title: done, body: "Undo it in Home → What OTX.GNG changed. It stays as you set it if you uninstall OTX." });
+        toast({ tone: "ok", title: done, body: tr("ui.pages_boost_startupTab.undoItInHomeWhat") });
         logActivity(done);
       }
       load();
     } catch (e) {
-      toast({ tone: "error", title: `Couldn't change ${i.display}`, body: String(e) });
+      toast({ tone: "error", title: tr("ui.pages_boost_startupTab.couldnTChange", { display: i.display }), body: String(e) });
     } finally {
       setBusy(null);
     }
@@ -93,8 +95,8 @@ export function StartupTab() {
   const delay = (i: StartupItem, d: boolean) =>
     void run(i, () => backend.setServiceDelayed(i.name, d, dryRun), d ? `${i.display} starts a little after sign-in` : `${i.display} starts right away again`);
 
-  if (error) return <EmptyState title="Couldn't read the startup list">{error}</EmptyState>;
-  if (!view) return <div className="h-40 text-t2">Reading what starts with Windows…</div>;
+  if (error) return <EmptyState title={tr("ui.pages_boost_startupTab.couldnTReadTheStartup")}>{error}</EmptyState>;
+  if (!view) return <div className="h-40 text-t2">{tr("ui.pages_boost_startupTab.readingWhatStartsWithWindows")}</div>;
 
   const publisher = (i: StartupItem) => i.signer ?? kb[fileName(i.exe)]?.publisher ?? null;
 
@@ -103,18 +105,18 @@ export function StartupTab() {
       <div className="min-w-0 flex-1">
         <div className="flex flex-wrap items-center gap-2">
           <span className={`truncate font-medium ${i.enabled ? "text-t1" : "text-t2"}`}>{i.display}</span>
-          {!i.enabled && i.control !== "delayedStart" && <GlassBadge tone="neutral">Off</GlassBadge>}
-          {i.delayed && <GlassBadge tone="info">Delayed start</GlassBadge>}
+          {!i.enabled && i.control !== "delayedStart" && <GlassBadge tone="neutral">{tr("ui.pages_boost_startupTab.off")}</GlassBadge>}
+          {i.delayed && <GlassBadge tone="info">{tr("ui.pages_boost_startupTab.delayedStart")}</GlassBadge>}
         </div>
         <div className="truncate text-[12px] text-t2">
-          {publisher(i) ?? "Publisher unknown"} · {LOCATION[i.location]}
+          {publisher(i) ?? tr("ui.pages_boost_startupTab.publisherUnknown")} · {LOCATION[i.location]}
         </div>
       </div>
-      <span className="w-28 whitespace-nowrap text-[12px] text-t2" title="Shown only after OTX measured this item's CPU and disk use after sign-in.">
-        Impact: unknown
+      <span className="w-28 whitespace-nowrap text-[12px] text-t2" title={tr("ui.pages_boost_startupTab.shownOnlyAfterOtxMeasured")}>
+        {tr("ui.pages_boost_startupTab.impactUnknown")}
       </span>
       <GlassButton size="sm" kind="ghost" icon={<Info size={14} />} onClick={() => setInfo(i)}>
-        What is this?<span className="sr-only"> ({i.display})</span>
+        {tr("ui.pages_boost_startupTab.whatIsThis")}<span className="sr-only"> ({i.display})</span>
       </GlassButton>
       {control}
     </li>
@@ -123,26 +125,24 @@ export function StartupTab() {
   return (
     <div className="space-y-5">
       <p className="text-[13px] text-t2">
-        Turning an item off works like Task Manager's Startup apps: the program stays installed and still works when you open it; it just doesn't start by
-        itself. For Run-key and Startup-folder items, Task Manager and Settings show the same state; sign-in tasks show as Disabled in Task Scheduler. Anti-cheat
-        and security software is listed but never changed.
+        {tr("ui.pages_boost_startupTab.turningAnItemOffWorks")}
       </p>
       {!view.core && (
         <p className="text-[13px] text-warn" role="note">
-          The OTX.GNG Core service isn't running: items for all users are shown but can't be changed. Your own items can.
+          {tr("ui.pages_boost_startupTab.theOtxGngCoreService")}
         </p>
       )}
-      {dryRun && <p className="text-[13px] text-warn">Dry run is on: changes only report what they would do.</p>}
+      {dryRun && <p className="text-[13px] text-warn">{tr("ui.pages_boost_startupTab.dryRunIsOnChanges")}</p>}
 
-      <Panel title={`Apps that start when you sign in (${groups.apps.length})`}>
+      <Panel title={tr("ui.pages_boost_startupTab.appsThatStartWhenYou", { length: groups.apps.length })}>
         {groups.apps.length === 0 ? (
-          <p className="text-t2">Nothing starts with Windows.</p>
+          <p className="text-t2">{tr("ui.pages_boost_startupTab.nothingStartsWithWindows")}</p>
         ) : (
-          <ul className="divide-y divide-white/[0.06]" aria-label="Startup apps">
+          <ul className="divide-y divide-white/[0.06]" aria-label={tr("ui.pages_boost_startupTab.startupApps")}>
             {groups.apps.map((i) =>
               row(
                 i,
-                <GlassToggle label={`${i.display} starts with Windows`} checked={i.enabled} loading={busy === key(i)} disabled={!canChange(i) || busy !== null} onChange={(v) => toggle(i, v)} />,
+                <GlassToggle label={tr("ui.pages_boost_startupTab.startsWithWindows", { display: i.display })} checked={i.enabled} loading={busy === key(i)} disabled={!canChange(i) || busy !== null} onChange={(v) => toggle(i, v)} />,
               ),
             )}
           </ul>
@@ -150,19 +150,19 @@ export function StartupTab() {
       </Panel>
 
       <Panel
-        title={`Services that start automatically (${groups.services.length})`}
-        right={<GlassTooltip text="Third-party services only. They can't be turned off here; a delayed start lets Windows and your apps start first. Windows' own services are never listed." />}
+        title={tr("ui.pages_boost_startupTab.servicesThatStartAutomatically", { length: groups.services.length })}
+        right={<GlassTooltip text={tr("ui.pages_boost_startupTab.thirdPartyServicesOnlyThey")} />}
       >
         {groups.services.length === 0 ? (
-          <p className="text-t2">No third-party services start automatically.</p>
+          <p className="text-t2">{tr("ui.pages_boost_startupTab.noThirdPartyServicesStart")}</p>
         ) : (
-          <ul className="divide-y divide-white/[0.06]" aria-label="Automatic services">
+          <ul className="divide-y divide-white/[0.06]" aria-label={tr("ui.pages_boost_startupTab.automaticServices")}>
             {groups.services.map((i) =>
               row(
                 i,
                 <label className="flex items-center gap-2 text-[13px] text-t2">
-                  Delay
-                  <GlassToggle label={`Delay ${i.display}`} checked={i.delayed === true} loading={busy === key(i)} disabled={!view.core || busy !== null} onChange={(v) => delay(i, v)} />
+                  {tr("ui.pages_boost_startupTab.delay")}
+                  <GlassToggle label={tr("ui.pages_boost_startupTab.delay2", { display: i.display })} checked={i.delayed === true} loading={busy === key(i)} disabled={!view.core || busy !== null} onChange={(v) => delay(i, v)} />
                 </label>,
               ),
             )}
@@ -171,29 +171,29 @@ export function StartupTab() {
       </Panel>
 
       {groups.viewOnly.length > 0 && (
-        <Panel title="View only" right={<GlassTooltip text="Run-once entries run a single time and remove themselves. Store apps' startup is changed in Settings → Apps → Startup." />}>
-          <ul className="divide-y divide-white/[0.06]" aria-label="View-only startup items">
-            {groups.viewOnly.map((i) => row(i, <span className="w-[52px] text-right text-[12px] text-t2">{i.enabled ? "On" : "Off"}</span>))}
+        <Panel title={tr("ui.pages_boost_startupTab.viewOnly")} right={<GlassTooltip text={tr("ui.pages_boost_startupTab.runOnceEntriesRunA")} />}>
+          <ul className="divide-y divide-white/[0.06]" aria-label={tr("ui.pages_boost_startupTab.viewOnlyStartupItems")}>
+            {groups.viewOnly.map((i) => row(i, <span className="w-[52px] text-right text-[12px] text-t2">{i.enabled ? tr("ui.pages_boost_startupTab.on") : tr("ui.pages_boost_startupTab.off")}</span>))}
           </ul>
-          <p className="mt-3 text-[13px] text-t2">Store apps: open Settings → Apps → Startup to turn them off.</p>
+          <p className="mt-3 text-[13px] text-t2">{tr("ui.pages_boost_startupTab.storeAppsOpenSettingsApps")}</p>
         </Panel>
       )}
 
-      <GlassModal open={info !== null} onClose={() => setInfo(null)} title={info?.display ?? ""} footer={<GlassButton onClick={() => setInfo(null)}>Close</GlassButton>}>
+      <GlassModal open={info !== null} onClose={() => setInfo(null)} title={info?.display ?? ""} footer={<GlassButton onClick={() => setInfo(null)}>{tr("ui.pages_boost_startupTab.close")}</GlassButton>}>
         {info && (
           <div className="space-y-3 text-[13px]">
-            <p className="text-t1">{kb[fileName(info.exe)]?.desc ?? "Not in OTX.GNG's offline knowledge file. Check the publisher and the path before turning it off."}</p>
+            <p className="text-t1">{kb[fileName(info.exe)]?.desc ?? tr("ui.pages_boost_startupTab.notInOtxGngS")}</p>
             <dl className="grid grid-cols-[110px_1fr] gap-x-3 gap-y-1.5">
-              <dt className="text-t2">Publisher</dt>
-              <dd className="text-t1">{info.signer ? `${info.signer} (signed)` : (publisher(info) ?? "Unknown (no signature found)")}</dd>
-              <dt className="text-t2">Starts from</dt>
+              <dt className="text-t2">{tr("ui.pages_boost_startupTab.publisher")}</dt>
+              <dd className="text-t1">{info.signer ? tr("ui.pages_boost_startupTab.signed", { signer: info.signer }) : (publisher(info) ?? tr("ui.pages_boost_startupTab.unknownNoSignatureFound"))}</dd>
+              <dt className="text-t2">{tr("ui.pages_boost_startupTab.startsFrom")}</dt>
               <dd className="text-t1">{LOCATION[info.location]}</dd>
-              <dt className="text-t2">Command</dt>
+              <dt className="text-t2">{tr("ui.pages_boost_startupTab.command")}</dt>
               <dd className="num break-all text-t1">{info.command || "—"}</dd>
             </dl>
             {info.exe && (
               <a className="inline-flex items-center gap-1 text-t2 underline underline-offset-2 hover:text-t1" href={`https://www.bing.com/search?q=${encodeURIComponent(fileName(info.exe))}`} target="_blank" rel="noreferrer noopener">
-                Search the web for {fileName(info.exe)} <ExternalLink size={12} aria-hidden />
+                {tr("ui.pages_boost_startupTab.searchTheWebFor")}{" "}{fileName(info.exe)} <ExternalLink size={12} aria-hidden />
               </a>
             )}
           </div>

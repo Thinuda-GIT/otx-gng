@@ -1,4 +1,6 @@
 /** Ctrl+K command palette: jump to any page or run a quick action. */
+import { tr } from "../i18n";
+import "../i18n/ui/shell_commandPalette";
 import { AnimatePresence, motion } from "motion/react";
 import { CornerDownLeft, Eraser, Gauge, Rocket, RotateCcw, Search, Sparkles, Wifi } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
@@ -108,7 +110,7 @@ export function CommandPalette() {
           <motion.div
             role="dialog"
             aria-modal="true"
-            aria-label="Command palette"
+            aria-label={tr("ui.shell_commandPalette.commandPalette")}
             className="glass glass--thick relative h-fit w-[620px] max-w-[90%] overflow-hidden"
             style={{ ["--radius" as string]: "22px" }}
             initial={{ y: -16, scale: 0.97 }}
@@ -130,7 +132,7 @@ export function CommandPalette() {
                 aria-activedescendant={results[idx] ? `cmd-${results[idx]!.id}` : undefined}
                 className="h-14 flex-1 bg-transparent text-base text-t1 outline-none placeholder:text-t3"
               />
-              <span className="kbd">Esc</span>
+              <span className="kbd">{tr("ui.shell_commandPalette.esc")}</span>
             </div>
             <ul id="palette-list" role="listbox" className="max-h-[360px] overflow-y-auto p-2">
               {results.length === 0 && <li className="p-4 text-t2">{t("palette.empty")}</li>}

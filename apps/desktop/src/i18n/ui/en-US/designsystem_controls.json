@@ -1,0 +1,9 @@
+{
+  "moreInfo": "More info",
+  "tier0Local": "Tier 0 · Local",
+  "runsEntirelyOnYourPc": "Runs entirely on your PC. Costs nothing to operate.",
+  "tier1CommunityLists": "Tier 1 · Community lists",
+  "usesSignedStaticListsPublished": "Uses signed static lists published on GitHub; tested from your PC.",
+  "tier2NeedsARelay": "Tier 2 · Needs a relay",
+  "needsACommunityRunOtx": "Needs a community-run OTX Relay. Optional."
+}

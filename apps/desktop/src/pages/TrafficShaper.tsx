@@ -1,3 +1,5 @@
+import { tr } from "../i18n";
+import "../i18n/ui/pages_trafficShaper";
 import { LifeBuoy, Plus, ShieldCheck, Trash2 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { backend } from "../backend";
@@ -37,7 +39,7 @@ const SHAPER_TEMPLATES: Record<
   { text: string; rules: ShaperRule[] }
 > = {
   esports: {
-    text: "Strictest: cloud sync is blocked and launcher uploads are limited while Focus mode is on (launchers are left alone while a game runs).",
+    text: tr("ui.pages_trafficShaper.strictestCloudSyncIsBlocked"),
     rules: [
       rule("OneDrive.exe", "block"),
       rule("Dropbox.exe", "block"),
@@ -47,7 +49,7 @@ const SHAPER_TEMPLATES: Record<
     ],
   },
   streaming: {
-    text: "Keeps upload room for your stream: cloud sync uploads are limited. Streaming apps such as OBS are never limited.",
+    text: tr("ui.pages_trafficShaper.keepsUploadRoomForYour"),
     rules: [
       rule("OneDrive.exe", "limit", 1000),
       rule("Dropbox.exe", "limit", 1000),
@@ -55,7 +57,7 @@ const SHAPER_TEMPLATES: Record<
     ],
   },
   downloads: {
-    text: "Lightest: launchers are left alone so downloads continue; only cloud sync uploads are limited.",
+    text: tr("ui.pages_trafficShaper.lightestLaunchersAreLeftAlone"),
     rules: [
       rule("OneDrive.exe", "limit", 2000),
       rule("Dropbox.exe", "limit", 2000),
@@ -124,12 +126,12 @@ export function TrafficShaper() {
   return (
     <div>
       <PageHeader
-        title="Traffic Shaper"
-        subtitle="Keep your connection for the game. Blocking uses Windows Firewall rules; limits use Windows Policy-based QoS. No driver is needed."
+        title={tr("ui.pages_trafficShaper.trafficShaper")}
+        subtitle={tr("ui.pages_trafficShaper.keepYourConnectionForThe")}
         tier={0}
         actions={
           <GlassButton kind="destructive" icon={<LifeBuoy size={16} />} onClick={() => void restoreInternet().then(() => setFocusState(false))}>
-            Restore normal internet
+            {tr("ui.pages_trafficShaper.restoreNormalInternet")}
           </GlassButton>
         }
       />
@@ -138,26 +140,23 @@ export function TrafficShaper() {
         <Glass className={`p-6 ${focus ? "edge-pulse" : ""}`} variant={focus ? "tinted" : "regular"} tint="30 242 160" style={{ ["--hud" as string]: "var(--rgb-green)" }}>
           <div className="flex items-start justify-between gap-4">
             <div>
-              <h2 className="font-head text-3xl font-bold">Focus mode</h2>
+              <h2 className="font-head text-3xl font-bold">{tr("ui.pages_trafficShaper.focusMode")}</h2>
               <p className="mt-1 text-t2">
-                Applies the rules on the right: blocks and upload limits for the
-                apps you chose. The game, its launcher while it runs,
-                anti-cheat, voice chat, streaming apps and Windows networking
-                are never blocked or limited.
+                {tr("ui.pages_trafficShaper.appliesTheRulesOnThe")}
               </p>
             </div>
-            <GlassToggle label="Focus mode" checked={focus} loading={busy} onChange={(v) => void toggleFocus(v)} />
+            <GlassToggle label={tr("ui.pages_trafficShaper.focusMode")} checked={focus} loading={busy} onChange={(v) => void toggleFocus(v)} />
           </div>
           <div className="mt-5">
-            <div className="mb-2 text-[13px] text-t2">Template</div>
+            <div className="mb-2 text-[13px] text-t2">{tr("ui.pages_trafficShaper.template")}</div>
             <GlassSegmented<Template>
-              label="Focus template"
+              label={tr("ui.pages_trafficShaper.focusTemplate")}
               value={template}
               onChange={setTemplate}
               options={[
-                { value: "esports", label: "Esports" },
-                { value: "streaming", label: "Streaming" },
-                { value: "downloads", label: "Downloads-friendly" },
+                { value: "esports", label: tr("ui.pages_trafficShaper.esports") },
+                { value: "streaming", label: tr("ui.pages_trafficShaper.streaming") },
+                { value: "downloads", label: tr("ui.pages_trafficShaper.downloadsFriendly") },
               ]}
             />
             <p className="mt-2 text-[13px] text-t2">
@@ -168,25 +167,20 @@ export function TrafficShaper() {
               className="mt-2"
               onClick={() => void applyTemplate()}
             >
-              Use this template
+              {tr("ui.pages_trafficShaper.useThisTemplate")}
             </GlassButton>
           </div>
           <div className="mt-5 rounded-[14px] bg-white/[0.04] p-4 text-[13px] text-t2">
             <div className="mb-1 flex items-center gap-2 font-medium text-t1">
-              <ShieldCheck size={15} aria-hidden /> Safety
+              <ShieldCheck size={15} aria-hidden />{" "}{tr("ui.pages_trafficShaper.safety")}
             </div>
-            DNS, DHCP, time sync, Windows security services and anti-cheat are
-            never blocked, and svchost.exe is never blocked as a whole. A rule
-            for the game you're playing, or for a launcher while a game runs, is
-            paused until the game closes. Focus mode rules stay, also across
-            restarts, until you turn Focus mode off, press Restore normal internet
-            or use Revert everything.
+            {tr("ui.pages_trafficShaper.dnsDhcpTimeSyncWindows")}
           </div>
         </Glass>
 
         <Panel
-          title="Rules"
-          help="What Focus mode blocks or limits. Each rule is checked against the safeguards; a rule that can't apply says why."
+          title={tr("ui.pages_trafficShaper.rules")}
+          help={tr("ui.pages_trafficShaper.whatFocusModeBlocksOr")}
           right={
             <GlassButton
               size="sm"
@@ -203,7 +197,7 @@ export function TrafficShaper() {
                 })
               }
             >
-              Add rule
+              {tr("ui.pages_trafficShaper.addRule")}
             </GlassButton>
           }
         >
@@ -225,44 +219,44 @@ export function TrafficShaper() {
                       {r.action}
                     </GlassBadge>
                     {r.essential && (
-                      <GlassBadge tone="info">Essential</GlassBadge>
+                      <GlassBadge tone="info">{tr("ui.pages_trafficShaper.essential")}</GlassBadge>
                     )}
                     {r.action === "limit" && (
-                      <GlassBadge tone="warn">Experimental</GlassBadge>
+                      <GlassBadge tone="warn">{tr("ui.pages_trafficShaper.experimental")}</GlassBadge>
                     )}
                     {r.action !== "allow" && checks[i]?.kind === "never" && (
-                      <GlassBadge tone="danger">Never shaped</GlassBadge>
+                      <GlassBadge tone="danger">{tr("ui.pages_trafficShaper.neverShaped")}</GlassBadge>
                     )}
                     {r.action !== "allow" &&
                       checks[i]?.kind === "suspended" && (
                         <GlassBadge tone="neutral">
-                          Paused while you play
+                          {tr("ui.pages_trafficShaper.pausedWhileYouPlay")}
                         </GlassBadge>
                       )}
                   </div>
                   <div className="mt-0.5 text-[13px] text-t2">
                     {r.action === "limit" &&
-                      `Upload ≤ ${r.upKbps ?? 1000} kbps (Windows Policy-based QoS; if Windows ignores the policy, nothing is limited)`}
+                      tr("ui.pages_trafficShaper.uploadKbpsWindowsPolicyBased", { upKbps1000: r.upKbps ?? 1000 })}
                     {r.action === "block" &&
-                      "Blocked by a Windows Firewall rule (group OTX.GNG)"}
-                    {r.action === "allow" && "Full network (no rule is needed)"}
+                      tr("ui.pages_trafficShaper.blockedByAWindowsFirewall")}
+                    {r.action === "allow" && tr("ui.pages_trafficShaper.fullNetworkNoRuleIs")}
                   </div>
                   {r.action !== "allow" &&
                     checks[i] &&
                     checks[i].kind !== "allowed" && (
                       <div className="mt-0.5 text-[13px] text-warn">
                         {checks[i].kind === "never"
-                          ? "This rule is skipped: "
-                          : "Not applied right now: "}
+                          ? tr("ui.pages_trafficShaper.thisRuleIsSkipped")
+                          : tr("ui.pages_trafficShaper.notAppliedRightNow")}
                         {checks[i].why}.
                       </div>
                     )}
                 </div>
                 <GlassButton size="sm" kind="ghost" onClick={() => setEdit(r)}>
-                  Edit
+                  {tr("ui.pages_trafficShaper.edit")}
                 </GlassButton>
                 {!r.essential && (
-                  <button type="button" aria-label={`Delete rule for ${r.app}`} className="inline-flex h-8 w-8 items-center justify-center rounded-full text-t2 hover:bg-white/10 hover:text-t1" onClick={() => void backend.deleteRule(r.id).then(load)}>
+                  <button type="button" aria-label={tr("ui.pages_trafficShaper.deleteRuleFor", { app: r.app })} className="inline-flex h-8 w-8 items-center justify-center rounded-full text-t2 hover:bg-white/10 hover:text-t1" onClick={() => void backend.deleteRule(r.id).then(load)}>
                     <Trash2 size={15} aria-hidden />
                   </button>
                 )}
@@ -270,9 +264,7 @@ export function TrafficShaper() {
             ))}
           </ul>
           <p className="mt-4 text-[13px] text-t2">
-            Without a driver, Windows can only limit what an app sends (upload).
-            Download limits are Not available: they need a packet driver, and
-            OTX.GNG never installs drivers.
+            {tr("ui.pages_trafficShaper.withoutADriverWindowsCan")}
           </p>
         </Panel>
       </div>
@@ -280,10 +272,10 @@ export function TrafficShaper() {
       <GlassModal
         open={edit !== null}
         onClose={() => setEdit(null)}
-        title={edit?.app ? `Rule for ${edit.app}` : "New rule"}
+        title={edit?.app ? tr("ui.pages_trafficShaper.ruleFor", { app: edit.app }) : tr("ui.pages_trafficShaper.newRule")}
         footer={
           <>
-            <GlassButton onClick={() => setEdit(null)}>Cancel</GlassButton>
+            <GlassButton onClick={() => setEdit(null)}>{tr("ui.pages_trafficShaper.cancel")}</GlassButton>
             <GlassButton
               kind="primary"
               disabled={
@@ -299,41 +291,38 @@ export function TrafficShaper() {
                 });
               }}
             >
-              Save
+              {tr("ui.pages_trafficShaper.save")}
             </GlassButton>
           </>
         }
       >
         {edit && (
           <div>
-            <Row label="App (exe name)">
-              <input className="otx-input num w-60" value={edit.app} onChange={(e) => setEdit({ ...edit, app: e.target.value })} aria-label="App exe name" placeholder="example.exe" />
+            <Row label={tr("ui.pages_trafficShaper.appExeName")}>
+              <input className="otx-input num w-60" value={edit.app} onChange={(e) => setEdit({ ...edit, app: e.target.value })} aria-label={tr("ui.pages_trafficShaper.appExeName2")} placeholder="example.exe" />
             </Row>
-            <Row label="Action">
-              <GlassSegmented<RuleAction> label="Rule action" size="sm" value={edit.action} onChange={(v) => setEdit({ ...edit, action: v })} options={[{ value: "allow", label: "Allow" }, { value: "limit", label: "Limit" }, { value: "block", label: "Block" }]} />
+            <Row label={tr("ui.pages_trafficShaper.action")}>
+              <GlassSegmented<RuleAction> label={tr("ui.pages_trafficShaper.ruleAction")} size="sm" value={edit.action} onChange={(v) => setEdit({ ...edit, action: v })} options={[{ value: "allow", label: tr("ui.pages_trafficShaper.allow") }, { value: "limit", label: tr("ui.pages_trafficShaper.limit") }, { value: "block", label: tr("ui.pages_trafficShaper.block") }]} />
             </Row>
             {edit.action === "limit" && (
               <>
-                <Row label="Upload limit (kbps)">
-                  <input className="otx-input num w-32" type="number" min={64} value={edit.upKbps ?? 0} onChange={(e) => setEdit({ ...edit, upKbps: Math.max(0, Number(e.target.value)) })} aria-label="Upload limit" />
+                <Row label={tr("ui.pages_trafficShaper.uploadLimitKbps")}>
+                  <input className="otx-input num w-32" type="number" min={64} value={edit.upKbps ?? 0} onChange={(e) => setEdit({ ...edit, upKbps: Math.max(0, Number(e.target.value)) })} aria-label={tr("ui.pages_trafficShaper.uploadLimit")} />
                 </Row>
               </>
             )}
             {edit.action !== "allow" && editCheck?.kind === "never" && (
               <p className="mt-3 text-[13px] text-warn">
-                {edit.app} is never blocked or limited: {editCheck.why}.
+                {edit.app}{" "}{tr("ui.pages_trafficShaper.isNeverBlockedOrLimited")}{" "}{editCheck.why}.
               </p>
             )}
             {edit.action !== "allow" && editCheck?.kind === "suspended" && (
               <p className="mt-3 text-[13px] text-t2">
-                While a game runs, this rule waits: {editCheck.why}.
+                {tr("ui.pages_trafficShaper.whileAGameRunsThis")}{" "}{editCheck.why}.
               </p>
             )}
             <p className="mt-3 text-[13px] text-t2">
-              Download limits and DSCP priority are Not available in this
-              version. Download limits need a packet driver, which OTX.GNG never
-              installs. DSCP priority marks packets, but it only helps if your
-              router honours DSCP, and most home routers don't.
+              {tr("ui.pages_trafficShaper.downloadLimitsAndDscpPriority")}
             </p>
           </div>
         )}

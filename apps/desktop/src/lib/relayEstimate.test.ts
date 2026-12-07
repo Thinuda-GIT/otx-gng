@@ -51,6 +51,10 @@ describe("relay probe and client IDs (Step 15)", () => {
     expect(probeText("refused", null)).toMatch(/private or reserved/);
     expect(probeText("rateLimited", null)).toMatch(/one probe a second/);
     expect(probeText("noReply", null)).toMatch(/client ID and token/);
+    expect(probeText("noReply", null)).toMatch(/clock/);
+    // The relay can't ping where it runs: never blamed on the game server.
+    expect(probeText("unavailable", null)).toMatch(/says nothing about the game server/);
+    expect(probeText("badRequest", null)).toMatch(/rejected/);
   });
   it("accepts only hex client IDs", async () => {
     const { isValidClientId } = await import("../pages/CommunityServers");

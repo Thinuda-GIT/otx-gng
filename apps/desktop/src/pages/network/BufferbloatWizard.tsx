@@ -1,6 +1,8 @@
 // Bufferbloat Wizard (Step 11.2): wired or Wi-Fi → test → grade on the spec scale → router guide
 // when poor → re-test and compare. On the PC side, the apps that uploaded during the test.
 
+import { tr } from "../../i18n";
+import "../../i18n/ui/pages_network_bufferbloatWizard";
 import { Play, RotateCcw, Router } from "lucide-react";
 import { useEffect, useState } from "react";
 import { backend } from "../../backend";
@@ -65,14 +67,14 @@ export function BufferbloatWizard() {
 
   return (
     <div className="grid grid-cols-1 gap-5 xl:grid-cols-2">
-      <Panel title="1. Test your connection">
+      <Panel title={tr("ui.pages_network_bufferbloatWizard.n1TestYourConnection")}>
         <p className="mb-3 text-[13px] text-t2">
-          Connection: <span className="text-t1">{link ?? "checking…"}</span>
+          {tr("ui.pages_network_bufferbloatWizard.connection")}{" "}<span className="text-t1">{link ?? tr("ui.pages_network_bufferbloatWizard.checking")}</span>
           {link === "Wi-Fi" &&
-            " — Wi-Fi adds its own delay and drops; a cable gives the cleanest result."}
+            tr("ui.pages_network_bufferbloatWizard.wiFiAddsItsOwn")}
         </p>
         <label className="mb-1 block text-[13px] text-t2" htmlFor="qt-target">
-          Target
+          {tr("ui.pages_network_bufferbloatWizard.target")}
         </label>
         <input
           id="qt-target"
@@ -81,10 +83,7 @@ export function BufferbloatWizard() {
           onChange={(e) => setTarget(e.target.value)}
         />
         <p className="mb-4 text-[13px] text-t2">
-          Measures ping while idle, then while downloading about 25 MB and
-          uploading about 10 MB from Cloudflare's public speed-test servers (35
-          MB in total). Ping uses ICMP, or TCP connects when the target ignores
-          ICMP. "auto" uses the running game's server when one is detected.
+          {tr("ui.pages_network_bufferbloatWizard.measuresPingWhileIdleThen")}
         </p>
         <div className="flex flex-wrap gap-2">
           <GlassButton
@@ -93,7 +92,7 @@ export function BufferbloatWizard() {
             loading={pct !== null}
             onClick={() => void run(false)}
           >
-            Start test
+            {tr("ui.pages_network_bufferbloatWizard.startTest")}
           </GlassButton>
           {res && (
             <GlassButton
@@ -101,7 +100,7 @@ export function BufferbloatWizard() {
               disabled={pct !== null}
               onClick={() => void run(true)}
             >
-              Re-test and compare
+              {tr("ui.pages_network_bufferbloatWizard.reTestAndCompare")}
             </GlassButton>
           )}
         </div>
@@ -109,7 +108,7 @@ export function BufferbloatWizard() {
           <div
             className="otx-progress mt-4"
             role="progressbar"
-            aria-label="Test progress"
+            aria-label={tr("ui.pages_network_bufferbloatWizard.testProgress")}
             aria-valuenow={pct}
             aria-valuemin={0}
             aria-valuemax={100}
@@ -119,11 +118,11 @@ export function BufferbloatWizard() {
         )}
         <div className="mt-5">
           <div className="mb-2 text-[13px] text-t2">
-            Grade = latency added while the line is busy
+            {tr("ui.pages_network_bufferbloatWizard.gradeLatencyAddedWhileThe")}
           </div>
           <ul
             className="grid grid-cols-3 gap-2 text-[13px]"
-            aria-label="Bufferbloat grade scale"
+            aria-label={tr("ui.pages_network_bufferbloatWizard.bufferbloatGradeScale")}
           >
             {GRADE_SCALE.map((g) => (
               <li
@@ -138,41 +137,41 @@ export function BufferbloatWizard() {
         </div>
       </Panel>
 
-      <Panel title="2. Results">
+      <Panel title={tr("ui.pages_network_bufferbloatWizard.n2Results")}>
         {!res || !b ? (
-          <p className="text-t2">No results yet.</p>
+          <p className="text-t2">{tr("ui.pages_network_bufferbloatWizard.noResultsYet")}</p>
         ) : (
           <div className="space-y-5">
             <div className="grid grid-cols-3 gap-4">
               <Stat
-                label="Ping"
+                label={tr("ui.pages_network_bufferbloatWizard.ping")}
                 value={ms(res.pingMs)}
                 sub={`${res.method} probe`}
                 color="var(--accent-cyan)"
               />
-              <Stat label="Jitter" value={`${res.jitterMs.toFixed(1)} ms`} />
-              <Stat label="Loss" value={`${res.lossPct.toFixed(1)}%`} />
+              <Stat label={tr("ui.pages_network_bufferbloatWizard.jitter")} value={`${res.jitterMs.toFixed(1)} ms`} />
+              <Stat label={tr("ui.pages_network_bufferbloatWizard.loss")} value={`${res.lossPct.toFixed(1)}%`} />
             </div>
             <div>
               <div className="mb-2 flex items-center gap-2">
-                <span className="font-medium text-t1">Bufferbloat</span>
+                <span className="font-medium text-t1">{tr("ui.pages_network_bufferbloatWizard.bufferbloat")}</span>
                 {b.grade ? (
                   <GlassBadge tone={gradeTone(b.grade)}>
-                    Grade {b.grade}
+                    {tr("ui.pages_network_bufferbloatWizard.grade")}{" "}{b.grade}
                   </GlassBadge>
                 ) : (
-                  <GlassBadge tone="neutral">Load test unavailable</GlassBadge>
+                  <GlassBadge tone="neutral">{tr("ui.pages_network_bufferbloatWizard.loadTestUnavailable")}</GlassBadge>
                 )}
               </div>
               <div className="grid grid-cols-3 gap-4">
-                <Stat label="Idle" value={ms(res.idleMs)} />
+                <Stat label={tr("ui.pages_network_bufferbloatWizard.idle")} value={ms(res.idleMs)} />
                 <Stat
-                  label="While downloading"
+                  label={tr("ui.pages_network_bufferbloatWizard.whileDownloading")}
                   value={ms(res.loadedDownMs)}
                   sub={plus(b.downMs)}
                 />
                 <Stat
-                  label="While uploading"
+                  label={tr("ui.pages_network_bufferbloatWizard.whileUploading")}
                   value={ms(res.loadedUpMs)}
                   sub={plus(b.upMs)}
                   color="var(--accent-amber)"
@@ -180,10 +179,9 @@ export function BufferbloatWizard() {
               </div>
               {(res.downMbps || res.upMbps) && (
                 <p className="mt-2 text-[13px] text-t2">
-                  Measured during the test: about{" "}
-                  {res.downMbps?.toFixed(0) ?? "-"} Mbps down,{" "}
-                  {res.upMbps?.toFixed(1) ?? "-"} Mbps up (a short test; a full
-                  speed test is more accurate).
+                  {tr("ui.pages_network_bufferbloatWizard.measuredDuringTheTestAbout")}{" "}
+                  {res.downMbps?.toFixed(0) ?? "-"}{" "}{tr("ui.pages_network_bufferbloatWizard.mbpsDown")}{" "}
+                  {res.upMbps?.toFixed(1) ?? "-"}{" "}{tr("ui.pages_network_bufferbloatWizard.mbpsUpAShortTest")}
                 </p>
               )}
             </div>
@@ -198,11 +196,10 @@ export function BufferbloatWizard() {
             {uploaders.length > 0 && (
               <div>
                 <div className="mb-1 font-medium text-t1">
-                  Other apps uploading during the test
+                  {tr("ui.pages_network_bufferbloatWizard.otherAppsUploadingDuringThe")}
                 </div>
                 <p className="mb-2 text-[13px] text-t2">
-                  They fill the same queue as your game. Focus mode can block
-                  them, or limit their upload (Experimental), while you play.
+                  {tr("ui.pages_network_bufferbloatWizard.theyFillTheSameQueue")}
                 </p>
                 <ul className="space-y-1 text-[13px]">
                   {uploaders.map((u) => (
@@ -219,12 +216,12 @@ export function BufferbloatWizard() {
                   className="mt-2"
                   onClick={() => go("shaper")}
                 >
-                  Open Traffic Shaper
+                  {tr("ui.pages_network_bufferbloatWizard.openTrafficShaper")}
                 </GlassButton>
               </div>
             )}
             <p className="text-[13px] text-t2">
-              Data used: {res.dataUsedMB} MB.
+              {tr("ui.pages_network_bufferbloatWizard.dataUsed")}{" "}{res.dataUsedMB}{" "}{tr("ui.pages_network_bufferbloatWizard.mb")}
             </p>
           </div>
         )}
@@ -232,17 +229,14 @@ export function BufferbloatWizard() {
 
       {b?.grade && res && (
         <Panel
-          title={isPoor(b.grade) ? "3. Fix it on your router" : "3. Looks good"}
+          title={isPoor(b.grade) ? tr("ui.pages_network_bufferbloatWizard.n3FixItOnYour") : tr("ui.pages_network_bufferbloatWizard.n3LooksGood")}
           className="xl:col-span-2"
         >
           {isPoor(b.grade) ? (
             <div className="space-y-3">
               <p className="text-[13px] text-t2">
                 <Router size={14} className="mr-1 inline" aria-hidden />
-                Bufferbloat happens in your router or modem when the line is
-                full: packets wait in a long queue. OTX.GNG can't change that
-                queue from this PC. Your router can, with a feature usually
-                called SQM:
+                {tr("ui.pages_network_bufferbloatWizard.bufferbloatHappensInYourRouter")}
               </p>
               <ol className="list-decimal space-y-2 pl-5 text-[13px] text-t1">
                 {routerGuide(res).map((step) => (
@@ -250,15 +244,14 @@ export function BufferbloatWizard() {
                 ))}
               </ol>
               <p className="text-[13px] text-t2">
-                On this PC, Focus mode can stop other apps from filling the line
-                while you play. Then press "Re-test and compare".
+                {tr("ui.pages_network_bufferbloatWizard.onThisPcFocusMode")}
               </p>
             </div>
           ) : (
             <p className="text-[13px] text-t2">
               {b.grade === "B"
-                ? `Your ping rises by about ${Math.round(b.worstMs)} ms when the line is busy (grade B). That's usually fine for games; SQM on the router could still bring it closer to zero.`
-                : `Your ping barely rises when the line is busy (grade ${b.grade}). Nothing to fix on the router for this.`}
+                ? tr("ui.pages_network_bufferbloatWizard.yourPingRisesByAbout", { worstMs: Math.round(b.worstMs) })
+                : tr("ui.pages_network_bufferbloatWizard.yourPingBarelyRisesWhen", { grade: b.grade })}
             </p>
           )}
         </Panel>

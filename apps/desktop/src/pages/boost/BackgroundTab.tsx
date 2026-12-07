@@ -1,6 +1,8 @@
 /** PC Boost → Background apps & services (MASTER_PROMPT 8.5): what Game Mode calms, closes
  *  or keeps untouched, and which curated services it pauses. Everything here only acts during
  *  a Game Mode session and is undone when it ends. */
+import { tr } from "../../i18n";
+import "../../i18n/ui/pages_boost_backgroundTab";
 import { ExternalLink, Plus } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { backend } from "../../backend";
@@ -97,8 +99,8 @@ export function BackgroundTab() {
       s.set("keepUntouched", next.keep);
       void backend
         .setKeepUntouched(next.keep)
-        .then((stored) => !stored && toast({ tone: "info", title: "Saved in OTX.GNG", body: "The Core service isn't running; it gets the list at the next Game Mode session." }))
-        .catch((e: unknown) => toast({ tone: "error", title: "Couldn't save the list", body: String(e) }));
+        .then((stored) => !stored && toast({ tone: "info", title: tr("ui.pages_boost_backgroundTab.savedInOtxGng"), body: tr("ui.pages_boost_backgroundTab.theCoreServiceIsnT") }))
+        .catch((e: unknown) => toast({ tone: "error", title: tr("ui.pages_boost_backgroundTab.couldnTSaveTheList"), body: String(e) }));
     }
   };
 
@@ -111,7 +113,7 @@ export function BackgroundTab() {
   const addApp = () => {
     const exe = add.trim();
     if (!EXE_RE.test(exe)) {
-      toast({ tone: "error", title: "Type a program name", body: "For example Spotify.exe" });
+      toast({ tone: "error", title: tr("ui.pages_boost_backgroundTab.typeAProgramName"), body: tr("ui.pages_boost_backgroundTab.forExampleSpotifyExe") });
       return;
     }
     apply(exe, "calm");
@@ -123,15 +125,14 @@ export function BackgroundTab() {
   return (
     <div className="space-y-5">
       <p className="text-[13px] text-t2">
-        What Game Mode does to other apps while you play. Nothing here runs outside a Game Mode session. When it ends, calmed apps and paused services are
-        put back; closed apps reopen only if you ticked Reopen after. Protected apps are never touched, whatever you pick.
+        {tr("ui.pages_boost_backgroundTab.whatGameModeDoesTo")}
       </p>
 
       <Panel
-        title="Apps during play"
-        right={<GlassTooltip text="Your choices apply to every game. A game's own profile can list different apps to calm. Keep untouched also stops the RAM cleaner and Usage Monitor's actions on that app." />}
+        title={tr("ui.pages_boost_backgroundTab.appsDuringPlay")}
+        right={<GlassTooltip text={tr("ui.pages_boost_backgroundTab.yourChoicesApplyToEvery")} />}
       >
-        <ul className="divide-y divide-white/[0.06]" aria-label="Apps during play">
+        <ul className="divide-y divide-white/[0.06]" aria-label={tr("ui.pages_boost_backgroundTab.appsDuringPlay")}>
           {rows.map((r) => {
             const rule = s.closeDuringPlay.find((c) => c.exe.toLowerCase() === r.exe.toLowerCase());
             const k = kb[r.exe.toLowerCase()];
@@ -140,30 +141,30 @@ export function BackgroundTab() {
                 <div className="min-w-0 flex-1">
                   <div className="flex flex-wrap items-center gap-2">
                     <span className="truncate font-medium text-t1">{k?.name ?? r.exe}</span>
-                    {r.running && <GlassBadge tone="info">Running</GlassBadge>}
+                    {r.running && <GlassBadge tone="info">{tr("ui.pages_boost_backgroundTab.running")}</GlassBadge>}
                   </div>
                   <div className="truncate text-[12px] text-t2">
-                    {r.exe} · {CATEGORY_LABEL[r.category] ?? "App"}
+                    {r.exe} · {CATEGORY_LABEL[r.category] ?? tr("ui.pages_boost_backgroundTab.app")}
                   </div>
                 </div>
                 {r.t === "close" && rule && (
                   <div className="flex items-center gap-4 text-[13px] text-t2">
-                    <label className="flex items-center gap-2" title="End it if it doesn't close within 10 seconds. Unsaved work in it is lost.">
+                    <label className="flex items-center gap-2" title={tr("ui.pages_boost_backgroundTab.endItIfItDoesn")}>
                       <input type="checkbox" className="otx-check" checked={rule.force} onChange={(e) => setRule(r.exe, "force", e.target.checked)} />
-                      Force
+                      {tr("ui.pages_boost_backgroundTab.force")}
                     </label>
                     <label className="flex items-center gap-2">
                       <input type="checkbox" className="otx-check" checked={rule.relaunch} onChange={(e) => setRule(r.exe, "relaunch", e.target.checked)} />
-                      Reopen after
+                      {tr("ui.pages_boost_backgroundTab.reopenAfter")}
                     </label>
                   </div>
                 )}
                 {r.t === "protected" ? (
                   <span className="w-[200px] text-right text-[13px] text-t2" title={TREATMENT_VIEW.protected.hint}>
-                    Protected — never touched
+                    {tr("ui.pages_boost_backgroundTab.protectedNeverTouched")}
                   </span>
                 ) : (
-                  <GlassSelect<Exclude<Treatment, "protected">> className="w-[200px]" label={`During play: ${r.exe}`} value={r.t} options={CHOICES} onChange={(v) => apply(r.exe, v)} />
+                  <GlassSelect<Exclude<Treatment, "protected">> className="w-[200px]" label={tr("ui.pages_boost_backgroundTab.duringPlay", { exe: r.exe })} value={r.t} options={CHOICES} onChange={(v) => apply(r.exe, v)} />
                 )}
               </li>
             );
@@ -177,55 +178,55 @@ export function BackgroundTab() {
           }}
         >
           <input
-            aria-label="Program name to add"
-            placeholder="Add an app, e.g. Spotify.exe"
+            aria-label={tr("ui.pages_boost_backgroundTab.programNameToAdd")}
+            placeholder={tr("ui.pages_boost_backgroundTab.addAnAppEG")}
             value={add}
             onChange={(e) => setAdd(e.target.value)}
             className="glass h-10 flex-1 rounded-[14px] bg-transparent px-4 text-sm text-t1 placeholder:text-t2"
           />
           <GlassButton type="submit" kind="secondary" icon={<Plus size={14} aria-hidden />}>
-            Add
+            {tr("ui.pages_boost_backgroundTab.add")}
           </GlassButton>
         </form>
         <p className="mt-3 text-[12px] text-t2">
-          Close during play asks the app to close, like clicking X, and waits 10 seconds. It is only ended if you tick Force. Defaults:{" "}
-          {DEFAULT_PROFILE.backgroundApps.join(", ")} are calmed.
+          {tr("ui.pages_boost_backgroundTab.closeDuringPlayAsksThe")}{" "}
+          {DEFAULT_PROFILE.backgroundApps.join(", ")}{" "}{tr("ui.pages_boost_backgroundTab.areCalmed")}
         </p>
       </Panel>
 
       <Panel
-        title="Pause services during play"
+        title={tr("ui.pages_boost_backgroundTab.pauseServicesDuringPlay")}
         right={
           <div className="flex items-center gap-2">
             <EvidenceBadge evidence="community" />
-            <GlassTooltip text="A short, checked list: the search indexer and known updaters, matched by service name and by the publisher who signed the program. Windows Update, security, network, audio, input, Xbox and anti-cheat services are never paused. Each one is started again when the session ends." />
+            <GlassTooltip text={tr("ui.pages_boost_backgroundTab.aShortCheckedListThe")} />
           </div>
         }
       >
-        <ul className="divide-y divide-white/[0.06]" aria-label="Services to pause">
+        <ul className="divide-y divide-white/[0.06]" aria-label={tr("ui.pages_boost_backgroundTab.servicesToPause")}>
           {services.map((v) => (
             <li key={v.name} className="flex items-center gap-4 py-2.5">
               <div className="min-w-0 flex-1">
                 <div className="flex items-center gap-2">
                   <span className="font-medium text-t1">{v.displayName}</span>
                   {!v.verified && (
-                    <GlassBadge tone="neutral" title="Name and signer taken from the publisher's documentation; not yet checked on a real PC.">
-                      Not yet checked on a PC
+                    <GlassBadge tone="neutral" title={tr("ui.pages_boost_backgroundTab.nameAndSignerTakenFrom")}>
+                      {tr("ui.pages_boost_backgroundTab.notYetCheckedOnA")}
                     </GlassBadge>
                   )}
                 </div>
                 <div className="text-[12px] text-t2">
                   {v.why}{" "}
                   <a className="inline-flex items-center gap-0.5 underline underline-offset-2 hover:text-t1" href={v.source} target="_blank" rel="noreferrer noopener">
-                    Source <ExternalLink size={11} aria-hidden />
+                    {tr("ui.pages_boost_backgroundTab.source")}{" "}<ExternalLink size={11} aria-hidden />
                   </a>
                 </div>
               </div>
-              <GlassToggle label={`Pause ${v.displayName} during play`} checked={s.pauseServices.includes(v.name)} onChange={(on) => toggleService(v.name, on)} />
+              <GlassToggle label={tr("ui.pages_boost_backgroundTab.pauseDuringPlay", { displayName: v.displayName })} checked={s.pauseServices.includes(v.name)} onChange={(on) => toggleService(v.name, on)} />
             </li>
           ))}
         </ul>
-        <p className="mt-3 text-[12px] text-t2">Off by default. Pausing an updater delays its updates until after you play; it does not turn them off.</p>
+        <p className="mt-3 text-[12px] text-t2">{tr("ui.pages_boost_backgroundTab.offByDefaultPausingAn")}</p>
       </Panel>
     </div>
   );

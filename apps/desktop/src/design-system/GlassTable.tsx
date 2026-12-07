@@ -1,5 +1,7 @@
 /** DataTable: virtualized (TanStack Virtual), sortable, filterable and keyboard-friendly
  *  (arrow keys, Home/End, Page Up/Down move between rows; Enter or Space selects). */
+import { tr } from "../i18n";
+import "../i18n/ui/designsystem_glassTable";
 import { useVirtualizer } from "@tanstack/react-virtual";
 import { ArrowDown, ArrowUp } from "lucide-react";
 import { useMemo, useRef, useState, type ReactNode } from "react";
@@ -118,7 +120,7 @@ export function GlassTable<T>({
       </div>
       <div ref={scroller} role="rowgroup" className="overflow-y-auto" style={{ height }}>
         <div style={{ height: v.getTotalSize(), position: "relative" }}>
-          {sorted.length === 0 && <div className="px-4 py-6 text-center text-t2">{filter ? "No rows match the filter." : "Nothing to show yet."}</div>}
+          {sorted.length === 0 && <div className="px-4 py-6 text-center text-t2">{filter ? tr("ui.designsystem_glassTable.noRowsMatchTheFilter") : tr("ui.designsystem_glassTable.nothingToShowYet")}</div>}
           {v.getVirtualItems().map((vi) => {
             const row = sorted[vi.index]!;
             const key = rowKey(row);

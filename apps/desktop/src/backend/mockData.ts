@@ -259,9 +259,9 @@ export const MOCK_TUNE: TuneFinding[] = [
 ];
 
 export const MOCK_COMMUNITY: CommunityEntry[] = [
-  { id: "dns-cloudflare", kind: "dns", name: "Cloudflare 1.1.1.1", address: "1.1.1.1, 1.0.0.1", region: "Cloudflare, Inc.", pingMs: null, favorite: true, signatureOk: true, source: "Bundled list v1" },
-  { id: "dns-google", kind: "dns", name: "Google Public DNS", address: "8.8.8.8, 8.8.4.4", region: "Google LLC", pingMs: null, favorite: false, signatureOk: true, source: "Bundled list v1" },
-  { id: "dns-quad9", kind: "dns", name: "Quad9", address: "9.9.9.9, 149.112.112.112", region: "Quad9 Foundation", pingMs: null, favorite: false, signatureOk: true, source: "Bundled list v1" },
-  { id: "relay-fra", kind: "relay", name: "Example relay: Frankfurt", address: "relay-fra.example.org:51888", region: "EU West", pingMs: null, favorite: false, signatureOk: true, source: "Your relay (example)" },
-  { id: "relay-sgp", kind: "relay", name: "Example relay: Singapore", address: "relay-sgp.example.org:51888", region: "Asia", pingMs: null, favorite: false, signatureOk: true, source: "Your relay (example)" },
+  { id: "dns-cloudflare", kind: "dns", name: "Cloudflare 1.1.1.1", address: "1.1.1.1, 1.0.0.1", region: "Cloudflare, Inc.", pingMs: null, favorite: true, signatureOk: true, source: "Bundled list v1", origin: "bundled", testable: false },
+  { id: "dns-google", kind: "dns", name: "Google Public DNS", address: "8.8.8.8, 8.8.4.4", region: "Google LLC", pingMs: null, favorite: false, signatureOk: true, source: "Bundled list v1", origin: "bundled", testable: false },
+  { id: "dns-quad9", kind: "dns", name: "Quad9", address: "9.9.9.9, 149.112.112.112", region: "Quad9 Foundation", pingMs: null, favorite: false, signatureOk: true, source: "Bundled list v1", origin: "bundled", testable: false },
+  { id: "relay-fra", kind: "relay", name: "Example relay: Frankfurt", address: "relay-fra.example.org:51888", region: "EU West", pingMs: null, favorite: false, signatureOk: true, source: "Your relay (example)", origin: "yours", testable: true },
+  { id: "relay-sgp", kind: "relay", name: "Example relay: Singapore", address: "relay-sgp.example.org:51888", region: "Asia", pingMs: null, favorite: false, signatureOk: true, source: "Your relay (example)", origin: "yours", testable: true },
 ];

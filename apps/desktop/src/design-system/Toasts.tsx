@@ -1,3 +1,5 @@
+import { tr } from "../i18n";
+import "../i18n/ui/designsystem_toasts";
 import { AnimatePresence, motion } from "motion/react";
 import { AlertTriangle, CheckCircle2, Info, X, XCircle } from "lucide-react";
 import { useUi } from "../store/ui";
@@ -31,7 +33,7 @@ export function Toasts() {
                 <div className="font-semibold text-t1">{t.title}</div>
                 {t.body && <div className="mt-0.5 text-[13px] text-t2">{t.body}</div>}
               </div>
-              <button type="button" aria-label="Dismiss" onClick={() => dismiss(t.id)} className="text-t2 hover:text-t1">
+              <button type="button" aria-label={tr("ui.designsystem_toasts.dismiss")} onClick={() => dismiss(t.id)} className="text-t2 hover:text-t1">
                 <X size={16} aria-hidden />
               </button>
             </motion.div>

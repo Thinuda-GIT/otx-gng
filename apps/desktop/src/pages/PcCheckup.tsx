@@ -1,5 +1,7 @@
 /** PC Checkup (Step 7): a read-only scan with plain findings. Every fix is shown before it runs,
  *  is journaled, and can be undone from "What OTX.GNG changed". Security items are read-only. */
+import { tr } from "../i18n";
+import "../i18n/ui/pages_pcCheckup";
 import { ExternalLink, Stethoscope, Wrench } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { backend } from "../backend";
@@ -18,10 +20,10 @@ const DEEP_SECONDS = 60;
 
 /** Appendix D: which games need what (shown with the security findings). */
 const GAME_REQUIREMENTS: { text: string; url: string }[] = [
-  { text: "Battlefield 6: Secure Boot", url: "https://www.ea.com/games/battlefield/battlefield-6/news/secure-boot-information" },
-  { text: "Call of Duty: Black Ops 7: TPM 2.0 and Secure Boot", url: "https://hothardware.com/news/cod-black-ops-7-battlefield-6-require-tpm-20-secure-boot" },
-  { text: "FACEIT: Secure Boot and TPM 2.0", url: "https://support.faceit.com/hc/en-us/articles/9394666828188" },
-  { text: "Riot Vanguard Pre-Check: Windows 11 25H2+, Secure Boot, TPM 2.0, VBS with Memory Integrity, IOMMU", url: "https://www.riotgames.com/en/news/vanguard-on-demand" },
+  { text: tr("ui.pages_pcCheckup.battlefield6SecureBoot"), url: "https://www.ea.com/games/battlefield/battlefield-6/news/secure-boot-information" },
+  { text: tr("ui.pages_pcCheckup.callOfDutyBlackOps"), url: "https://hothardware.com/news/cod-black-ops-7-battlefield-6-require-tpm-20-secure-boot" },
+  { text: tr("ui.pages_pcCheckup.faceitSecureBootAndTpm"), url: "https://support.faceit.com/hc/en-us/articles/9394666828188" },
+  { text: tr("ui.pages_pcCheckup.riotVanguardPreCheckWindows"), url: "https://www.riotgames.com/en/news/vanguard-on-demand" },
 ];
 
 type Filter = "attention" | "all";
@@ -45,7 +47,7 @@ export function PcCheckup() {
     try {
       setReport(await backend.runCheckup(deep, null));
     } catch (e) {
-      toast({ tone: "error", title: "The checkup didn't finish", body: String(e) });
+      toast({ tone: "error", title: tr("ui.pages_pcCheckup.theCheckupDidnTFinish"), body: String(e) });
     } finally {
       setScanning(null);
     }
@@ -91,17 +93,17 @@ export function PcCheckup() {
         const a = await backend.checkupRepair(r.id, dryRun);
         ok++;
         reboot ||= r.reboot && !dryRun;
-        if (dryRun) toast({ tone: "info", title: `Dry run: ${r.title}`, body: a.changes.join("\n") });
+        if (dryRun) toast({ tone: "info", title: tr("ui.pages_pcCheckup.dryRun", { title: r.title }), body: a.changes.join("\n") });
       } catch (e) {
-        toast({ tone: "error", title: `${r.title} didn't apply`, body: String(e) });
+        toast({ tone: "error", title: tr("ui.pages_pcCheckup.didnTApply", { title: r.title }), body: String(e) });
       }
     }
     setBusy(false);
     if (!dryRun && ok > 0) {
       toast({
         tone: "ok",
-        title: ok === 1 ? "Fixed 1 item" : `Fixed ${ok} items`,
-        body: `Undo any of them in Home → What OTX.GNG changed.${reboot ? " Restart the PC for the page file or boot change to take effect." : ""}`,
+        title: ok === 1 ? tr("ui.pages_pcCheckup.fixed1Item") : tr("ui.pages_pcCheckup.fixedItems", { ok: ok }),
+        body: tr("ui.pages_pcCheckup.undoAnyOfThemIn", { v: reboot ? " Restart the PC for the page file or boot change to take effect." : "" }),
       });
       await scan(false);
     }
@@ -111,14 +113,14 @@ export function PcCheckup() {
     const d = report?.facts.display.displays.find((x) => x.maxHz > x.hz);
     if (!d) return;
     if (dryRun) {
-      toast({ tone: "info", title: "Dry run: refresh rate", body: `${d.name}: ${d.hz} Hz → ${d.maxHz} Hz` });
+      toast({ tone: "info", title: tr("ui.pages_pcCheckup.dryRunRefreshRate"), body: tr("ui.pages_pcCheckup.hzHz", { name: d.name, hz: d.hz, maxHz: d.maxHz }) });
       return;
     }
     try {
       const prev = await backend.setDisplayRefresh(d.device, d.maxHz);
       setKeep({ device: d.device, prev, hz: d.maxHz, left: KEEP_SECONDS });
     } catch (e) {
-      toast({ tone: "error", title: "The refresh rate didn't change", body: String(e) });
+      toast({ tone: "error", title: tr("ui.pages_pcCheckup.theRefreshRateDidnT"), body: String(e) });
     }
   };
 
@@ -133,15 +135,15 @@ export function PcCheckup() {
   return (
     <div>
       <PageHeader
-        title="PC Checkup"
-        subtitle="A read-only scan. Nothing changes until you choose a fix, and every fix can be undone."
+        title={tr("ui.pages_pcCheckup.pcCheckup")}
+        subtitle={tr("ui.pages_pcCheckup.aReadOnlyScanNothing")}
         actions={
           <div className="flex flex-wrap gap-2">
             <GlassButton kind="primary" onClick={() => void scan(false)} disabled={scanning !== null || busy}>
-              {scanning === "quick" ? "Scanning…" : "Quick scan"}
+              {scanning === "quick" ? tr("ui.pages_pcCheckup.scanning") : tr("ui.pages_pcCheckup.quickScan")}
             </GlassButton>
             <GlassButton onClick={() => void scan(true)} disabled={scanning !== null || busy}>
-              {scanning === "deep" ? `Deep scan… ${deepLeft} s` : "Deep scan (about 1 min)"}
+              {scanning === "deep" ? tr("ui.pages_pcCheckup.deepScanS", { deepLeft: deepLeft }) : tr("ui.pages_pcCheckup.deepScanAbout1Min")}
             </GlassButton>
           </div>
         }
@@ -150,7 +152,7 @@ export function PcCheckup() {
       {!report && (
         <EmptyState
           icon={<Stethoscope size={28} aria-hidden />}
-          title={scanning ? "Scanning your PC…" : "No checkup yet"}
+          title={scanning ? tr("ui.pages_pcCheckup.scanningYourPc") : tr("ui.pages_pcCheckup.noCheckupYet")}
           action={
             !scanning && (
               <GlassButton kind="primary" onClick={() => void scan(false)}>
@@ -159,40 +161,39 @@ export function PcCheckup() {
             )
           }
         >
-          Checks power, display, memory, storage, drivers, leftovers from other tweak packs, security and network in a few seconds. The deep scan also
-          measures driver latency for 60 seconds (Experimental).
+          {tr("ui.pages_pcCheckup.checksPowerDisplayMemoryStorage")}
         </EmptyState>
       )}
 
       {report && counts && (
         <>
           <div className="mb-5 grid grid-cols-2 gap-4 lg:grid-cols-4">
-            <StatTile label="Problems" value={counts.problems} color="var(--danger)" />
-            <StatTile label="Can improve" value={counts.canImprove} color="var(--warn)" />
+            <StatTile label={tr("ui.pages_pcCheckup.problems")} value={counts.problems} color="var(--danger)" />
+            <StatTile label={tr("ui.pages_pcCheckup.canImprove")} value={counts.canImprove} color="var(--warn)" />
             <StatTile label="OK" value={counts.ok} color="var(--success)" />
-            <StatTile label="Unknown" value={counts.unknown} color="var(--text-2)" hint="Facts this PC didn't report (common on virtual machines)." />
+            <StatTile label={tr("ui.pages_pcCheckup.unknown")} value={counts.unknown} color="var(--text-2)" hint={tr("ui.pages_pcCheckup.factsThisPcDidnT")} />
           </div>
 
           <div className="mb-5 flex flex-wrap items-center gap-3">
             <span className="text-[13px] text-t2" role="status">
-              {report.deep ? "Deep scan" : "Quick scan"} {timeAgo(report.finishedUnix * 1000)}, took {(report.durationMs / 1000).toFixed(1)} s
+              {report.deep ? tr("ui.pages_pcCheckup.deepScan") : tr("ui.pages_pcCheckup.quickScan")} {timeAgo(report.finishedUnix * 1000)}{tr("ui.pages_pcCheckup.took")}{" "}{(report.durationMs / 1000).toFixed(1)} s
             </span>
             <span className="grow" />
             <GlassSegmented<Filter>
-              label="Show"
+              label={tr("ui.pages_pcCheckup.show")}
               size="sm"
               value={filter}
               onChange={setFilter}
               options={[
-                { value: "attention", label: "Needs attention" },
-                { value: "all", label: "All checks" },
+                { value: "attention", label: tr("ui.pages_pcCheckup.needsAttention") },
+                { value: "all", label: tr("ui.pages_pcCheckup.allChecks") },
               ]}
             />
             <GlassButton kind="primary" disabled={safe.length === 0 || busy} onClick={() => void ask(safe.map((s) => s.repair))}>
-              <Wrench size={14} aria-hidden /> Fix all safe items ({safe.length})
+              <Wrench size={14} aria-hidden />{" "}{tr("ui.pages_pcCheckup.fixAllSafeItems")}{safe.length})
             </GlassButton>
           </div>
-          {dryRun && <p className="mb-4 text-[13px] text-warn">Dry run is on (PC Boost): fixes only report what they would change.</p>}
+          {dryRun && <p className="mb-4 text-[13px] text-warn">{tr("ui.pages_pcCheckup.dryRunIsOnPc")}</p>}
 
           {CATEGORIES.map((c) => {
             const all = report.findings.filter((f) => f.category === c.id);
@@ -201,7 +202,7 @@ export function PcCheckup() {
             return (
               <Panel key={c.id} title={`${c.letter}. ${c.label}`} className="mb-4">
                 {shown.length === 0 ? (
-                  <p className="text-[13px] text-t2">Nothing needs attention here.</p>
+                  <p className="text-[13px] text-t2">{tr("ui.pages_pcCheckup.nothingNeedsAttentionHere")}</p>
                 ) : (
                   <ul className="divide-y divide-[var(--line)]">
                     {shown.map((f) => (
@@ -211,7 +212,7 @@ export function PcCheckup() {
                 )}
                 {c.id === "security" && (
                   <details className="mt-3 text-[13px]">
-                    <summary className="cursor-pointer text-t2 hover:text-t1">Which games need what</summary>
+                    <summary className="cursor-pointer text-t2 hover:text-t1">{tr("ui.pages_pcCheckup.whichGamesNeedWhat")}</summary>
                     <ul className="mt-2 space-y-1">
                       {GAME_REQUIREMENTS.map((g) => (
                         <li key={g.url}>
@@ -221,7 +222,7 @@ export function PcCheckup() {
                         </li>
                       ))}
                     </ul>
-                    <p className="mt-2 text-t2">OTX never changes firmware or security settings. Follow your PC maker's guide to turn these on.</p>
+                    <p className="mt-2 text-t2">{tr("ui.pages_pcCheckup.otxNeverChangesFirmwareOr")}</p>
                   </details>
                 )}
               </Panel>
@@ -232,7 +233,7 @@ export function PcCheckup() {
 
       <ConfirmDialog
         open={confirm !== null}
-        title={confirm && confirm.repairs.length > 1 ? `Fix ${confirm.repairs.length} safe items?` : (confirm?.repairs[0]?.title ?? "")}
+        title={confirm && confirm.repairs.length > 1 ? tr("ui.pages_pcCheckup.fixSafeItems", { length: confirm.repairs.length }) : (confirm?.repairs[0]?.title ?? "")}
         intro={
           confirm
             ? confirm.repairs.length > 1
@@ -241,7 +242,7 @@ export function PcCheckup() {
             : undefined
         }
         changes={confirm?.preview ?? []}
-        confirmLabel={dryRun ? "Run dry" : confirm && confirm.repairs.length > 1 ? "Fix all" : "Fix it"}
+        confirmLabel={dryRun ? tr("ui.pages_pcCheckup.runDry") : confirm && confirm.repairs.length > 1 ? tr("ui.pages_pcCheckup.fixAll") : tr("ui.pages_pcCheckup.fixIt")}
         onConfirm={() => confirm && void apply(confirm.repairs)}
         onCancel={() => setConfirm(null)}
       />
@@ -256,11 +257,11 @@ export function PcCheckup() {
               try {
                 await backend.setDisplayRefresh(k.device, k.prev);
               } catch (e) {
-                toast({ tone: "error", title: "Couldn't switch back", body: String(e) });
+                toast({ tone: "error", title: tr("ui.pages_pcCheckup.couldnTSwitchBack"), body: String(e) });
               }
-              toast({ tone: "info", title: `Back to ${k.prev} Hz` });
+              toast({ tone: "info", title: tr("ui.pages_pcCheckup.backToHz", { prev: k.prev }) });
             } else {
-              toast({ tone: "ok", title: `Refresh rate set to ${k.hz} Hz`, body: "Change it back any time in Windows Settings → Display → Advanced display." });
+              toast({ tone: "ok", title: tr("ui.pages_pcCheckup.refreshRateSetToHz", { hz: k.hz }), body: tr("ui.pages_pcCheckup.changeItBackAnyTime") });
             }
             await scan(false);
           }}
@@ -291,8 +292,8 @@ function FindingRow({
         <GlassBadge tone={s.tone}>{s.label}</GlassBadge>
         <span className="font-medium text-t1">{f.title}</span>
         {f.experimental && (
-          <GlassBadge tone="beta" title="Experimental: a short passive measurement, compare with a longer test before acting.">
-            Experimental
+          <GlassBadge tone="beta" title={tr("ui.pages_pcCheckup.experimentalAShortPassiveMeasurement")}>
+            {tr("ui.pages_pcCheckup.experimental")}
           </GlassBadge>
         )}
         <span className="grow" />
@@ -303,10 +304,10 @@ function FindingRow({
         {needs && f.fix?.kind === "repair" && repair && (
           <>
             <GlassButton size="sm" kind="primary" onClick={onFix} disabled={busy}>
-              {repair.id === "refreshRate" ? "Switch and confirm" : "Fix…"}
+              {repair.id === "refreshRate" ? tr("ui.pages_pcCheckup.switchAndConfirm") : tr("ui.pages_pcCheckup.fix")}
             </GlassButton>
-            <GlassBadge tone={repair.risk === "safe" ? "ok" : "warn"}>{repair.risk === "safe" ? "Safe" : "Moderate"}</GlassBadge>
-            {repair.reboot && <GlassBadge tone="neutral">Restart needed</GlassBadge>}
+            <GlassBadge tone={repair.risk === "safe" ? "ok" : "warn"}>{repair.risk === "safe" ? tr("ui.pages_pcCheckup.safe") : tr("ui.pages_pcCheckup.moderate")}</GlassBadge>
+            {repair.reboot && <GlassBadge tone="neutral">{tr("ui.pages_pcCheckup.restartNeeded")}</GlassBadge>}
           </>
         )}
         {f.fix?.kind === "page" && (
@@ -316,13 +317,13 @@ function FindingRow({
         )}
         {f.source && (
           <a className="inline-flex items-center gap-1 text-[13px] text-t2 underline underline-offset-2 hover:text-t1" href={f.source} target="_blank" rel="noreferrer noopener">
-            Source <ExternalLink size={12} aria-hidden />
+            {tr("ui.pages_pcCheckup.source")}{" "}<ExternalLink size={12} aria-hidden />
           </a>
         )}
       </div>
       {f.fix?.kind === "guided" && (
         <details className="mt-2 text-[13px]">
-          <summary className="cursor-pointer text-t2 hover:text-t1">How to fix it yourself</summary>
+          <summary className="cursor-pointer text-t2 hover:text-t1">{tr("ui.pages_pcCheckup.howToFixItYourself")}</summary>
           <ol className="mt-2 list-decimal space-y-1 pl-5 text-t1">
             {f.fix.steps.map((st) => (
               <li key={st}>{st}</li>
@@ -355,20 +356,20 @@ function KeepDialog({ keep, onDone }: { keep: { prev: number; hz: number; left: 
     <GlassModal
       open
       onClose={() => finish(false)}
-      title="Keep these display settings?"
+      title={tr("ui.pages_pcCheckup.keepTheseDisplaySettings")}
       footer={
         <>
           <GlassButton kind="ghost" onClick={() => finish(false)}>
-            Revert
+            {tr("ui.pages_pcCheckup.revert")}
           </GlassButton>
           <GlassButton kind="primary" onClick={() => finish(true)}>
-            Keep {keep.hz} Hz
+            {tr("ui.pages_pcCheckup.keep")}{" "}{keep.hz}{" "}{tr("ui.pages_pcCheckup.hz")}
           </GlassButton>
         </>
       }
     >
       <p role="timer" aria-live="polite">
-        The display now runs at {keep.hz} Hz. If the picture looks wrong, do nothing: it goes back to {keep.prev} Hz in {Math.max(0, left)} seconds.
+        {tr("ui.pages_pcCheckup.theDisplayNowRunsAt")}{" "}{keep.hz}{" "}{tr("ui.pages_pcCheckup.hzIfThePictureLooks")}{" "}{keep.prev}{" "}{tr("ui.pages_pcCheckup.hzIn")}{" "}{Math.max(0, left)}{" "}{tr("ui.pages_pcCheckup.seconds")}
       </p>
     </GlassModal>
   );

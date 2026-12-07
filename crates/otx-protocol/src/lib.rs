@@ -156,6 +156,11 @@ pub enum Request {
     GetTraffic,
     /// The Core's own cost: CPU time, memory, ETW sessions and their lost events (Step 2).
     GetCoreMetrics,
+    /// The last lines of the Core's newest log file, user names already replaced (diagnostics
+    /// export, Step 16). At most 500 lines.
+    GetLogTail {
+        lines: u16,
+    },
     /// Replace the active Traffic Shaper rules (empty = none).
     #[serde(rename_all = "camelCase")]
     ApplyShaper {
@@ -475,6 +480,8 @@ pub enum Response {
     /// Frame times in milliseconds.
     Capture(Vec<f32>),
     CoreMetrics(CoreMetrics),
+    /// Redacted log lines, oldest first.
+    LogTail(Vec<String>),
     CheckupFacts(Box<otx_checkup::Facts>),
     Startup(Vec<otx_startup::StartupItem>),
 }

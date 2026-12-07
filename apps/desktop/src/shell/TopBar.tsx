@@ -1,5 +1,7 @@
 /** Floating glass top bar: collapse, search (opens the command palette), status chips (Core, Dry run,
  *  game, Boost timer), Revert everything (always reachable, with confirmation), help and the bell. */
+import { tr } from "../i18n";
+import "../i18n/ui/shell_topBar";
 import { AnimatePresence, motion } from "motion/react";
 import { Bell, CircleHelp, Cpu, Eye, FlaskConical, Gamepad2, PanelLeftClose, PanelLeftOpen, Rocket, RotateCcw, Search } from "lucide-react";
 import { useEffect, useState } from "react";
@@ -83,14 +85,14 @@ export function TopBar({ left }: { left: number }) {
         >
           <Search size={16} aria-hidden />
           <span className="flex-1 truncate">{t("top.search")}</span>
-          <span className="kbd">Ctrl K</span>
+          <span className="kbd">{tr("ui.shell_topBar.ctrlK")}</span>
         </button>
 
         <div className="min-w-2 flex-1" data-tauri-drag-region />
 
         <button type="button" title={`${t("top.coreTitle")}${core?.message ? ` — ${core.message}` : ""}`} onClick={() => go("settings", "core")}>
           <GlassBadge tone={coreState.tone}>
-            <Cpu size={12} aria-hidden /> {coreState.tone === "ok" ? t("top.coreConnected") : `Core: ${coreState.text}`}
+            <Cpu size={12} aria-hidden /> {coreState.tone === "ok" ? t("top.coreConnected") : tr("ui.shell_topBar.core", { text: coreState.text })}
           </GlassBadge>
         </button>
 

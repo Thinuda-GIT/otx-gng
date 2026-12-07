@@ -1,6 +1,8 @@
 // Background downloads and uploads (Step 11.5): who uses the connection, Delivery Optimization
 // settings, and the "pause during play" list.
 
+import { tr } from "../../i18n";
+import "../../i18n/ui/pages_network_backgroundNet";
 import { Plus, Trash2 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { backend } from "../../backend";
@@ -95,12 +97,12 @@ export function BackgroundNet() {
   return (
     <div className="grid grid-cols-1 gap-5 xl:grid-cols-2">
       <Panel
-        title="Using your connection in the background"
-        help="Measured per app from Windows network events. Games, voice chat and Windows' own system traffic aren't listed here."
+        title={tr("ui.pages_network_backgroundNet.usingYourConnectionInThe")}
+        help={tr("ui.pages_network_backgroundNet.measuredPerAppFromWindows")}
       >
         {users.length === 0 ? (
           <p className="text-t2">
-            No background app is using the connection right now.
+            {tr("ui.pages_network_backgroundNet.noBackgroundAppIsUsing")}
           </p>
         ) : (
           <ul className="space-y-2 text-[13px]">
@@ -120,8 +122,8 @@ export function BackgroundNet() {
       </Panel>
 
       <Panel
-        title="Windows Update downloads"
-        help="Delivery Optimization is how Windows downloads updates and Store apps, and shares them with other PCs."
+        title={tr("ui.pages_network_backgroundNet.windowsUpdateDownloads")}
+        help={tr("ui.pages_network_backgroundNet.deliveryOptimizationIsHowWindows")}
       >
         <ul className="space-y-4">
           {tweaks.map((t) => (
@@ -146,23 +148,17 @@ export function BackgroundNet() {
           ))}
         </ul>
         <p className="mt-4 text-[13px] text-t2">
-          These use Windows' documented Delivery Optimization policy values,
-          because the way the Settings app stores its own switches isn't
-          documented. While one is on, Settings shows "Some settings are managed
-          by your organization" on the Delivery Optimization page. Turning it
-          off here puts back what was there before.
+          {tr("ui.pages_network_backgroundNet.theseUseWindowsDocumentedDelivery")}
         </p>
       </Panel>
 
       <Panel
-        title="Pause during play"
+        title={tr("ui.pages_network_backgroundNet.pauseDuringPlay")}
         className="xl:col-span-2"
-        help="Temporary firewall rules that block these apps while a game session runs, removed when it ends (and after a crash or restart)."
+        help={tr("ui.pages_network_backgroundNet.temporaryFirewallRulesThatBlock")}
       >
         <p className="mb-3 text-[13px] text-t2">
-          Applies to games whose profile has "Pause internet for chosen apps" on
-          (Library → the game → Profile → Network). The game, its launcher,
-          voice chat, streaming apps and anti-cheat are never paused.
+          {tr("ui.pages_network_backgroundNet.appliesToGamesWhoseProfile")}
         </p>
         <div className="mb-3 flex flex-wrap items-center gap-2">
           <input
@@ -170,7 +166,7 @@ export function BackgroundNet() {
             placeholder="example.exe"
             value={add}
             onChange={(e) => setAdd(e.target.value)}
-            aria-label="App to pause during play"
+            aria-label={tr("ui.pages_network_backgroundNet.appToPauseDuringPlay")}
           />
           <GlassButton
             size="sm"
@@ -181,11 +177,11 @@ export function BackgroundNet() {
               setAdd("");
             }}
           >
-            Add
+            {tr("ui.pages_network_backgroundNet.add")}
           </GlassButton>
           {addCheck?.kind === "never" && (
             <span className="text-[13px] text-warn">
-              Never paused: {addCheck.why}.
+              {tr("ui.pages_network_backgroundNet.neverPaused")}{" "}{addCheck.why}.
             </span>
           )}
           {addCheck?.kind === "suspended" && (
@@ -193,18 +189,18 @@ export function BackgroundNet() {
           )}
         </div>
         {list.length === 0 ? (
-          <p className="text-t2">No apps yet.</p>
+          <p className="text-t2">{tr("ui.pages_network_backgroundNet.noAppsYet")}</p>
         ) : (
           <ul className="divide-y divide-white/[0.06]">
             {list.map((x, i) => (
               <li key={x} className="flex items-center gap-3 py-2">
                 <span className="num flex-1 text-t1">{x}</span>
                 {checks[i]?.kind === "never" && (
-                  <GlassBadge tone="danger">{`Never paused: ${checks[i].why ?? ""}`}</GlassBadge>
+                  <GlassBadge tone="danger">{tr("ui.pages_network_backgroundNet.neverPaused2", { why: checks[i].why ?? "" })}</GlassBadge>
                 )}
                 <button
                   type="button"
-                  aria-label={`Remove ${x}`}
+                  aria-label={tr("ui.pages_network_backgroundNet.remove", { x: x })}
                   className="inline-flex h-8 w-8 items-center justify-center rounded-full text-t2 hover:bg-white/10 hover:text-t1"
                   onClick={() =>
                     set(

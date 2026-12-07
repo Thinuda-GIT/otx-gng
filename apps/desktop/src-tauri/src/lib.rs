@@ -11,6 +11,7 @@ mod boost;
 mod checkup;
 mod community;
 mod core_client;
+mod diagnostics;
 mod etiquette;
 mod foreground;
 mod games;
@@ -422,6 +423,8 @@ pub fn run() {
             quality::relay_ping,
             quality::relay_probe,
             community::community_list,
+            diagnostics::diagnostics_context,
+            diagnostics::diagnostics_save,
             community::community_update,
             ui_visibility,
             automation::set_automation,

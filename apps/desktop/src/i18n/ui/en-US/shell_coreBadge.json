@@ -1,0 +1,11 @@
+{
+  "checking": "Checking…",
+  "connectedSafeMode": "Connected · Safe Mode",
+  "connectedDeveloperConsole": "Connected · developer console",
+  "connected": "Connected",
+  "notRunning": "Not running",
+  "untrustedPipeNotConnected": "Untrusted pipe: not connected",
+  "refusedByTheCore": "Refused by the Core",
+  "otxNeedsToBeRepaired": "OTX needs to be repaired or restarted",
+  "error": "Error"
+}

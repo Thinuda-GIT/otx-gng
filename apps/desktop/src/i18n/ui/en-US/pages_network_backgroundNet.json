@@ -1,0 +1,17 @@
+{
+  "usingYourConnectionInThe": "Using your connection in the background",
+  "measuredPerAppFromWindows": "Measured per app from Windows network events. Games, voice chat and Windows' own system traffic aren't listed here.",
+  "noBackgroundAppIsUsing": "No background app is using the connection right now.",
+  "windowsUpdateDownloads": "Windows Update downloads",
+  "deliveryOptimizationIsHowWindows": "Delivery Optimization is how Windows downloads updates and Store apps, and shares them with other PCs.",
+  "theseUseWindowsDocumentedDelivery": "These use Windows' documented Delivery Optimization policy values, because the way the Settings app stores its own switches isn't documented. While one is on, Settings shows \"Some settings are managed by your organization\" on the Delivery Optimization page. Turning it off here puts back what was there before.",
+  "pauseDuringPlay": "Pause during play",
+  "temporaryFirewallRulesThatBlock": "Temporary firewall rules that block these apps while a game session runs, removed when it ends (and after a crash or restart).",
+  "appliesToGamesWhoseProfile": "Applies to games whose profile has \"Pause internet for chosen apps\" on (Library → the game → Profile → Network). The game, its launcher, voice chat, streaming apps and anti-cheat are never paused.",
+  "appToPauseDuringPlay": "App to pause during play",
+  "add": "Add",
+  "neverPaused": "Never paused:",
+  "noAppsYet": "No apps yet.",
+  "neverPaused2": "Never paused: {{why}}",
+  "remove": "Remove {{x}}"
+}

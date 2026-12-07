@@ -1,0 +1,13 @@
+{
+  "seeWhatUsesTheCpu": "See what uses the CPU",
+  "reviewMemoryHeavyApps": "Review memory-heavy apps",
+  "checkThePowerMode": "Check the power mode",
+  "checkWhereYourGamesAre": "Check where your games are installed",
+  "testYourConnection": "Test your connection",
+  "measureASettingsChange": "Measure a settings change",
+  "bottleneck": "Bottleneck: {{title}}",
+  "alsoMatched": "Also matched",
+  "also": "Also:",
+  "howWeDecided": "How we decided",
+  "notAvailable": "Not available:"
+}

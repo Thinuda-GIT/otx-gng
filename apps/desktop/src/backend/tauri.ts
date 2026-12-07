@@ -636,10 +636,12 @@ export class TauriBackend extends MockBackend {
 
   override async getCommunity(): Promise<CommunityEntry[]> {
     const s = await invoke<WireCommunity>("community_list");
-    const from = s.source === "downloaded" ? `Signed list v${s.list.version}` : `Bundled list v${s.list.version}`;
-    const dns: CommunityEntry[] = s.list.dns.map((d) => ({ id: `dns-${d.id}`, kind: "dns", name: d.name, address: d.ipv4.join(", "), region: d.operator, pingMs: null, favorite: false, signatureOk: true, source: from }));
+    const signed = s.source === "downloaded";
+    const origin = signed ? ("signed" as const) : ("bundled" as const);
+    const from = signed ? `Signed list v${s.list.version}` : `Bundled list v${s.list.version}`;
+    const dns: CommunityEntry[] = s.list.dns.map((d) => ({ id: `dns-${d.id}`, kind: "dns", name: d.name, address: d.ipv4.join(", "), region: d.operator, pingMs: null, favorite: false, signatureOk: true, source: from, origin, testable: false }));
     // Relays from the list can be measured once their host gives you a client ID and token.
-    const listed: CommunityEntry[] = s.list.relays.map((r) => ({ id: `list-${r.id}`, kind: "relay", name: r.name, address: r.address, region: r.region, pingMs: null, favorite: false, signatureOk: true, source: `${from} · ${r.operator}` }));
+    const listed: CommunityEntry[] = s.list.relays.map((r) => ({ id: `list-${r.id}`, kind: "relay", name: r.name, address: r.address, region: r.region, pingMs: null, favorite: false, signatureOk: true, source: `${from} · ${r.operator}`, origin, testable: false }));
     const mine: CommunityEntry[] = useSettings.getState().relays.map((r) => ({
       id: r.id,
       kind: "relay",
@@ -650,6 +652,8 @@ export class TauriBackend extends MockBackend {
       favorite: false,
       signatureOk: true,
       source: r.clientId ? "Your relay (ID and token stored on this PC)" : "Your relay: add its client ID to test it",
+      origin: "yours" as const,
+      testable: !!r.clientId,
     }));
     return [...dns, ...mine, ...listed];
   }
@@ -676,7 +680,8 @@ export class TauriBackend extends MockBackend {
   override async probeRelay(id: string, target: string): Promise<RelayProbe> {
     const c = this.relayCreds(id);
     if (!c) return { status: "noReply", targetMs: null, sent: 0, lost: 0 };
-    return invoke<RelayProbe>("relay_probe", { ...c, target, count: 4 });
+    // "auto" means the running game's server, as for the trace.
+    return invoke<RelayProbe>("relay_probe", { ...c, target: await this.resolveTarget(target), count: 4 });
   }
 
   /* ---------------- Sessions (Step 5) ---------------- */

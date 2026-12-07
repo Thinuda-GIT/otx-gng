@@ -63,8 +63,34 @@ pub fn is_change(r: &Request) -> bool {
             | Request::ListTweaks
             | Request::GetTraffic
             | Request::GetCoreMetrics
+            | Request::GetLogTail { .. }
             | Request::GetCheckupFacts { .. }
     )
+}
+
+/// The last `lines` (≤ 500) lines of the newest `core.*.log`, redacted again on the way out.
+pub fn log_tail(dir: &std::path::Path, lines: u16) -> Vec<String> {
+    let newest = std::fs::read_dir(dir)
+        .into_iter()
+        .flatten()
+        .flatten()
+        .map(|e| e.path())
+        .filter(|p| {
+            p.file_name()
+                .and_then(|n| n.to_str())
+                .is_some_and(|n| n.starts_with("core.") && n.ends_with(".log"))
+        })
+        .max(); // core.YYYY-MM-DD.log: the name sorts by date
+    let Some(text) = newest.and_then(|p| std::fs::read(p).ok()) else {
+        return Vec::new();
+    };
+    let text = String::from_utf8_lossy(&text);
+    let all: Vec<&str> = text.lines().collect();
+    let n = usize::from(lines.min(500));
+    all[all.len().saturating_sub(n)..]
+        .iter()
+        .map(|l| crate::security::redact(l))
+        .collect()
 }
 
 fn create_instance(name: &str, sd: &SecurityDescriptor, first: bool) -> std::io::Result<NamedPipeServer> {
@@ -256,6 +282,7 @@ pub fn dispatch(state: &Arc<CoreState>, f: RequestFrame, client_pid: u32) -> Res
         Request::StartSession { game, profile, dry_run } => result(f.id, crate::session::start(state, game, &profile, dry_run, client_pid)),
         Request::EndSession => ResponseFrame::ok(f.id, crate::session::handle_end(state)),
         Request::GetCoreMetrics => ResponseFrame::ok(f.id, Response::CoreMetrics(crate::selfmetrics::collect())),
+        Request::GetLogTail { lines } => ResponseFrame::ok(f.id, Response::LogTail(log_tail(&state.data_dir.join("logs"), lines))),
         Request::GetCheckupFacts { deep } => ResponseFrame::ok(f.id, Response::CheckupFacts(Box::new(crate::checkup::gather(state, deep)))),
         Request::CheckupRepair { repair, dry_run } => result(f.id, crate::checkup::repair(state, repair, dry_run)),
         Request::ListStartup => ResponseFrame::ok(f.id, Response::Startup(crate::startup::list(state))),
@@ -358,6 +385,19 @@ mod tests {
     use crate::journal::Journal;
     use otx_protocol::{CoreMode, ResponseBody};
     use tokio::net::windows::named_pipe::{ClientOptions, NamedPipeClient};
+
+    #[test]
+    fn log_tail_reads_the_newest_file_last_lines_redacted() {
+        let d = tempfile::tempdir().unwrap();
+        std::fs::write(d.path().join("core.2026-12-06.log"), "old\n").unwrap();
+        let lines: String = (1..=10).map(|i| format!("line {i} C:\\Users\\alice\\x\n")).collect();
+        std::fs::write(d.path().join("core.2026-12-07.log"), lines).unwrap();
+        let tail = log_tail(d.path(), 3);
+        assert_eq!(tail.len(), 3);
+        assert!(tail[0].starts_with("line 8"), "{tail:?}");
+        assert!(tail.iter().all(|l| l.contains("<user>") && !l.contains("alice")), "{tail:?}");
+        assert!(log_tail(&d.path().join("missing"), 10).is_empty());
+    }
 
     async fn send(c: &mut NamedPipeClient, raw: &[u8]) {
         let mut out = (raw.len() as u32).to_le_bytes().to_vec();

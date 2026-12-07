@@ -4,6 +4,8 @@ export function overlayRoot(): Element {
 }
 
 /** Modal / sheet: springs up, the background dims. Esc closes, focus is trapped and restored. */
+import { tr } from "../i18n";
+import "../i18n/ui/designsystem_glassModal";
 import { AnimatePresence, motion } from "motion/react";
 import { X } from "lucide-react";
 import { useEffect, useId, useRef, type ReactNode } from "react";
@@ -90,7 +92,7 @@ export function GlassModal({ open, onClose, title, children, footer, width = 560
               <button
                 type="button"
                 onClick={onClose}
-                aria-label="Close"
+                aria-label={tr("ui.designsystem_glassModal.close")}
                 className="inline-flex h-8 w-8 items-center justify-center rounded-full text-t2 hover:bg-white/10 hover:text-t1"
               >
                 <X size={18} aria-hidden />

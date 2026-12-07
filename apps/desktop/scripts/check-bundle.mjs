@@ -8,10 +8,10 @@ import { fileURLToPath } from "node:url";
 const dir = fileURLToPath(new URL("../dist/assets/", import.meta.url));
 const BUDGET = {
   entryJs: 620_000, // the startup chunk (React, motion, shell, Home)
-  entryJsGzip: 200_000,
+  entryJsGzip: 204_000, // +4 KB for i18n keys in the startup code (D-v3-28)
   lazyJs: 64_000, // each code-split page or shared chunk
   css: 80_000,
-  totalJs: 950_000,
+  totalJs: 1_100_000, // i18n: every string plus its key (lazy chunks; D-v3-28)
 };
 
 const files = readdirSync(dir).map((name) => ({ name, size: statSync(join(dir, name)).size }));

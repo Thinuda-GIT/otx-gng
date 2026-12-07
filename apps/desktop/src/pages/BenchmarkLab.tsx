@@ -4,6 +4,8 @@
  *  for a verdict), interleaved order when the change applies live and blocked order when it needs a
  *  restart, a countdown and a global hotkey that starts and stops runs without switching windows.
  *  Statistics: lib/benchStats.ts (exact Mann–Whitney U, Appendix B). */
+import { tr } from "../i18n";
+import "../i18n/ui/pages_benchmarkLab";
 import { Download, FlaskConical, Play, RotateCcw, Square, X } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { backend } from "../backend";
@@ -82,20 +84,20 @@ export function BenchmarkLab() {
   return (
     <div>
       <PageHeader
-        title="Benchmark Lab"
-        subtitle="Honest A/B tests: several runs per side, an exact statistical test, and 'No measurable difference' is a valid answer."
+        title={tr("ui.pages_benchmarkLab.benchmarkLab")}
+        subtitle={tr("ui.pages_benchmarkLab.honestABTestsSeveral")}
         tier={0}
       />
       <div className="mb-5">
         <GlassSegmented
-          label="Test type"
+          label={tr("ui.pages_benchmarkLab.testType")}
           role="tabs"
           value={mode}
           onChange={(m) => !progress && setMode(m)}
           options={[
-            { value: "boost", label: "Baseline vs Boosted", disabled: !!progress },
-            { value: "tweak", label: "One tweak", disabled: !!progress },
-            { value: "sessions", label: "Compare sessions", disabled: !!progress },
+            { value: "boost", label: tr("ui.pages_benchmarkLab.baselineVsBoosted"), disabled: !!progress },
+            { value: "tweak", label: tr("ui.pages_benchmarkLab.oneTweak"), disabled: !!progress },
+            { value: "sessions", label: tr("ui.pages_benchmarkLab.compareSessions"), disabled: !!progress },
           ]}
         />
       </div>
@@ -168,7 +170,7 @@ function Setup({ mode, cardId, onStarted }: { mode: Mode; cardId: string | null;
       useBench.getState().setProgress(p);
       onStarted();
     } catch (e) {
-      useUi.getState().toast({ tone: "error", title: "Could not start the test", body: String(e) });
+      useUi.getState().toast({ tone: "error", title: tr("ui.pages_benchmarkLab.couldNotStartTheTest"), body: String(e) });
     } finally {
       setBusy(false);
     }
@@ -176,11 +178,11 @@ function Setup({ mode, cardId, onStarted }: { mode: Mode; cardId: string | null;
 
   return (
     <div className="grid grid-cols-1 gap-5 xl:grid-cols-[1.2fr_1fr]">
-      <Panel title="1. What to test">
+      <Panel title={tr("ui.pages_benchmarkLab.n1WhatToTest")}>
         {mode === "tweak" && (
-          <Row label="Tweak" hint="Started from a Tweak Card's 'Test this on my PC', or pick one here.">
+          <Row label={tr("ui.pages_benchmarkLab.tweak")} hint={tr("ui.pages_benchmarkLab.startedFromATweakCard")}>
             <GlassSelect
-              label="Tweak"
+              label={tr("ui.pages_benchmarkLab.tweak")}
               value={card?.id ?? ""}
               onChange={(v) => setSubTab("benchmark", `ab:${v}`)}
               options={[...(card && !TESTABLE.includes(card) ? [card] : []), ...TESTABLE].map((c) => ({ value: c.id, label: c.name }))}
@@ -193,43 +195,43 @@ function Setup({ mode, cardId, onStarted }: { mode: Mode; cardId: string | null;
             {why && <p className="mt-2 text-warn">{why}</p>}
             {!why && !interleaved && (
               <p className="mt-2 text-t2">
-                This change needs {card.restart === "reboot" ? "a PC restart" : card.restart === "app" ? "an OTX.GNG restart" : "a game restart"}, so the runs go in blocked order: all with it off, then all with it on. Benchmark Lab tells you when to restart and continues afterwards.
+                {tr("ui.pages_benchmarkLab.thisChangeNeeds")}{" "}{card.restart === "reboot" ? tr("ui.pages_benchmarkLab.aPcRestart") : card.restart === "app" ? tr("ui.pages_benchmarkLab.anOtxGngRestart") : tr("ui.pages_benchmarkLab.aGameRestart")}{tr("ui.pages_benchmarkLab.soTheRunsGoIn")}
               </p>
             )}
           </div>
         )}
         {mode === "boost" && (
           <p className="mb-3 text-[13px] text-t2">
-            A = the game without Boost, B = with Game Mode on (this game's profile). Runs go in blocked order (all A, then all B): apps a Boost session closes stay closed after it ends, so a baseline run after a boosted one wouldn't be a real baseline. A Boost session running now is ended before the first run.
+            {tr("ui.pages_benchmarkLab.aTheGameWithoutBoost")}
           </p>
         )}
-        <Row label="Game" hint={real ? "The game that is running now is measured." : "Browser preview: runs use generated data."}>
+        <Row label={tr("ui.pages_benchmarkLab.game")} hint={real ? tr("ui.pages_benchmarkLab.theGameThatIsRunning") : tr("ui.pages_benchmarkLab.browserPreviewRunsUseGenerated")}>
           {real ? (
-            <GlassBadge tone={runningGame ? "ok" : "neutral"}>{runningGame ? runningGame.exe : "Start the game first"}</GlassBadge>
+            <GlassBadge tone={runningGame ? "ok" : "neutral"}>{runningGame ? runningGame.exe : tr("ui.pages_benchmarkLab.startTheGameFirst")}</GlassBadge>
           ) : (
-            <GlassSelect label="Game" value={previewGame} onChange={setPreviewGame} options={games.map((g) => ({ value: g.id, label: g.name }))} />
+            <GlassSelect label={tr("ui.pages_benchmarkLab.game")} value={previewGame} onChange={setPreviewGame} options={games.map((g) => ({ value: g.id, label: g.name }))} />
           )}
         </Row>
-        <Row label="Scene" hint="Something you can repeat exactly each run.">
-          <GlassSelect label="Scene" value={scene} onChange={setScene} options={SCENES.map((s) => ({ value: s, label: s }))} />
+        <Row label={tr("ui.pages_benchmarkLab.scene")} hint={tr("ui.pages_benchmarkLab.somethingYouCanRepeatExactly")}>
+          <GlassSelect label={tr("ui.pages_benchmarkLab.scene")} value={scene} onChange={setScene} options={SCENES.map((s) => ({ value: s, label: s }))} />
         </Row>
-        <Row label="Main metric" hint={`Guards: ${test?.kind === "network" ? "jitter and packet loss" : "1% low and stutters"} must not get worse.`}>
-          <GlassSelect label="Main metric" value={primary} onChange={setPrimary} options={metricChoices.map((m) => ({ value: m, label: METRIC_LABEL[m] }))} />
+        <Row label={tr("ui.pages_benchmarkLab.mainMetric")} hint={tr("ui.pages_benchmarkLab.guardsMustNotGetWorse", { v: test?.kind === "network" ? "jitter and packet loss" : "1% low and stutters" })}>
+          <GlassSelect label={tr("ui.pages_benchmarkLab.mainMetric")} value={primary} onChange={setPrimary} options={metricChoices.map((m) => ({ value: m, label: METRIC_LABEL[m] }))} />
         </Row>
-        <Row label="Runs per side" hint={`At least ${MIN_RUNS}: with 3 runs per side the smallest possible p-value is 0.100, so no result could ever count.`}>
+        <Row label={tr("ui.pages_benchmarkLab.runsPerSide")} hint={tr("ui.pages_benchmarkLab.atLeastWith3Runs", { MIN_RUNS: MIN_RUNS })}>
           <div className="w-56">
-            <GlassSlider label="Runs per side" min={MIN_RUNS} max={10} value={runs} onChange={setRuns} />
+            <GlassSlider label={tr("ui.pages_benchmarkLab.runsPerSide")} min={MIN_RUNS} max={10} value={runs} onChange={setRuns} />
           </div>
         </Row>
-        <Row label="Seconds per run" hint="The first 2 s of each run are not counted (loading).">
+        <Row label={tr("ui.pages_benchmarkLab.secondsPerRun")} hint={tr("ui.pages_benchmarkLab.theFirst2SOf")}>
           <div className="w-56">
-            <GlassSlider label="Seconds per run" min={30} max={180} step={10} value={seconds} onChange={setSeconds} format={(v) => `${v} s`} />
+            <GlassSlider label={tr("ui.pages_benchmarkLab.secondsPerRun")} min={30} max={180} step={10} value={seconds} onChange={setSeconds} format={(v) => `${v} s`} />
           </div>
         </Row>
       </Panel>
 
-      <Panel title="2. Before you start">
-        <ul className="space-y-2" aria-label="Checklist">
+      <Panel title={tr("ui.pages_benchmarkLab.n2BeforeYouStart")}>
+        <ul className="space-y-2" aria-label={tr("ui.pages_benchmarkLab.checklist")}>
           {CHECKLIST.map((item, i) => (
             <li key={item}>
               <label className="flex cursor-pointer items-start gap-2.5 text-[13px] text-t1">
@@ -240,14 +242,14 @@ function Setup({ mode, cardId, onStarted }: { mode: Mode; cardId: string | null;
           ))}
         </ul>
         <p className="mt-3 text-[13px] text-t2">
-          {1 + 2 * runs} runs of {seconds} s: one warm-up that doesn't count, then {runs} per side. About {Math.ceil(((1 + 2 * runs) * (seconds + 15)) / 60)} minutes. {real ? `Start and stop runs from the game with ${useSettings.getState().benchShortcut}.` : ""}
+          {1 + 2 * runs}{" "}{tr("ui.pages_benchmarkLab.runsOf")}{" "}{seconds}{" "}{tr("ui.pages_benchmarkLab.sOneWarmUpThat")}{" "}{runs}{" "}{tr("ui.pages_benchmarkLab.perSideAbout")}{" "}{Math.ceil(((1 + 2 * runs) * (seconds + 15)) / 60)}{" "}{tr("ui.pages_benchmarkLab.minutes")}{" "}{real ? tr("ui.pages_benchmarkLab.startAndStopRunsFrom", { benchShortcut: useSettings.getState().benchShortcut }) : ""}
         </p>
         <p className="mt-2 text-[12px] text-t2">
-          Frame times come from Windows' own DXGI Present events (the approach PresentMon uses): no injection, nothing touches the game. Games that don't use DXGI (DirectX 9, OpenGL, Vulkan) give no frame data.
+          {tr("ui.pages_benchmarkLab.frameTimesComeFromWindows")}
         </p>
         <div className="mt-4">
           <GlassButton kind="primary" icon={<FlaskConical size={16} />} loading={busy} disabled={!ready} onClick={() => void start()}>
-            Start test
+            {tr("ui.pages_benchmarkLab.startTest")}
           </GlassButton>
         </div>
       </Panel>
@@ -287,9 +289,9 @@ async function restoreTweak(p: Progress, card: TweakCard | null, want: boolean):
     if (now === want) return;
     await backend.setTweak(p.cardId, want, false);
     if (card && card.restart !== "none")
-      useUi.getState().toast({ tone: "info", title: `${card.name} is ${want ? "on" : "off"} again`, body: `It takes effect after you restart ${card.restart === "reboot" ? "the PC" : card.restart === "app" ? "OTX.GNG" : "the game"}.` });
+      useUi.getState().toast({ tone: "info", title: tr("ui.pages_benchmarkLab.isAgain", { name: card.name, wantonoff: want ? "on" : "off" }), body: tr("ui.pages_benchmarkLab.itTakesEffectAfterYou", { GNGthegame: card.restart === "reboot" ? "the PC" : card.restart === "app" ? "OTX.GNG" : "the game" }) });
   } catch (e) {
-    useUi.getState().toast({ tone: "warn", title: "Could not put the setting back", body: String(e) });
+    useUi.getState().toast({ tone: "warn", title: tr("ui.pages_benchmarkLab.couldNotPutTheSetting"), body: String(e) });
   }
 }
 
@@ -346,12 +348,12 @@ function Runner({ progress }: { progress: Progress }) {
       await restoreTweak(p, card, want);
     } else if (p.mode === "boost" && real && p.side === "B") {
       await endSession()
-        .then(() => useUi.getState().toast({ tone: "info", title: "Boost session ended", body: "Turn Game Mode on again if you want it while you play." }))
-        .catch((e) => useUi.getState().toast({ tone: "warn", title: "Could not end the Boost session", body: String(e) }));
+        .then(() => useUi.getState().toast({ tone: "info", title: tr("ui.pages_benchmarkLab.boostSessionEnded"), body: tr("ui.pages_benchmarkLab.turnGameModeOnAgain") }))
+        .catch((e) => useUi.getState().toast({ tone: "warn", title: tr("ui.pages_benchmarkLab.couldNotEndTheBoost"), body: String(e) }));
     }
     const t: TestRecord = {
       mode: p.mode,
-      title: p.mode === "tweak" && card ? `Benchmark Lab: ${card.name}` : "Benchmark Lab: Baseline vs Boosted",
+      title: p.mode === "tweak" && card ? tr("ui.pages_benchmarkLab.benchmarkLab2", { name: card.name }) : tr("ui.pages_benchmarkLab.benchmarkLabBaselineVsBoosted"),
       game: p.game,
       scene: p.scene,
       secondsPerRun: p.seconds,
@@ -524,7 +526,7 @@ function Runner({ progress }: { progress: Progress }) {
     const p = useBench.getState().progress;
     if (p?.mode === "tweak" && p.tweakWasOn !== null) await restoreTweak(p, card, p.tweakWasOn);
     if (p?.mode === "boost" && real && p.side === "B")
-      await endSession().catch((e) => useUi.getState().toast({ tone: "warn", title: "Could not end the Boost session", body: String(e) }));
+      await endSession().catch((e) => useUi.getState().toast({ tone: "warn", title: tr("ui.pages_benchmarkLab.couldNotEndTheBoost"), body: String(e) }));
     useBench.getState().setProgress(null);
   };
 
@@ -535,58 +537,58 @@ function Runner({ progress }: { progress: Progress }) {
   return (
     <div className="grid grid-cols-1 gap-5 xl:grid-cols-[1.3fr_1fr]">
       <Panel
-        title={`Testing: ${progress.mode === "tweak" && card ? card.name : "Baseline vs Boosted"}`}
+        title={tr("ui.pages_benchmarkLab.testing", { nameBaselinevsBoosted: progress.mode === "tweak" && card ? card.name : "Baseline vs Boosted" })}
         right={
           <GlassButton size="sm" kind="ghost" icon={<X size={14} />} onClick={() => void cancel()}>
-            Cancel test
+            {tr("ui.pages_benchmarkLab.cancelTest")}
           </GlassButton>
         }
       >
         <p className="text-[13px] text-t2">
-          {progress.game} · {progress.scene} · {progress.seconds} s per run · {progress.interleaved ? "interleaved" : "blocked"} order
+          {progress.game} · {progress.scene} · {progress.seconds}{" "}{tr("ui.pages_benchmarkLab.sPerRun")}{" "}{progress.interleaved ? "interleaved" : "blocked"} order
         </p>
         <div className="mt-4 rounded-2xl bg-white/[0.04] p-4" aria-live="polite">
           <p className="text-[12px] uppercase tracking-wider text-t2">
-            Step {Math.min(next + 1, progress.plan.length)} of {progress.plan.length}
+            {tr("ui.pages_benchmarkLab.step")}{" "}{Math.min(next + 1, progress.plan.length)} of {progress.plan.length}
           </p>
           <p className="mt-1 text-[17px] text-t1">{label}</p>
           {phase === "ready" && (
             <p className="mt-2 text-[13px] text-t2">
-              Go to the start of the scene in the game, then press {real ? <b className="text-t1">{hotkey}</b> : "Start run"}. A {COUNTDOWN_S}-second countdown runs first.
+              {tr("ui.pages_benchmarkLab.goToTheStartOf")}{" "}{real ? <b className="text-t1">{hotkey}</b> : tr("ui.pages_benchmarkLab.startRun")}. A {COUNTDOWN_S}{tr("ui.pages_benchmarkLab.secondCountdownRunsFirst")}
             </p>
           )}
-          {phase === "countdown" && <p className="num mt-2 text-[28px] text-info">Starting in {count}…</p>}
+          {phase === "countdown" && <p className="num mt-2 text-[28px] text-info">{tr("ui.pages_benchmarkLab.startingIn")}{" "}{count}…</p>}
           {phase === "measuring" && (
             <p className="num mt-2 text-[28px] text-ok">
-              Measuring: {count} s left <span className="text-[13px] text-t2">({real ? `${hotkey} stops; ` : ""}a stopped run doesn't count)</span>
+              {tr("ui.pages_benchmarkLab.measuring")}{" "}{count}{" "}{tr("ui.pages_benchmarkLab.sLeft")}{" "}<span className="text-[13px] text-t2">({real ? tr("ui.pages_benchmarkLab.stops", { hotkey: hotkey }) : ""}{tr("ui.pages_benchmarkLab.aStoppedRunDoesnT")}</span>
             </p>
           )}
           {phase === "affected" && lastRun && (
             <div className="mt-2 text-[13px]">
-              <p className="text-warn">This run may not be fair: {lastRun.flags.join("; ")}.</p>
-              <p className="mt-1 text-t2">Repeat it {real ? `(${hotkey})` : ""}, or keep it if you think it's fine.</p>
+              <p className="text-warn">{tr("ui.pages_benchmarkLab.thisRunMayNotBe")}{" "}{lastRun.flags.join("; ")}.</p>
+              <p className="mt-1 text-t2">{tr("ui.pages_benchmarkLab.repeatIt")}{" "}{real ? `(${hotkey})` : ""}{tr("ui.pages_benchmarkLab.orKeepItIfYou")}</p>
             </div>
           )}
           {phase === "restart" && (
             <div className="mt-2 text-[13px]">
               <p className="text-t1">
-                {card?.name ?? "The change"} is now {progress.side === "B" ? "on" : "off"}. It takes effect after a restart.
+                {card?.name ?? tr("ui.pages_benchmarkLab.theChange")}{" "}{tr("ui.pages_benchmarkLab.isNow")}{" "}{progress.side === "B" ? "on" : "off"}{tr("ui.pages_benchmarkLab.itTakesEffectAfterA")}
               </p>
               <p className="mt-1 text-t2">{restartNote(card)}</p>
             </div>
           )}
-          {phase === "finishing" && <p className="mt-2 text-t2">Working out the result…</p>}
+          {phase === "finishing" && <p className="mt-2 text-t2">{tr("ui.pages_benchmarkLab.workingOutTheResult")}</p>}
           {msg && <p className="mt-2 text-[13px] text-warn">{msg}</p>}
           <div className="mt-4 flex flex-wrap gap-2">
             {(phase === "ready" || phase === "affected") && (
               <GlassButton kind="primary" icon={phase === "affected" ? <RotateCcw size={16} /> : <Play size={16} />} onClick={startRun}>
-                {phase === "affected" ? "Repeat this run" : "Start run"}
+                {phase === "affected" ? tr("ui.pages_benchmarkLab.repeatThisRun") : tr("ui.pages_benchmarkLab.startRun")}
               </GlassButton>
             )}
-            {phase === "affected" && <GlassButton onClick={() => void advance()}>Keep it</GlassButton>}
+            {phase === "affected" && <GlassButton onClick={() => void advance()}>{tr("ui.pages_benchmarkLab.keepIt")}</GlassButton>}
             {(phase === "countdown" || phase === "measuring") && (
               <GlassButton icon={<Square size={14} />} onClick={() => void stopEarly()}>
-                Stop
+                {tr("ui.pages_benchmarkLab.stop")}
               </GlassButton>
             )}
             {phase === "restart" && (
@@ -597,16 +599,16 @@ function Runner({ progress }: { progress: Progress }) {
                   setPhase("ready");
                 }}
               >
-                I've restarted: continue
+                {tr("ui.pages_benchmarkLab.iVeRestartedContinue")}
               </GlassButton>
             )}
           </div>
         </div>
-        {real && !runningGame && phase !== "restart" && <p className="mt-3 text-[13px] text-warn">No game is running. Start {progress.game} to continue.</p>}
+        {real && !runningGame && phase !== "restart" && <p className="mt-3 text-[13px] text-warn">{tr("ui.pages_benchmarkLab.noGameIsRunningStart")}{" "}{progress.game}{" "}{tr("ui.pages_benchmarkLab.toContinue")}</p>}
       </Panel>
 
-      <Panel title="Runs">
-        <ol className="space-y-1 text-[13px]" aria-label="Run plan">
+      <Panel title={tr("ui.pages_benchmarkLab.runs")}>
+        <ol className="space-y-1 text-[13px]" aria-label={tr("ui.pages_benchmarkLab.runPlan")}>
           {progress.plan.map((s, i) => {
             const d = progress.done[i];
             const state = d ? "done" : i === next ? "now" : "todo";
@@ -618,7 +620,7 @@ function Runner({ progress }: { progress: Progress }) {
                 </span>
                 {d && (
                   <span className="num text-t2">
-                    {progress.kind === "network" ? `${d.run.metrics.pingMs?.toFixed(1) ?? "—"} ms` : `${d.run.metrics.avgFps?.toFixed(1) ?? "—"} FPS`}
+                    {progress.kind === "network" ? tr("ui.pages_benchmarkLab.ms", { v: d.run.metrics.pingMs?.toFixed(1) ?? "—" }) : tr("ui.pages_benchmarkLab.fps", { v: d.run.metrics.avgFps?.toFixed(1) ?? "—" })}
                     {d.run.flags.length > 0 && <GlassBadge tone="warn">affected</GlassBadge>}
                   </span>
                 )}
@@ -627,7 +629,7 @@ function Runner({ progress }: { progress: Progress }) {
           })}
         </ol>
         <p className="mt-3 text-[12px] text-t2">
-          Counted so far: {a.length} vs {b.length} runs.
+          {tr("ui.pages_benchmarkLab.countedSoFar")}{" "}{a.length} vs {b.length}{" "}{tr("ui.pages_benchmarkLab.runs2")}
         </p>
       </Panel>
     </div>
@@ -656,7 +658,7 @@ function SessionsCompare({ initialGame, onDone }: { initialGame: string | null; 
     const asRun = (s: MatchSummary, k: Side) => ({ step: k, run: { metrics: sessionRuns([s])[0]!, flags: s.frameNote ? [s.frameNote] : [], seconds: s.durationMs / 1000 } });
     useBench.getState().finish({
       mode: "sessions",
-      title: `Benchmark Lab: ${list[0]?.name ?? "sessions"} compared`,
+      title: tr("ui.pages_benchmarkLab.benchmarkLabCompared", { namesessions: list[0]?.name ?? "sessions" }),
       game: list[0]?.name ?? game,
       scene: "Recorded sessions",
       secondsPerRun: 0,
@@ -674,23 +676,23 @@ function SessionsCompare({ initialGame, onDone }: { initialGame: string | null; 
   };
 
   return (
-    <Panel title="Compare recorded sessions" help="Each recorded session counts as one run. Pick at least 4 for each side.">
+    <Panel title={tr("ui.pages_benchmarkLab.compareRecordedSessions")} help={tr("ui.pages_benchmarkLab.eachRecordedSessionCountsAs")}>
       <p className="mb-3 text-[13px] text-warn">
-        Sessions aren't controlled runs: scenes, lengths and what happened in the match differ. Treat the result as a hint; for proof, use a guided test. Stutters are compared per minute.
+        {tr("ui.pages_benchmarkLab.sessionsArenTControlledRuns")}
       </p>
       <div className="mb-3 flex flex-wrap gap-3">
-        <GlassSelect label="Game" value={game} onChange={(g) => (setGame(g), setPick({}))} options={games.map(([id, name]) => ({ value: id, label: name }))} />
-        <GlassSelect label="Main metric" value={primary} onChange={setPrimary} options={["avgFps", "low1Fps", "p99Ms", "stutters"].map((m) => ({ value: m as Metric, label: METRIC_LABEL[m as Metric] }))} />
+        <GlassSelect label={tr("ui.pages_benchmarkLab.game")} value={game} onChange={(g) => (setGame(g), setPick({}))} options={games.map(([id, name]) => ({ value: id, label: name }))} />
+        <GlassSelect label={tr("ui.pages_benchmarkLab.mainMetric")} value={primary} onChange={setPrimary} options={["avgFps", "low1Fps", "p99Ms", "stutters"].map((m) => ({ value: m as Metric, label: METRIC_LABEL[m as Metric] }))} />
       </div>
       {list.length === 0 ? (
-        <p className="text-t2">No recorded sessions yet. Sessions are recorded while a detected game runs.</p>
+        <p className="text-t2">{tr("ui.pages_benchmarkLab.noRecordedSessionsYetSessions")}</p>
       ) : (
-        <table className="w-full text-sm" aria-label="Sessions to compare">
+        <table className="w-full text-sm" aria-label={tr("ui.pages_benchmarkLab.sessionsToCompare")}>
           <thead>
             <tr className="text-left text-[12px] uppercase tracking-wider text-t2">
-              <th className="pb-2 font-semibold">Session</th>
-              <th className="pb-2 text-right font-semibold">Avg FPS</th>
-              <th className="pb-2 text-right font-semibold">Side</th>
+              <th className="pb-2 font-semibold">{tr("ui.pages_benchmarkLab.session")}</th>
+              <th className="pb-2 text-right font-semibold">{tr("ui.pages_benchmarkLab.avgFps")}</th>
+              <th className="pb-2 text-right font-semibold">{tr("ui.pages_benchmarkLab.side")}</th>
             </tr>
           </thead>
           <tbody>
@@ -701,7 +703,7 @@ function SessionsCompare({ initialGame, onDone }: { initialGame: string | null; 
                 <td className="py-2 text-right">
                   <GlassSegmented
                     size="sm"
-                    label={`Side for session ${s.id}`}
+                    label={tr("ui.pages_benchmarkLab.sideForSession", { id: s.id })}
                     value={pick[s.id] ?? "none"}
                     onChange={(v) => setPick((p) => ({ ...p, [s.id]: v === "none" ? undefined : (v as Side) }))}
                     options={[
@@ -718,10 +720,10 @@ function SessionsCompare({ initialGame, onDone }: { initialGame: string | null; 
       )}
       <div className="mt-4 flex items-center gap-3">
         <GlassButton kind="primary" icon={<FlaskConical size={16} />} disabled={sa.length === 0 || sb.length === 0} onClick={() => void compare()}>
-          Compare {sa.length} vs {sb.length}
+          {tr("ui.pages_benchmarkLab.compare")}{" "}{sa.length} vs {sb.length}
         </GlassButton>
         {(sa.length > 0 || sb.length > 0) && (sa.length < MIN_RUNS || sb.length < MIN_RUNS) && (
-          <span className="text-[12px] text-t2">With fewer than {MIN_RUNS} per side the answer is always "Not enough runs".</span>
+          <span className="text-[12px] text-t2">{tr("ui.pages_benchmarkLab.withFewerThan")}{" "}{MIN_RUNS}{" "}{tr("ui.pages_benchmarkLab.perSideTheAnswerIs")}</span>
         )}
       </div>
     </Panel>
@@ -753,7 +755,7 @@ function Results({ t, onNew }: { t: TestRecord; onNew: () => void }) {
               CSV
             </GlassButton>
             <GlassButton size="sm" kind="primary" onClick={onNew}>
-              New test
+              {tr("ui.pages_benchmarkLab.newTest")}
             </GlassButton>
           </div>
         }
@@ -761,23 +763,23 @@ function Results({ t, onNew }: { t: TestRecord; onNew: () => void }) {
         <div className="flex flex-wrap items-center gap-3">
           <GlassBadge tone={VERDICT_TONE[r.verdict]}>{VERDICT_TEXT[r.verdict]}</GlassBadge>
           <span className="text-t1">{headline(r)}</span>
-          {t.previewData && <GlassBadge tone="beta">Preview data</GlassBadge>}
+          {t.previewData && <GlassBadge tone="beta">{tr("ui.pages_benchmarkLab.previewData")}</GlassBadge>}
         </div>
         <p className="mt-2 text-[13px] text-t2">
           A = {t.sideA}, B = {t.sideB}. {t.game}
-          {t.secondsPerRun ? ` · ${t.secondsPerRun} s per run · ${t.interleaved ? "interleaved" : "blocked"} order` : ""}. A change counts only when the exact Mann–Whitney test gives p ≤ 0.05 and it is bigger than the noise band (twice the run-to-run spread, or the practical threshold if that is larger), and the guard metrics didn't get worse.
-          {r.verdict === "noDifference" && " No measurable difference means: on this PC, in this scene, the change didn't do anything that could be told apart from normal run-to-run variation."}
+          {t.secondsPerRun ? tr("ui.pages_benchmarkLab.sPerRunOrder", { secondsPerRun: t.secondsPerRun, v: t.interleaved ? "interleaved" : "blocked" }) : ""}{tr("ui.pages_benchmarkLab.aChangeCountsOnlyWhen")}
+          {r.verdict === "noDifference" && tr("ui.pages_benchmarkLab.noMeasurableDifferenceMeansOn")}
         </p>
-        <table className="mt-4 w-full text-sm" aria-label="Benchmark results">
+        <table className="mt-4 w-full text-sm" aria-label={tr("ui.pages_benchmarkLab.benchmarkResults")}>
           <thead>
             <tr className="text-left text-[12px] uppercase tracking-wider text-t2">
-              <th className="pb-2 font-semibold">Metric</th>
-              <th className="pb-2 text-right font-semibold">A mean ± SD</th>
-              <th className="pb-2 text-right font-semibold">B mean ± SD</th>
-              <th className="pb-2 text-right font-semibold">Change</th>
-              <th className="pb-2 text-right font-semibold">Noise band</th>
+              <th className="pb-2 font-semibold">{tr("ui.pages_benchmarkLab.metric")}</th>
+              <th className="pb-2 text-right font-semibold">{tr("ui.pages_benchmarkLab.aMeanSd")}</th>
+              <th className="pb-2 text-right font-semibold">{tr("ui.pages_benchmarkLab.bMeanSd")}</th>
+              <th className="pb-2 text-right font-semibold">{tr("ui.pages_benchmarkLab.change")}</th>
+              <th className="pb-2 text-right font-semibold">{tr("ui.pages_benchmarkLab.noiseBand")}</th>
               <th className="pb-2 text-right font-semibold">p</th>
-              <th className="pb-2 text-right font-semibold">Verdict</th>
+              <th className="pb-2 text-right font-semibold">{tr("ui.pages_benchmarkLab.verdict")}</th>
             </tr>
           </thead>
           <tbody>
@@ -785,7 +787,7 @@ function Results({ t, onNew }: { t: TestRecord; onNew: () => void }) {
               <tr key={m.metric} className="border-t border-white/[0.06]">
                 <td className="py-2.5 text-t1">
                   {METRIC_LABEL[m.metric]}
-                  {t.mode === "sessions" && m.metric === "stutters" ? " per minute" : ""}
+                  {t.mode === "sessions" && m.metric === "stutters" ? tr("ui.pages_benchmarkLab.perMinute") : ""}
                   {m.metric === r.primary && <span className="ml-2 text-[11px] text-t2">main</span>}
                 </td>
                 <td className="num py-2.5 text-right">
@@ -806,7 +808,7 @@ function Results({ t, onNew }: { t: TestRecord; onNew: () => void }) {
         </table>
         {t.done.some((d) => d.run.flags.length > 0 && d.step !== "W") && (
           <p className="mt-3 text-[13px] text-warn">
-            {t.done.filter((d) => d.run.flags.length > 0 && d.step !== "W").length} kept run(s) were marked affected; see the export for what happened in each.
+            {t.done.filter((d) => d.run.flags.length > 0 && d.step !== "W").length}{" "}{tr("ui.pages_benchmarkLab.keptRunSWereMarked")}
           </p>
         )}
       </Panel>

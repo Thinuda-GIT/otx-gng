@@ -1,26 +1,28 @@
+import { tr } from "../i18n";
+import "../i18n/ui/shell_coreBadge";
 import type { CoreConnection } from "../backend/types";
 import { GlassBadge } from "../design-system";
 
 /** One-line Core service state, shared by Settings, the wizard and the top bar. */
 export function coreLabel(core: CoreConnection | null): { text: string; tone: "ok" | "warn" | "danger" | "neutral" } {
-  if (!core) return { text: "Checking…", tone: "neutral" };
+  if (!core) return { text: tr("ui.shell_coreBadge.checking"), tone: "neutral" };
   switch (core.link) {
     case "connected": {
       const st = core.status;
-      if (st?.safeMode) return { text: "Connected · Safe Mode", tone: "warn" };
-      if (st?.mode === "console") return { text: "Connected · developer console", tone: "warn" };
-      return { text: "Connected", tone: "ok" };
+      if (st?.safeMode) return { text: tr("ui.shell_coreBadge.connectedSafeMode"), tone: "warn" };
+      if (st?.mode === "console") return { text: tr("ui.shell_coreBadge.connectedDeveloperConsole"), tone: "warn" };
+      return { text: tr("ui.shell_coreBadge.connected"), tone: "ok" };
     }
     case "notRunning":
-      return { text: "Not running", tone: "neutral" };
+      return { text: tr("ui.shell_coreBadge.notRunning"), tone: "neutral" };
     case "untrusted":
-      return { text: "Untrusted pipe: not connected", tone: "danger" };
+      return { text: tr("ui.shell_coreBadge.untrustedPipeNotConnected"), tone: "danger" };
     case "rejected":
-      return { text: "Refused by the Core", tone: "danger" };
+      return { text: tr("ui.shell_coreBadge.refusedByTheCore"), tone: "danger" };
     case "needsRepair":
-      return { text: "OTX needs to be repaired or restarted", tone: "warn" };
+      return { text: tr("ui.shell_coreBadge.otxNeedsToBeRepaired"), tone: "warn" };
     default:
-      return { text: "Error", tone: "danger" };
+      return { text: tr("ui.shell_coreBadge.error"), tone: "danger" };
   }
 }
 
