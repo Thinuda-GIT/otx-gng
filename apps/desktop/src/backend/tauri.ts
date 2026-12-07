@@ -235,6 +235,10 @@ export class TauriBackend extends MockBackend {
 
   private ramLog: RamCleanResult[] = [];
 
+  override async getSensors(bridgePort: number | null) {
+    return invoke<import("./generated/Sensors").Sensors>("monitor_sensors", { bridgePort });
+  }
+
   override async getRamStatus(): Promise<RamStatus> {
     const s = await invoke<SystemMetrics>("monitor_system");
     return ramStatusFrom(s.ramTotalMb, s.ramAvailableMb, s.commitMb, s.commitLimitMb, s.standbyMb ?? 0, s.hardFaults ?? null);

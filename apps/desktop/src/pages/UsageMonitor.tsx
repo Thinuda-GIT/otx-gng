@@ -7,6 +7,7 @@ import { Glass, GlassBadge, GlassButton, GlassModal, GlassSegmented, GlassTable,
 import { analyzeBottleneck, liveWindow } from "../lib/bottleneck";
 import type { Verdict } from "../backend/generated/Verdict";
 import { VerdictCard } from "../components/VerdictCard";
+import { SensorsPanel } from "../components/SensorsPanel";
 import { formatGB, formatMB, formatRate } from "../lib/format";
 import { useLive } from "../store/live";
 import { useSettings } from "../store/settings";
@@ -269,6 +270,12 @@ export function UsageMonitor() {
           <p>Per-app network traffic is measured in the Network Analyzer from Phase 6 (it needs the Core service).</p>
         </div>
       </Glass>
+
+      {hwMon && (
+        <div className="mb-5">
+          <SensorsPanel active={hwMon && !paused} />
+        </div>
+      )}
 
       <div className="grid grid-cols-1 gap-5 2xl:grid-cols-[1fr_400px]">
         <Glass className="overflow-hidden">

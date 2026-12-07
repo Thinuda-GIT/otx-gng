@@ -270,6 +270,19 @@ export class MockBackend implements Backend {
     return { ok: true, dryRun, changes };
   }
 
+  async getSensors(bridgePort: number | null): Promise<import("./generated/Sensors").Sensors> {
+    await sleep(60);
+    const j = (v: number, d: number) => Math.round((v + (Math.random() - 0.5) * d) * 10) / 10;
+    return {
+      gpus: [
+        { name: "NVIDIA GeForce RTX 4070", temperatureC: j(62, 2), temperatureMaxC: 88, temperatureWarningC: null, fanRpm: Math.round(j(1450, 60)), fanMaxRpm: 3300, powerPct: j(71, 6), memoryClockMhz: 10501, memoryMaxMhz: 10501, engineClockMhz: Math.round(j(2610, 40)), engineMaxMhz: 2805 },
+      ],
+      cpu: { baseMhz: 3200, effectiveMhz: j(4380, 120), perCoreMhz: Array.from({ length: 12 }, () => j(4300, 400)), performanceLimitPct: 100, limitFlags: 0 },
+      bridge: bridgePort ? { source: "LibreHardwareMonitor", cpuTemperatureC: j(68, 3), cpuPackagePowerW: j(34, 4) } : null,
+      notes: [],
+    };
+  }
+
   async getRamStatus(): Promise<RamStatus> {
     const total = MOCK_SYSTEM.info.ramMb;
     const commitLimit = total + 4_096;

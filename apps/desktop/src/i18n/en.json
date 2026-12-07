@@ -114,7 +114,7 @@
     "accuracyHint": "Higher accuracy takes more samples before deciding, which is slower but more reliable.",
     "advanced": "Advanced options",
     "hardware": "Hardware data monitoring",
-    "hardwareHint": "Temperatures, clocks and fans. Off by default: CPU sensors need an optional driver.",
+    "hardwareHint": "GPU temperature, fan, power and clocks as your graphics driver reports them, plus CPU clocks and throttling. Read-only; OTX.GNG installs no sensor driver.",
     "shortcut": "Shortcut to restart all connections",
     "shortcutHint": "Click, then press the new key combination. Esc cancels.",
     "redirection": "Redirection method",

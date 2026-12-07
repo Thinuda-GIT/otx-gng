@@ -528,6 +528,63 @@ pub struct SystemMetrics {
     pub notes: Vec<String>,
 }
 
+/// Driver-reported GPU sensors (Step 9): `D3DKMTQueryAdapterInfo` with the adapter and node
+/// performance-data queries. `None` = not reported by the driver.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, TS, Default)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct GpuSensors {
+    pub name: String,
+    pub temperature_c: Option<f32>,
+    pub temperature_max_c: Option<f32>,
+    pub temperature_warning_c: Option<f32>,
+    pub fan_rpm: Option<u32>,
+    pub fan_max_rpm: Option<u32>,
+    /// Board power as a percentage of the driver's limit.
+    pub power_pct: Option<f32>,
+    pub memory_clock_mhz: Option<f32>,
+    pub memory_max_mhz: Option<f32>,
+    /// The fastest engine clock now, and its maximum (non-overclocked).
+    pub engine_clock_mhz: Option<f32>,
+    pub engine_max_mhz: Option<f32>,
+}
+
+/// CPU clocks and throttling from the "Processor Information" performance counters (Step 9).
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, TS, Default)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct CpuSensors {
+    /// Base (nominal) frequency.
+    pub base_mhz: Option<f32>,
+    /// Effective clock: base × "% Processor Performance".
+    pub effective_mhz: Option<f32>,
+    pub per_core_mhz: Vec<f32>,
+    /// "% Performance Limit": below 100 means power, thermal or platform limits hold it back.
+    pub performance_limit_pct: Option<f32>,
+    pub limit_flags: Option<u32>,
+}
+
+/// CPU temperature from a sensor tool the user already runs (optional, read-only bridge).
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct BridgeReading {
+    /// "LibreHardwareMonitor" or "HWiNFO".
+    pub source: String,
+    pub cpu_temperature_c: Option<f32>,
+    pub cpu_package_power_w: Option<f32>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, TS, Default)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct Sensors {
+    pub gpus: Vec<GpuSensors>,
+    pub cpu: CpuSensors,
+    pub bridge: Option<BridgeReading>,
+    pub notes: Vec<String>,
+}
+
 #[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq, TS)]
 #[serde(rename_all = "camelCase")]
 #[ts(export)]

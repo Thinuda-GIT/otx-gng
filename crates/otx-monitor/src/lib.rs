@@ -10,6 +10,7 @@ pub mod nt;
 pub mod pdh;
 pub mod policy;
 pub mod sampling;
+pub mod sensors;
 
 use otx_protocol::{PriorityLevel, ProcessCategory, ProcessGroup, ProcessRef, SystemMetrics};
 use std::collections::HashMap;
@@ -107,6 +108,28 @@ impl Monitor {
     }
 
     /// System-wide sample. Call about once per second; rates are measured since the last call.
+    /// Step 9 sensors: GPU values from the driver (read now), CPU clocks and throttling from the
+    /// counters the last `system()` call collected. Read-only; no drivers.
+    pub fn sensors(&mut self, bridge_port: Option<u16>) -> otx_protocol::Sensors {
+        let cpu = self.pdh.as_ref().map(|p| p.cpu_sensors()).unwrap_or_default();
+        let gpus: Vec<_> = sensors::win::gpus().iter().map(sensors::gpu_from).collect();
+        let mut notes = Vec::new();
+        if gpus.is_empty() || gpus.iter().all(sensors::gpu_empty) {
+            notes.push("Not reported by your GPU driver.".to_string());
+        }
+        if cpu.effective_mhz.is_none() {
+            notes.push("CPU clock counters are unavailable on this PC.".to_string());
+        }
+        let bridge = bridge_port.and_then(|port| match sensors::bridge::read_lhm(port) {
+            Ok(b) => Some(b),
+            Err(e) => {
+                notes.push(format!("Sensor bridge: {e}"));
+                None
+            }
+        });
+        otx_protocol::Sensors { gpus, cpu, bridge, notes }
+    }
+
     pub fn system(&mut self) -> SystemMetrics {
         let mut notes = Vec::new();
 

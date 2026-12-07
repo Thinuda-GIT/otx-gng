@@ -71,3 +71,10 @@ Record each run in `PROGRESS.md` with date, Windows build and result.
 | G1 | Close during play | VM: Notepad with unsaved text and Spotify set to Close; start Game Mode | Spotify closes; Notepad shows its save prompt and is left running (Force off); with Force on, Notepad is ended after 10 s; "Reopen after" starts Spotify when the session ends |
 | G2 | Pause services | VM: turn on Windows Search and Adobe Acrobat Update, start and end Game Mode | Both stopped during the session (services.msc), running again after; start type unchanged |
 | G3 | Keep untouched | VM: keep obs64.exe untouched, try End task on it in Usage Monitor and run a RAM clean | End task is refused with the keep-untouched message; the cleaner skips it |
+
+## Sensors (Step 9)
+
+| ID | What | How | Pass when |
+|----|------|-----|-----------|
+| H1 | Sensors next to Task Manager (read-only, may run on the dev PC) | Turn on Hardware data monitoring, open Usage Monitor and Task Manager → Performance | GPU temperature within ±2 °C of Task Manager's GPU temperature; CPU "Speed" close to the effective clock; idle GPU shows "Not reported" for engine clock rather than 0 |
+| H2 | Sensor bridge | Run LibreHardwareMonitor with Remote web server on port 8085, turn on the bridge | CPU temperature matches LHM's "Core (Tctl/Tdie)" or "CPU Package"; with LHM closed the panel explains how to start it; with authentication on it explains the 401 |

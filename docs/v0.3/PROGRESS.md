@@ -73,9 +73,9 @@ Resume rule: re-read `CLAUDE.md`, the master prompt and this file, then continue
 - [x] Step 8 independent review (2.10) — 3 blockers + 6 should-fix + 5 nits; all fixed or decided, see log
 
 ## Step 9 — Sensors without drivers
-- [ ] GPU via D3DKMT perf data (temp, fan, power, clocks); "Not reported by your GPU driver"
-- [ ] CPU clocks + throttling via PDH Processor Information
-- [ ] Optional Sensor bridge (LibreHardwareMonitor / HWiNFO) with driver warning
+- [x] GPU via D3DKMT perf data (temp, fan, power, clocks); "Not reported by your GPU driver" — `otx-monitor::sensors` (structures from the `windows` crate's d3dkmthk metadata, KMTQAITYPE 61/62/63), parser unit tests incl. zero-RPM fans and garbage values. Read on this PC: RTX 5050 Laptop 48.6 °C (max 89), memory 9001/12001 MHz; Radeon 740M 49 °C, 800/2799 MHz — plausible
+- [x] CPU clocks + throttling via PDH Processor Information (`Processor Frequency`, `% Processor Performance`, per-core instances, `% Performance Limit`, `Performance Limit Flags`; checked with typeperf: base 3201 MHz, ~136 % → ~4.35 GHz)
+- [x] Optional Sensor bridge, off by default: LibreHardwareMonitor's local web server (127.0.0.1 only, no credentials) with the PawnIO/FACEIT warning. HWiNFO held back (proprietary shared-memory headers, paid feature; D-v3-17). Usage Monitor shows the Sensors panel when Hardware data monitoring is on; manual check H1 compares with Task Manager
 
 ## Step 10 — Library 2.0
 - [ ] Launchers: GOG, EA app, Ubisoft, Battle.net, Xbox/MS Store, Rockstar, Amazon, itch.io, manual add (fixture tests)

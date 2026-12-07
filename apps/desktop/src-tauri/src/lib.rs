@@ -144,6 +144,14 @@ async fn monitor_system(state: tauri::State<'_, AppState>) -> Result<SystemMetri
     with_monitor(&state, |m| m.system()).await
 }
 
+/// GPU and CPU sensors without drivers (Step 9). Read-only.
+#[tauri::command]
+async fn monitor_sensors(state: tauri::State<'_, AppState>, bridge_port: Option<u16>) -> Result<otx_protocol::Sensors, String> {
+    // The bridge only ever talks to 127.0.0.1 on a user-chosen port above 1023.
+    let port = bridge_port.filter(|p| *p > 1023);
+    with_monitor(&state, move |m| m.sensors(port)).await
+}
+
 #[tauri::command]
 async fn monitor_processes(state: tauri::State<'_, AppState>) -> Result<Vec<ProcessGroup>, String> {
     with_monitor(&state, |m| m.processes()).await
@@ -353,6 +361,7 @@ pub fn run() {
             boost::tweaks_status,
             boost::tweak_set,
             checkup::checkup_run,
+            monitor_sensors,
             startup::startup_list,
             background::close_apps,
             background::relaunch_closed,

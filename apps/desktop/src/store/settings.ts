@@ -22,6 +22,9 @@ export interface Settings {
   accuracy: "low" | "medium" | "high";
   // Advanced
   hardwareMonitoring: boolean;
+  /** Optional Sensor bridge (Step 9): LibreHardwareMonitor's local web server. Off by default. */
+  sensorBridge: boolean;
+  sensorBridgePort: number;
   restartShortcut: string;
   restoreShortcut: string;
   redirectionMethod: "auto" | "firewall-qos" | "wireguard" | "windivert";
@@ -90,6 +93,8 @@ export const DEFAULT_SETTINGS: Settings = {
   dualRoutes: false, // needs a relay (Tier 2); disabled until one is configured
   accuracy: "medium",
   hardwareMonitoring: false,
+  sensorBridge: false,
+  sensorBridgePort: 8085,
   restartShortcut: "Shift+Ctrl+Q",
   restoreShortcut: "Shift+Ctrl+Alt+R",
   redirectionMethod: "auto",

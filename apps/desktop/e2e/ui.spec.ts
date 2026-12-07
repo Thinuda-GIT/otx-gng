@@ -359,3 +359,21 @@ test("pc boost: background tab — close, keep untouched, pause a service", asyn
   await expect(svc).toBeChecked();
   await page.screenshot({ path: "test-results/shots/boost-background.png" });
 });
+
+test("usage monitor: sensors panel shows GPU and CPU values (Step 9)", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await boot(page, "full");
+  await open(page, "General Settings");
+  await page.getByRole("switch", { name: "Hardware data monitoring" }).click();
+  await open(page, "Usage Monitor");
+  const panel = page.getByLabel("Sensors");
+  await expect(panel.getByText("NVIDIA GeForce RTX 4070")).toBeVisible();
+  await expect(panel.getByText(/MHz \(base 3,200\)/)).toBeVisible();
+  await expect(panel.getByText("None right now")).toBeVisible();
+  await expect(panel.getByText("Needs a sensor tool")).toBeVisible();
+  await page.getByRole("switch", { name: "Sensor bridge" }).click();
+  await expect(panel.getByText(/°C \(from LibreHardwareMonitor\)/)).toBeVisible();
+  await expect(page.getByText(/FACEIT blocks PawnIO/)).toBeVisible();
+  await expectAccessible(page, "sensors panel");
+  await page.screenshot({ path: "test-results/shots/usage-sensors.png" });
+});

@@ -308,6 +308,9 @@ export interface Backend {
   applyPreset(preset: Exclude<TweakPreset, "custom">, dryRun: boolean): Promise<TweakApplyResult>;
 
   getRamStatus(): Promise<RamStatus>;
+  /** GPU and CPU sensors without drivers (Step 9). */
+  /** `bridgePort`: read CPU temperature from LibreHardwareMonitor on this PC (null = off). */
+  getSensors(bridgePort: number | null): Promise<import("./generated/Sensors").Sensors>;
   cleanRam(methods: RamMethod[], trigger: RamCleanResult["trigger"]): Promise<RamCleanResult>;
   getRamHistory(): Promise<RamCleanResult[]>;
 
