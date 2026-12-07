@@ -118,6 +118,12 @@ export async function importProfile(text: string, vet: (exes: string[]) => Promi
     else notes.push(`"${k}" had a value OTX.GNG doesn't allow, so the default is used.`);
   }
   const p = out as unknown as GameProfile;
+  // The Mini HUD is the user's own per-game choice, made in the editor (with the anti-cheat notice
+  // for strict games), so an imported file can't turn it on.
+  if (p.miniHud) {
+    p.miniHud = false;
+    notes.push("The Mini HUD stays off after an import: allow it in the profile if you want it.");
+  }
   const exes = [...p.closeApps.map((c) => c.exe), ...p.backgroundApps];
   const why = exes.length ? await vet(exes) : [];
   const refused = new Map(exes.map((e, i) => [e.toLowerCase(), why[i] ?? null] as const).filter(([, w]) => w));

@@ -14,6 +14,7 @@ import { backend } from "../backend";
 import type { CoreConnection, CoreMetrics, SystemSnapshot } from "../backend/types";
 import { isTauri } from "../lib/tauri";
 import { DbIpCredit, NetworkNames } from "./settings/NetworkNames";
+import { HudPreview } from "./settings/HudPreview";
 
 /** Builds "Shift+Ctrl+Q"-style strings. Requires at least one modifier so plain typing is never stolen. */
 export function shortcutFromEvent(e: Pick<KeyboardEvent, "key" | "ctrlKey" | "shiftKey" | "altKey" | "metaKey">): string | null {
@@ -43,7 +44,7 @@ export function Settings() {
   const gpuTier = useLive((x) => x.gpuTier);
   const system = useLive((x) => x.system);
   const core = useLive((x) => x.core);
-  const [capturing, setCapturing] = useState<null | "restartShortcut" | "restoreShortcut" | "benchShortcut">(null);
+  const [capturing, setCapturing] = useState<null | "restartShortcut" | "restoreShortcut" | "benchShortcut" | "hudShortcut">(null);
   const [resetOpen, setResetOpen] = useState(false);
   const [revertOpen, setRevertOpen] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
@@ -175,6 +176,35 @@ export function Settings() {
         </div>
 
         <div className="space-y-5">
+          <Panel title={t("settings.hud")} help={t("settings.hudHelp")}>
+            <p className="mb-3 text-[13px] text-t2">{t("settings.hudIntro")}</p>
+            <Row label={t("settings.hudStyle")}>
+              <GlassSegmented label={t("settings.hudStyle")} size="sm" value={s.hudStyle} onChange={(v) => s.set("hudStyle", v)} options={[{ value: "minimal", label: "Minimal" }, { value: "neon", label: "Neon" }]} />
+            </Row>
+            <Divider />
+            <Row label={t("settings.hudCorner")}>
+              <GlassSelect
+                label={t("settings.hudCorner")}
+                value={s.hudCorner}
+                onChange={(v) => s.set("hudCorner", v)}
+                options={[
+                  { value: "topLeft", label: "Top left" },
+                  { value: "topRight", label: "Top right" },
+                  { value: "bottomLeft", label: "Bottom left" },
+                  { value: "bottomRight", label: "Bottom right" },
+                ]}
+              />
+            </Row>
+            <Divider />
+            <Row label={t("settings.hudShortcut")} hint={capturing === "hudShortcut" ? t("settings.shortcutHint") : t("settings.hudShortcutHint")}>
+              <GlassButton size="sm" icon={<Keyboard size={14} />} onClick={() => setCapturing("hudShortcut")} aria-live="polite">
+                {capturing === "hudShortcut" ? "Press keys…" : s.hudShortcut}
+              </GlassButton>
+            </Row>
+            <HudPreview style={s.hudStyle} corner={s.hudCorner} />
+            <p className="mt-3 text-[12px] text-t2">{t("settings.hudFullscreen")}</p>
+          </Panel>
+
           <Panel title={t("settings.appearance")}>
             <Row label={t("settings.glassQuality")} help={t("settings.glassQualityHint")} hint={`Now: ${glass}${s.glassQuality === "auto" ? ` (GPU: ${gpuTier})` : ""}`}>
               <GlassSegmented label={t("settings.glassQuality")} size="sm" value={s.glassQuality} onChange={(v) => s.set("glassQuality", v)} options={[{ value: "auto", label: "Auto" }, { value: "full", label: "Full" }, { value: "lite", label: "Lite" }, { value: "off", label: "Off" }]} />

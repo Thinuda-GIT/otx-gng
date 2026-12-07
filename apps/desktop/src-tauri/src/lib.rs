@@ -13,6 +13,7 @@ mod core_client;
 mod foreground;
 mod games;
 mod geo;
+mod hud;
 mod net;
 mod quality;
 mod recorder;
@@ -41,6 +42,7 @@ pub struct AppState {
     pub automation: automation::Automation,
     pub recorder: recorder::Recorder,
     pub bench: bench::Bench,
+    pub hud: hud::HudState,
     /// Unprivileged live monitor (no handles to other processes are opened).
     monitor: std::sync::Arc<Mutex<Option<otx_monitor::Monitor>>>,
     close_to_tray: AtomicBool,
@@ -337,6 +339,10 @@ pub fn run() {
                         .find(|(s, _)| s == shortcut)
                         .map(|(_, a)| a.clone());
                     if let Some(a) = action {
+                        // Handled here, so it works while the window is closed to the tray.
+                        if a == "hudToggle" {
+                            hud::toggle(app);
+                        }
                         let _ = app.emit("shortcut", a);
                     }
                 })
@@ -435,6 +441,7 @@ pub fn run() {
                 }
             }
             automation::spawn(app.handle().clone());
+            hud::spawn(app.handle().clone());
             Ok(())
         })
         .build(tauri::generate_context!())

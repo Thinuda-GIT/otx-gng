@@ -181,6 +181,15 @@ pub enum Request {
     },
     /// Stop recording and return the frame times.
     StopCapture,
+    /// Mini HUD (Step 13): the frame times of the last `seconds` (at most 30) of this process,
+    /// without stopping anything. Starts a live-only capture when none is running; another
+    /// process's capture is left alone (empty reply).
+    PeekCapture {
+        target: ProcessRef,
+        seconds: u32,
+    },
+    /// Mini HUD hidden: stops the capture only if `PeekCapture` started it.
+    EndPeek,
     /// PC Checkup: read-only machine facts (deep = also the 60 s DPC/ISR trace).
     GetCheckupFacts {
         deep: bool,
@@ -1089,6 +1098,8 @@ mod tests {
                 dry_run: false,
             },
             Request::StartCapture { target: r },
+            Request::PeekCapture { target: r, seconds: 20 },
+            Request::EndPeek,
         ] {
             let f = RequestFrame { id: 4, request };
             assert_eq!(decode::<RequestFrame>(&serde_json::to_vec(&f).unwrap()).unwrap(), f);

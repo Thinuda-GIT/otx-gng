@@ -16,6 +16,8 @@ OTX.GNG — Built and performed by Thinuda.
   - Live ping: one small ICMP echo per second to the detected game server, or `1.1.1.1`, while
     the window is open.
   - Relay test: three small UDP pings to relays you added.
+  - Mini HUD (only for games you allowed it for): one small ICMP echo per second to the game
+    server (or your first internet hop) while it shows.
   - Benchmark Lab network tests: one small ICMP echo per second to the game server (or your first
     internet hop) during each run. Test results stay on this PC unless you export them.
   - Wi-Fi Doctor reads Windows' own list of nearby networks; it starts no scan and sends nothing.

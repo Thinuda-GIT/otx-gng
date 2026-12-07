@@ -19,6 +19,7 @@ tauri-build = { version = "2", features = [] }
 otx-checkup = { version = "0.2.0", path = "../../../crates/otx-checkup" }
 otx-startup = { version = "0.2.0", path = "../../../crates/otx-startup" }
 otx-games = { version = "0.2.0", path = "../../../crates/otx-games" }
+otx-hud = { version = "0.2.0", path = "../../../crates/otx-hud" }
 otx-monitor = { version = "0.2.0", path = "../../../crates/otx-monitor" }
 otx-net = { version = "0.2.0", path = "../../../crates/otx-net" }
 otx-protocol = { version = "0.2.0", path = "../../../crates/otx-protocol" }

@@ -288,6 +288,21 @@ pub fn dispatch(state: &Arc<CoreState>, f: RequestFrame, client_pid: u32) -> Res
             }
         }
         Request::StopCapture => ResponseFrame::ok(f.id, Response::Capture(crate::capture::stop())),
+        Request::PeekCapture { target, seconds } => {
+            let alive = || {
+                otx_monitor::nt::processes()
+                    .map(|ps| ps.iter().any(|p| p.pid == target.pid && p.create_time == target.create_time))
+                    .unwrap_or(false)
+            };
+            match crate::capture::peek(target.pid, seconds.min(crate::capture::PEEK_MAX_S), alive) {
+                Ok(ft) => ResponseFrame::ok(f.id, Response::Capture(ft)),
+                Err(e) => ResponseFrame::err(f.id, ErrorCode::Unsupported, e),
+            }
+        }
+        Request::EndPeek => {
+            crate::capture::end_peek();
+            ResponseFrame::ok(f.id, Response::Pong)
+        }
         Request::ClearAdapterPreference => {
             let n = crate::netif::unprefer(state);
             ResponseFrame::ok(

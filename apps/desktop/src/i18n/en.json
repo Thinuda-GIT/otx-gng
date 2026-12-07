@@ -151,6 +151,14 @@
     "restoreShortcutHint": "Removes every OTX.GNG firewall rule and QoS limit at once, from anywhere.",
     "benchShortcut": "Benchmark Lab start/stop shortcut",
     "benchShortcutHint": "Starts and stops runs from inside the game without switching windows. Only active while a Benchmark Lab test runs.",
+    "hud": "Mini HUD",
+    "hudHelp": "A small native window over the game: FPS, 1% low, frame time, CPU, GPU, GPU temperature and ping, updated at most twice a second.",
+    "hudIntro": "Off by default. Allow it per game in Library → the game → Profile. It is a separate window: it never injects into the game, reads its memory or captures its image, never takes focus and lets clicks through. It shows only while that game is in front.",
+    "hudStyle": "Style",
+    "hudCorner": "Corner",
+    "hudShortcut": "Show/hide shortcut",
+    "hudShortcutHint": "Hides or shows the Mini HUD from inside the game.",
+    "hudFullscreen": "Visible over windowed and borderless games. Exclusive fullscreen hides it: Windows gives that game the whole display, so use borderless if you want the HUD.",
     "core": "Core service",
     "coreHelp": "The privileged Windows service that applies and reverts changes. It accepts only typed requests from this app."
   }

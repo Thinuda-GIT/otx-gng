@@ -301,3 +301,20 @@ Format: date · decision · why · alternatives considered.
 - **0.1% low isn't offered as the main metric** (10,000 frames per run means over 160 FPS for 60 s); it is still
   reported when measured, and a metric missing from runs says why instead of "needs more runs".
 - **Browser-preview results** are labelled as generated on the Tweak Card and in every export.
+
+## 2026-12-07 — D-v3-22: Mini HUD (Step 13)
+- **GDI, not Direct2D:** the HUD draws a few lines of text twice a second at most. GDI with a memory bitmap needs no
+  device or factory, measured 0.08–0.18 % of one core and under 1 MB; Direct2D would add a device and DirectWrite for
+  no visible gain. Per-window opacity (`LWA_ALPHA`, 225/255) instead of per-pixel alpha: GDI text has no alpha channel.
+- **Driven from Rust, not the UI:** the web view can be closed to the tray. The app's Rust side reads the running
+  game, its profile's `hud` flag (pushed with the other per-game extras) and the look; the hotkey is handled in the
+  global-shortcut handler. The UI only explains when nothing appeared.
+- **Live frames without taking the capture:** `PeekCapture` reads the last seconds of a running capture of that
+  game, or starts a live-only one (kept to the last 30 s); a capture of another process is never touched, so sessions
+  and Benchmark Lab runs are unaffected. `EndPeek` stops only a live-only capture.
+- **Shows only while the game is in front** (the foreground window belongs to the game's process; window-manager
+  queries only), on that window's monitor, scaled to its DPI. It re-asserts only its own topmost position.
+- **Per-game allow only:** a profile import never turns it on, so the strict anti-cheat notice can't be skipped.
+  Games without their own profile never show it.
+- **1% low needs 1,000 frames** (Appendix B), so the HUD uses the last 20 s and shows "—" below ~50 FPS; FPS and
+  frame time are from the last second.

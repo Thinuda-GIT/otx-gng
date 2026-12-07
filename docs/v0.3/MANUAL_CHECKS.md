@@ -106,3 +106,12 @@ Record each run in `PROGRESS.md` with date, Windows build and result.
 | B3 | Run quality flags | During a run, start a heavy background task (e.g. a file compression), and on a laptop unplug the charger | The run is flagged "Other apps…" / "Power source changed" and offers Repeat or Keep |
 | B4 | Run length with OTX hidden | Same test with OTX minimised to the tray during every run | Every run's seconds in the CSV export equal the setting; the countdown may finish late, but no run is longer |
 | B5 | Restart-bound tweak | Test PC with HAGS on: Benchmark Lab → One tweak → Hardware-accelerated GPU scheduling, 4 runs | The test asks for a PC restart before the warm-up and again before the B runs, continues after each restart, and HAGS is back on at the end (with a restart note) unless the verdict was Worse |
+
+## Mini HUD (Step 13)
+
+| ID | What | How | Pass when |
+|----|------|-----|-----------|
+| M1 | Over a real game | Test PC: allow the Mini HUD in a DirectX 11/12 game's profile, play borderless, then windowed | Values update about twice a second and match the Usage Monitor; clicks reach the game through the HUD; the game keeps focus; the HUD hides when you Alt+Tab away |
+| M2 | Exclusive fullscreen | Same game in exclusive fullscreen | The HUD isn't visible (expected); nothing flickers or minimises |
+| M3 | Strict anti-cheat | A game with a kernel-level anti-cheat: allow the HUD after the notice, play a match | No anti-cheat warning or kick; record the game and anti-cheat in ANTICHEAT_NOTES.md either way |
+| M4 | Hotkey with the window in the tray | Close OTX to the tray, start an allowed game, press Shift+Ctrl+Alt+H twice | The HUD hides and comes back; the game keeps focus |

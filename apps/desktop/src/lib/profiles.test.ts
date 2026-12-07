@@ -14,6 +14,12 @@ describe("Profiles 2.0", () => {
     expect(r.notes).toEqual([]);
   });
 
+  it("an import never turns the Mini HUD on (the editor's anti-cheat notice can't be skipped)", async () => {
+    const r = await importProfile(exportProfile("Valorant", { ...DEFAULT_PROFILE, miniHud: true }), vetNone);
+    expect(r.profile.miniHud).toBe(false);
+    expect(r.notes.join(" ")).toMatch(/Mini HUD stays off/);
+  });
+
   it("refuses files that aren't profiles", async () => {
     await expect(importProfile("{nope", vetNone)).rejects.toThrow("isn't JSON");
     await expect(importProfile(JSON.stringify({ profile: {} }), vetNone)).rejects.toThrow("isn't an OTX.GNG game profile");

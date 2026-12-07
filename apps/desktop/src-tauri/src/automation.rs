@@ -20,7 +20,7 @@ use tauri::{AppHandle, Emitter, Manager};
 #[derive(Default)]
 pub struct Automation {
     pub config: Mutex<AutoConfig>,
-    current: Mutex<Option<Running>>,
+    pub(crate) current: Mutex<Option<Running>>,
     /// Present-rate probes already done: (pid, create time) → FPS (None = could not measure).
     probed: Mutex<HashMap<(u32, u64), Option<f32>>>,
 }
@@ -40,6 +40,15 @@ pub struct AutoConfig {
     pub extras: HashMap<String, GameExtras>,
     /// The keep-untouched list (never closed).
     pub keep: Vec<String>,
+    /// Mini HUD look (Step 13); whether it shows is per game (`GameExtras::hud`).
+    pub hud: HudLook,
+}
+
+#[derive(Clone, Copy, Default, serde::Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct HudLook {
+    pub corner: otx_hud::Corner,
+    pub style: otx_hud::Style,
 }
 
 #[derive(Clone, Default, serde::Deserialize)]
@@ -48,6 +57,8 @@ pub struct GameExtras {
     pub close: Vec<crate::background::CloseApp>,
     /// None: follow the global "Record sessions" setting.
     pub record: Option<bool>,
+    /// The profile allows the Mini HUD (for strict anti-cheat games only after the notice).
+    pub hud: bool,
 }
 
 impl Default for AutoConfig {
@@ -61,6 +72,7 @@ impl Default for AutoConfig {
             sessions_max_mb: (otx_sessions::store::DEFAULT_MAX_BYTES / 1024 / 1024) as u32,
             extras: HashMap::new(),
             keep: Vec::new(),
+            hud: HudLook::default(),
         }
     }
 }

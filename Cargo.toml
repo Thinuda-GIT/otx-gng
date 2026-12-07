@@ -10,6 +10,7 @@ members = [
   "crates/otx-sessions",
   "crates/otx-checkup",
   "crates/otx-startup",
+  "crates/otx-hud",
   "tools/testgame",
   "crates/otx-relay",
   "crates/otx-core",

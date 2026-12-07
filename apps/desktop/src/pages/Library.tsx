@@ -306,7 +306,6 @@ function ProfileEditor({ game, onChange, onRemove }: { game: Game; onChange: (p:
   const [notes, setNotes] = useState(p.notes);
   const file = useRef<HTMLInputElement>(null);
   const toast = useUi((s) => s.toast);
-  const later = (step: string) => <GlassBadge tone="neutral" title={`Saved with the profile; OTX.GNG applies it from ${step}.`}>Applies from {step}</GlassBadge>;
 
   const doExport = () => {
     const text = exportProfile(game.name, p);
@@ -380,7 +379,6 @@ function ProfileEditor({ game, onChange, onRemove }: { game: Game; onChange: (p:
       <ToggleRow
         label="Allow the Mini HUD"
         hint="An external window over the game; it never injects into it."
-        badge={later("the Mini HUD update (Step 13)")}
         checked={p.miniHud}
         onChange={(v) => (v && strict ? setHudNotice(true) : set("miniHud", v))}
       />

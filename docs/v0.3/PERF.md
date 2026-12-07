@@ -13,7 +13,7 @@ development PC. "Private" = private bytes summed over `otx-gng.exe` and all of i
 | UI CPU visible and idle | ≤ 2% of one core | 0.05% of total CPU ≈ 0.6% of one core ¹ | **3.3%** of one core ³ (169% before the idle fixes) — missed; 2.15% with glass Off | |
 | Cold start to interactive | ≤ 2 s | not measured — to be measured in CI (Playwright + timing) | not measured | |
 | Page switch | ≤ 150 ms | not measured — Playwright in Step 3 | **30–33 ms** median of 20 (Playwright, Edge, dev build, Home ↔ Usage Monitor) ⁴ | |
-| Mini HUD | ≤ 10 MB, ≤ 0.5% core | n/a (new) | | |
+| Mini HUD | ≤ 10 MB, ≤ 0.5% core | n/a (new) | Step 13: window 0.08–0.18% of one core at 2 updates/s, +0.4–0.7 MB private (`otx-hud` test, debug build); sampler not yet measured | |
 | Installer size | ≤ 10 MB without DB-IP | 2.50 MB (2,500,968 bytes) ² | | |
 
 ¹ Measured 2026-11-16 on this PC with the v0.2 release build (PROGRESS.md v0.2 "Measured on this PC"):

@@ -64,6 +64,38 @@ fn low(sorted: &[f64], share: f64) -> f64 {
     1000.0 / (worst.iter().sum::<f64>() / k as f64)
 }
 
+/// What the Mini HUD shows from the last seconds of frame times: FPS and frame time over the
+/// last second, 1% low over everything given (only with at least `MIN_FRAMES_LOW1` frames).
+#[derive(Debug, Clone, Copy, PartialEq, Default)]
+pub struct Live {
+    pub fps: Option<f64>,
+    pub frame_ms: Option<f64>,
+    pub low1_fps: Option<f64>,
+}
+
+pub fn live(ft: &[f32]) -> Live {
+    let ok: Vec<f64> = ft.iter().map(|&f| f as f64).filter(|f| f.is_finite() && *f > 0.0).collect();
+    let (mut sum, mut n) = (0.0, 0usize);
+    for f in ok.iter().rev() {
+        if sum >= 1000.0 {
+            break;
+        }
+        sum += f;
+        n += 1;
+    }
+    let mut out = Live::default();
+    if n > 0 {
+        out.fps = Some(1000.0 * n as f64 / sum);
+        out.frame_ms = Some(sum / n as f64);
+    }
+    if ok.len() >= MIN_FRAMES_LOW1 {
+        let mut s = ok;
+        s.sort_by(f64::total_cmp);
+        out.low1_fps = Some(low(&s, 0.01));
+    }
+    out
+}
+
 pub fn frame_stats(ft: &[f32], cfg: &Config) -> FrameStats {
     // Frame i covers [end(i) - f(i), end(i)], measured from the first present.
     let mut end = 0.0f64;
@@ -224,5 +256,18 @@ mod tests {
         assert_eq!(c.len(), 100);
         assert_eq!(c.iter().filter(|p| p.1 == 80.0).count(), 1);
         assert_eq!(c[1].0, 100);
+    }
+
+    #[test]
+    fn live_values_for_the_hud() {
+        // 20 s at 100 FPS with every 100th frame at 25 ms.
+        let ft: Vec<f32> = (0..2000).map(|i| if i % 100 == 99 { 25.0 } else { 10.0 }).collect();
+        let l = super::live(&ft);
+        assert!((l.fps.unwrap() - 1000.0 * 99.0 / 1005.0).abs() < 0.5, "{l:?}");
+        assert!((l.frame_ms.unwrap() - 1005.0 / 99.0).abs() < 0.2);
+        assert!((l.low1_fps.unwrap() - 40.0).abs() < 1e-9);
+        let short = super::live(&ft[..500]);
+        assert_eq!(short.low1_fps, None, "fewer than 1,000 frames: no 1% low");
+        assert_eq!(super::live(&[]), super::Live::default());
     }
 }

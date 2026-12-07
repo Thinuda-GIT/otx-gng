@@ -519,3 +519,19 @@ test("benchmark lab 2.0: checklist, warm-up and interleaved runs, verdict on the
   await expect(page.getByText(/(Helped on this PC|No measurable difference|Worse on this PC)/).first()).toBeVisible();
   await expect(page.getByText(/4 vs 4 runs, p = /).first()).toBeVisible();
 });
+
+test("mini hud: settings show the chosen style and corner; allowed per game (Step 13)", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await boot(page, "full");
+  await open(page, "General Settings");
+  await page.getByText("Show/hide shortcut").scrollIntoViewIfNeeded();
+  await expect(page.getByText("144 FPS").first()).toBeVisible();
+  await expect(page.getByText("Exclusive fullscreen hides it", { exact: false })).toBeVisible();
+  await page.getByRole("radio", { name: "Neon" }).click();
+  await expect(page.getByText("1% low").first()).toBeVisible();
+  await expect(page.getByRole("button", { name: "Shift+Ctrl+Alt+H" })).toBeVisible();
+  await expectAccessible(page, "mini hud settings");
+  await page.screenshot({ path: "test-results/shots/settings-hud.png" });
+  const saved = await page.evaluate(() => JSON.parse(localStorage.getItem("otx-gng.settings") ?? "{}").state?.hudStyle);
+  expect(saved).toBe("neon");
+});

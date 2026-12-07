@@ -1,4 +1,6 @@
 /** Persisted user settings (General Settings page). Stored locally; nothing leaves the PC. */
+import type { HudCorner } from "../backend/generated/HudCorner";
+import type { HudStyle } from "../backend/generated/HudStyle";
 import { create } from "zustand";
 import type { CloseRule } from "../lib/background";
 import { persist, createJSONStorage } from "zustand/middleware";
@@ -29,6 +31,10 @@ export interface Settings {
   restoreShortcut: string;
   /** Benchmark Lab: starts and stops runs from inside the game (registered only during a test). */
   benchShortcut: string;
+  /** Mini HUD (Step 13): shows or hides it in the game. Shows only for games whose profile allows it. */
+  hudShortcut: string;
+  hudCorner: HudCorner;
+  hudStyle: HudStyle;
   redirectionMethod: "auto" | "firewall-qos" | "wireguard";
   // Appearance
   glassQuality: GlassQuality;
@@ -102,6 +108,9 @@ export const DEFAULT_SETTINGS: Settings = {
   restartShortcut: "Shift+Ctrl+Q",
   restoreShortcut: "Shift+Ctrl+Alt+R",
   benchShortcut: "Shift+Ctrl+Alt+B",
+  hudShortcut: "Shift+Ctrl+Alt+H",
+  hudCorner: "topLeft",
+  hudStyle: "minimal",
   redirectionMethod: "auto",
   glassQuality: "auto",
   boostPowerOnBattery: false,

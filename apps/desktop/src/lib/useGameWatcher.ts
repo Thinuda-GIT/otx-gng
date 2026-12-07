@@ -36,22 +36,26 @@ export function useGameWatcher(): void {
   const pauseServices = useSettings((s) => s.pauseServices);
   const pauseNetwork = useSettings((s) => s.pauseNetwork);
   const runningExe = useLive((s) => s.runningGame?.exe ?? null);
+  const hudCorner = useSettings((s) => s.hudCorner);
+  const hudStyle = useSettings((s) => s.hudStyle);
 
   // Push automation settings to Rust whenever they change.
   useEffect(() => {
     if (!isTauri()) return;
     const map: Record<string, ReturnType<typeof sessionProfileFrom>> = { default: sessionProfileFrom(DEFAULT_PROFILE) };
-    const extras: Record<string, { close: CloseRule[]; record: boolean | null }> = {};
+    const extras: Record<string, { close: CloseRule[]; record: boolean | null; hud: boolean }> = {};
     for (const [id, saved] of Object.entries(profiles)) {
       const p = { ...DEFAULT_PROFILE, ...saved };
       map[id] = sessionProfileFrom(p);
-      extras[id] = { close: closeListFor(p), record: p.recordSession === "default" ? null : p.recordSession === "on" };
+      // The Mini HUD only for games whose own profile allows it (strict games: after the notice).
+      extras[id] = { close: closeListFor(p), record: p.recordSession === "default" ? null : p.recordSession === "on", hud: p.miniHud };
     }
     const defClose = closeListFor(DEFAULT_PROFILE);
-    if (defClose.length) extras.default = { close: defClose, record: null };
-    const config = { autoGameMode, profiles: map, userMarks, recordSessions, sessionsMax, sessionsMaxMb, extras, keep: keepUntouched };
+    if (defClose.length) extras.default = { close: defClose, record: null, hud: false };
+    const hud = { corner: hudCorner, style: hudStyle };
+    const config = { autoGameMode, profiles: map, userMarks, recordSessions, sessionsMax, sessionsMaxMb, extras, keep: keepUntouched, hud };
     void invoke("set_automation", { config }).catch(() => undefined);
-  }, [autoGameMode, allow, profiles, userMarks, recordSessions, sessionsMax, sessionsMaxMb, keepUntouched, closeDuringPlay, pauseServices, pauseNetwork]);
+  }, [autoGameMode, allow, profiles, userMarks, recordSessions, sessionsMax, sessionsMaxMb, keepUntouched, closeDuringPlay, pauseServices, pauseNetwork, hudCorner, hudStyle]);
 
   // Focus mode: tell the Core which game runs, so its rules (and launchers') are held back even
   // without a Boost session, and come back when it closes.

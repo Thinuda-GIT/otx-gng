@@ -10,7 +10,7 @@ use ferrisetw::provider::Provider;
 use ferrisetw::schema_locator::SchemaLocator;
 use ferrisetw::trace::UserTrace;
 use ferrisetw::EventRecord;
-use std::sync::atomic::{AtomicU32, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 use std::sync::Mutex;
 
 const DXGI: &str = "CA11C036-0102-4A2D-A6AD-F03CFED5D3C9";
@@ -20,6 +20,12 @@ const PRESENT_EVENTS: [u16; 2] = [42, 55];
 static TARGET: AtomicU32 = AtomicU32::new(0);
 static STAMPS: Mutex<Vec<i64>> = Mutex::new(Vec::new());
 static TRACE: Mutex<Option<UserTrace>> = Mutex::new(None);
+/// The running capture was started by `peek` (Mini HUD) only: it keeps just the last
+/// `PEEK_MAX_S` seconds and `end_peek` may stop it. `start` (sessions, Benchmark Lab) clears it.
+static LIVE_ONLY: AtomicBool = AtomicBool::new(false);
+pub const PEEK_MAX_S: u32 = 30;
+/// Timestamps are 100 ns ticks (see `frame_times`).
+const TICKS_PER_S: i64 = 10_000_000;
 
 fn callback(record: &EventRecord, _: &SchemaLocator) {
     let target = TARGET.load(Ordering::Relaxed);
@@ -38,7 +44,46 @@ pub fn start(pid: u32) -> Result<(), String> {
     let trace = crate::etw::start(crate::etw::FRAMES, || Provider::by_guid(DXGI).add_callback(callback).build())
         .map_err(|e| format!("could not start frame capture: {e}"))?;
     *TRACE.lock().unwrap_or_else(|e| e.into_inner()) = Some(trace);
+    LIVE_ONLY.store(false, Ordering::Relaxed);
     Ok(())
+}
+
+/// Frame times of the last `seconds` of `pid`'s capture, leaving it running. With no capture
+/// running, starts a live-only one for `pid` (if `alive()`), which has no frames yet.
+pub fn peek(pid: u32, seconds: u32, alive: impl FnOnce() -> bool) -> Result<Vec<f32>, String> {
+    let running = TRACE.lock().unwrap_or_else(|e| e.into_inner()).is_some();
+    if !running {
+        if !alive() {
+            return Err("The game is no longer running.".into());
+        }
+        start(pid)?;
+        LIVE_ONLY.store(true, Ordering::Relaxed);
+        return Ok(vec![]);
+    }
+    if TARGET.load(Ordering::Relaxed) != pid {
+        return Ok(vec![]); // another process is being measured: never take its capture
+    }
+    let mut s = STAMPS.lock().unwrap_or_else(|e| e.into_inner());
+    Ok(window(&mut s, seconds, LIVE_ONLY.load(Ordering::Relaxed)))
+}
+
+/// The last `seconds` of stamps as frame times; a live-only capture also forgets older stamps.
+fn window(stamps: &mut Vec<i64>, seconds: u32, live_only: bool) -> Vec<f32> {
+    let Some(&last) = stamps.iter().max() else { return vec![] };
+    if live_only {
+        let keep_from = last - PEEK_MAX_S as i64 * TICKS_PER_S;
+        stamps.retain(|&t| t >= keep_from);
+    }
+    let from = last - seconds as i64 * TICKS_PER_S;
+    let recent: Vec<i64> = stamps.iter().copied().filter(|&t| t >= from).collect();
+    frame_times(&recent)
+}
+
+/// Stops the capture if only the Mini HUD was using it.
+pub fn end_peek() {
+    if LIVE_ONLY.swap(false, Ordering::Relaxed) {
+        stop();
+    }
 }
 
 fn stop_trace() {
@@ -194,6 +239,19 @@ mod tests {
                 assert_eq!(compare(&b, &a, TestKind::Fps, Metric::AvgFps).verdict, AbVerdict::Worse);
             }
         }
+    }
+
+    #[test]
+    fn peek_window_keeps_only_recent_stamps_when_live_only() {
+        // 40 s of 100 FPS (100 000 ticks apart).
+        let mut stamps: Vec<i64> = (0..4000).map(|i| i * 100_000).collect();
+        let ft = super::window(&mut stamps, 1, false);
+        assert_eq!(ft.len(), 100);
+        assert_eq!(stamps.len(), 4000, "a session's capture is never trimmed");
+        let ft = super::window(&mut stamps, 20, true);
+        assert_eq!(ft.len(), 2000);
+        assert_eq!(stamps.len(), 3001, "live-only keeps the last 30 s");
+        assert!(super::window(&mut Vec::new(), 5, true).is_empty());
     }
 
     #[test]
