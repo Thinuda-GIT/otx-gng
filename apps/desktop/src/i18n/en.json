@@ -158,7 +158,7 @@
     "hudCorner": "Corner",
     "hudShortcut": "Show/hide shortcut",
     "hudShortcutHint": "Hides or shows the Mini HUD from inside the game.",
-    "hudFullscreen": "Visible over windowed and borderless games. Exclusive fullscreen hides it: Windows gives that game the whole display, so use borderless if you want the HUD.",
+    "hudFullscreen": "Visible over windowed and borderless games. Exclusive fullscreen hides it: Windows gives that game the whole display, so use borderless if you want the HUD. Any window over a borderless game, this one too, can make Windows compose the game's frames instead of flipping them directly, which may add a little latency.",
     "core": "Core service",
     "coreHelp": "The privileged Windows service that applies and reverts changes. It accepts only typed requests from this app."
   }

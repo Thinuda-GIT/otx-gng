@@ -20,9 +20,15 @@ const PRESENT_EVENTS: [u16; 2] = [42, 55];
 static TARGET: AtomicU32 = AtomicU32::new(0);
 static STAMPS: Mutex<Vec<i64>> = Mutex::new(Vec::new());
 static TRACE: Mutex<Option<UserTrace>> = Mutex::new(None);
+/// Held for every start, stop and peek: the Core serves requests in parallel, and "is a capture
+/// running? then start one" must not interleave with a session's or Benchmark Lab's start.
+static CONTROL: Mutex<()> = Mutex::new(());
 /// The running capture was started by `peek` (Mini HUD) only: it keeps just the last
 /// `PEEK_MAX_S` seconds and `end_peek` may stop it. `start` (sessions, Benchmark Lab) clears it.
+/// Only changed with `CONTROL` held.
 static LIVE_ONLY: AtomicBool = AtomicBool::new(false);
+/// The newest frame older than this means the game stopped presenting: no live numbers.
+const STALE_TICKS: i64 = 15_000_000;
 pub const PEEK_MAX_S: u32 = 30;
 /// Timestamps are 100 ns ticks (see `frame_times`).
 const TICKS_PER_S: i64 = 10_000_000;
@@ -37,52 +43,101 @@ fn callback(record: &EventRecord, _: &SchemaLocator) {
     }
 }
 
+fn control() -> std::sync::MutexGuard<'static, ()> {
+    CONTROL.lock().unwrap_or_else(|e| e.into_inner())
+}
+
+/// Starts a capture of `pid` for a session or a Benchmark Lab run (it owns the capture).
 pub fn start(pid: u32) -> Result<(), String> {
+    let _c = control();
+    start_locked(pid, false)
+}
+
+fn start_locked(pid: u32, live_only: bool) -> Result<(), String> {
     stop_trace();
     STAMPS.lock().unwrap_or_else(|e| e.into_inner()).clear();
     TARGET.store(pid, Ordering::Relaxed);
+    LIVE_ONLY.store(live_only, Ordering::Relaxed);
     let trace = crate::etw::start(crate::etw::FRAMES, || Provider::by_guid(DXGI).add_callback(callback).build())
         .map_err(|e| format!("could not start frame capture: {e}"))?;
     *TRACE.lock().unwrap_or_else(|e| e.into_inner()) = Some(trace);
-    LIVE_ONLY.store(false, Ordering::Relaxed);
     Ok(())
 }
 
 /// Frame times of the last `seconds` of `pid`'s capture, leaving it running. With no capture
-/// running, starts a live-only one for `pid` (if `alive()`), which has no frames yet.
+/// running, starts a live-only one for `pid` (if `alive()`), which has no frames yet. Empty when
+/// the game stopped presenting (the HUD then shows "—", not old numbers).
 pub fn peek(pid: u32, seconds: u32, alive: impl FnOnce() -> bool) -> Result<Vec<f32>, String> {
+    let _c = control();
     let running = TRACE.lock().unwrap_or_else(|e| e.into_inner()).is_some();
     if !running {
         if !alive() {
             return Err("The game is no longer running.".into());
         }
-        start(pid)?;
-        LIVE_ONLY.store(true, Ordering::Relaxed);
+        start_locked(pid, true)?;
         return Ok(vec![]);
     }
     if TARGET.load(Ordering::Relaxed) != pid {
         return Ok(vec![]); // another process is being measured: never take its capture
     }
     let mut s = STAMPS.lock().unwrap_or_else(|e| e.into_inner());
-    Ok(window(&mut s, seconds, LIVE_ONLY.load(Ordering::Relaxed)))
+    Ok(window(&mut s, seconds, LIVE_ONLY.load(Ordering::Relaxed), now_ticks()))
 }
 
+/// System time in 100 ns ticks, the same clock as the event timestamps.
+fn now_ticks() -> Option<i64> {
+    // SAFETY: a plain query.
+    let ft = unsafe { windows::Win32::System::SystemInformation::GetSystemTimePreciseAsFileTime() };
+    Some(((ft.dwHighDateTime as u64) << 32 | ft.dwLowDateTime as u64) as i64)
+}
+
+/// How far back to look past an out-of-order stamp before stopping (events arrive almost in order).
+const DISORDER: usize = 64;
+
 /// The last `seconds` of stamps as frame times; a live-only capture also forgets older stamps.
-fn window(stamps: &mut Vec<i64>, seconds: u32, live_only: bool) -> Vec<f32> {
-    let Some(&last) = stamps.iter().max() else { return vec![] };
+/// Walks back from the newest stamp, so a long session's buffer isn't scanned twice a second.
+/// `now` (same clock): an old newest frame means the game stopped presenting (empty).
+fn window(stamps: &mut Vec<i64>, seconds: u32, live_only: bool, now: Option<i64>) -> Vec<f32> {
+    let n = stamps.len();
+    let Some(&last) = stamps[n.saturating_sub(DISORDER)..].iter().max() else {
+        return vec![];
+    };
+    // Only trust `now` when it is on the same clock (within a day of the stamps).
+    if let Some(now) = now.filter(|t| (t - last).abs() < 864_000_000_000) {
+        if now - last > STALE_TICKS {
+            return vec![];
+        }
+    }
+    let first_at_or_after = |from: i64, s: &[i64]| {
+        let (mut start, mut below) = (s.len(), 0usize);
+        for i in (0..s.len()).rev() {
+            if s[i] >= from {
+                start = i;
+                below = 0;
+            } else {
+                below += 1;
+                if below >= DISORDER {
+                    break;
+                }
+            }
+        }
+        start
+    };
     if live_only {
-        let keep_from = last - PEEK_MAX_S as i64 * TICKS_PER_S;
-        stamps.retain(|&t| t >= keep_from);
+        let cut = first_at_or_after(last - PEEK_MAX_S as i64 * TICKS_PER_S, stamps);
+        stamps.drain(..cut);
     }
     let from = last - seconds as i64 * TICKS_PER_S;
-    let recent: Vec<i64> = stamps.iter().copied().filter(|&t| t >= from).collect();
+    let i = first_at_or_after(from, stamps);
+    let recent: Vec<i64> = stamps[i..].iter().copied().filter(|&t| t >= from).collect();
     frame_times(&recent)
 }
 
 /// Stops the capture if only the Mini HUD was using it.
 pub fn end_peek() {
+    let _c = control();
     if LIVE_ONLY.swap(false, Ordering::Relaxed) {
-        stop();
+        stop_locked();
     }
 }
 
@@ -94,6 +149,12 @@ fn stop_trace() {
 
 /// Stops and returns frame times in milliseconds.
 pub fn stop() -> Vec<f32> {
+    let _c = control();
+    stop_locked()
+}
+
+fn stop_locked() -> Vec<f32> {
+    LIVE_ONLY.store(false, Ordering::Relaxed);
     stop_trace();
     TARGET.store(0, Ordering::Relaxed);
     let stamps = std::mem::take(&mut *STAMPS.lock().unwrap_or_else(|e| e.into_inner()));
@@ -241,17 +302,51 @@ mod tests {
         }
     }
 
+    /// A session's start and a Mini HUD peek at the same moment: the session's capture must never
+    /// end up marked live-only (which would trim it and let the HUD stop it). CI only (elevated).
+    #[test]
+    fn concurrent_start_and_peek_keep_the_owner() {
+        use std::sync::atomic::Ordering;
+        if !crate::platform::system_changes_allowed() {
+            eprintln!("skipped: needs elevation; CI sets OTX_ALLOW_SYSTEM_CHANGES=1");
+            return;
+        }
+        let pid = std::process::id();
+        for _ in 0..20 {
+            let a = std::thread::spawn(move || super::start(pid));
+            let b = std::thread::spawn(move || super::peek(pid, 5, || true));
+            a.join().unwrap().expect("start");
+            let _ = b.join().unwrap();
+            assert!(
+                !super::LIVE_ONLY.load(Ordering::Relaxed),
+                "a session's capture was marked live-only"
+            );
+            super::end_peek();
+            assert!(super::TRACE.lock().unwrap().is_some(), "end_peek stopped the session's capture");
+            super::stop();
+        }
+    }
+
     #[test]
     fn peek_window_keeps_only_recent_stamps_when_live_only() {
         // 40 s of 100 FPS (100 000 ticks apart).
         let mut stamps: Vec<i64> = (0..4000).map(|i| i * 100_000).collect();
-        let ft = super::window(&mut stamps, 1, false);
+        let now = Some(3999 * 100_000 + 5_000_000); // half a second after the newest frame
+        let ft = super::window(&mut stamps, 1, false, now);
         assert_eq!(ft.len(), 100);
         assert_eq!(stamps.len(), 4000, "a session's capture is never trimmed");
-        let ft = super::window(&mut stamps, 20, true);
+        let ft = super::window(&mut stamps, 20, true, now);
         assert_eq!(ft.len(), 2000);
         assert_eq!(stamps.len(), 3001, "live-only keeps the last 30 s");
-        assert!(super::window(&mut Vec::new(), 5, true).is_empty());
+        assert!(super::window(&mut Vec::new(), 5, true, now).is_empty());
+        // The game stopped presenting 2 s ago: no numbers, rather than the last second's.
+        assert!(super::window(&mut stamps, 1, false, Some(3999 * 100_000 + 20_000_000)).is_empty());
+        // A clock that isn't the stamps' clock is ignored.
+        assert_eq!(super::window(&mut stamps, 1, false, Some(i64::MAX / 2)).len(), 100);
+        // Slightly out-of-order stamps are still all found.
+        let mut shuffled: Vec<i64> = (0..1000).map(|i| i * 100_000).collect();
+        shuffled.swap(990, 995);
+        assert_eq!(super::window(&mut shuffled, 1, false, None).len(), 100);
     }
 
     #[test]

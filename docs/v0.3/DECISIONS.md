@@ -318,3 +318,26 @@ Format: date · decision · why · alternatives considered.
   Games without their own profile never show it.
 - **1% low needs 1,000 frames** (Appendix B), so the HUD uses the last 20 s and shows "—" below ~50 FPS; FPS and
   frame time are from the last second.
+
+## 2026-12-07 — D-v3-23: Step 13 review decisions
+- **One lock for capture control:** `start`, `stop`, `peek` and `end_peek` in the Core's capture module run under one
+  mutex, and the live-only flag is set inside it. Before, a HUD peek racing a session start could leave the session's
+  capture marked live-only (trimmed to 30 s) or stopped by `EndPeek`. Elevated CI test
+  `concurrent_start_and_peek_keep_the_owner`.
+- **Stale frames show "—":** if the newest frame is older than 1.5 s (game paused, minimised, loading) the peek returns
+  nothing instead of old numbers. The peek walks only the tail of the buffer (tolerating a little disorder), not all
+  of it.
+- **Sampler schedule:** CPU/GPU counters every 2 s and GPU temperature every 10 s, not every update: reading sensors
+  costs about 12.5 ms here, which alone would break the 0.5 % budget at 2 Hz. FPS, frame time and ping still update
+  every 0.5–1 s.
+- **Ping fallback and label:** the game server is looked up again every 30 s; after 5 lost echoes in a row (servers
+  that drop ICMP) the HUD pings the first internet hop and labels it "ISP ping", so it never passes off a hop's ping as
+  the server's.
+- **Exclusive fullscreen:** the HUD hides there (a topmost window can knock the game out of fullscreen). Over
+  borderless games any overlapping window may make Windows compose instead of independently flip the game's frames;
+  Settings says so and manual check M1 records the present mode with PresentMon.
+- **Hotkey and game changes:** the hotkey only toggles while an allowed game runs; "hidden" resets and the live-only
+  capture ends when the game changes. An unknown corner or style in a settings file falls back to the default
+  (`serde(other)`) instead of failing the whole automation config, and the UI import drops such values.
+- **Kept:** Rust (`{:.0}`, round-half-even on exact ties) and JS (`toFixed`) can differ on exact .5 ties in the
+  preview; the preview shows sample values only, so this is left as is.

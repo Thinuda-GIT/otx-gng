@@ -34,3 +34,9 @@ pub fn foreground() -> Option<(u32, bool)> {
         Some((pid, covers || exclusive))
     }
 }
+
+/// A Direct3D game is in exclusive full screen (SHQueryUserNotificationState).
+pub fn d3d_exclusive() -> bool {
+    // SAFETY: a plain query.
+    unsafe { SHQueryUserNotificationState() }.is_ok_and(|s| s == QUNS_RUNNING_D3D_FULL_SCREEN)
+}

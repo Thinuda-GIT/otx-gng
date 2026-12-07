@@ -25,6 +25,7 @@ fn main() {
             gpu_pct: Some(92.0),
             gpu_temp_c: Some(71.0),
             ping_ms: Some(28.0),
+            ping_is_hop: false,
         };
         hud.update(v, style, corner, mon);
         std::thread::sleep(std::time::Duration::from_millis(500));

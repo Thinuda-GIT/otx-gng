@@ -155,11 +155,19 @@ interface SettingsStore extends Settings {
 }
 
 /** Accept only known keys whose value type matches the default's type. */
+/** Settings that hold one of a fixed set of words; anything else in an imported file is dropped. */
+const CHOICES: Partial<Record<keyof Settings, readonly string[]>> = {
+  hudCorner: ["topLeft", "topRight", "bottomLeft", "bottomRight"],
+  hudStyle: ["minimal", "neon"],
+};
+
 export function sanitizeImport(raw: unknown): Partial<Settings> {
   if (!raw || typeof raw !== "object") return {};
   const out: Record<string, unknown> = {};
   for (const [k, v] of Object.entries(raw as Record<string, unknown>)) {
     if (!(k in DEFAULT_SETTINGS)) continue;
+    const choices = CHOICES[k as keyof Settings];
+    if (choices && !(typeof v === "string" && choices.includes(v))) continue;
     const def = (DEFAULT_SETTINGS as unknown as Record<string, unknown>)[k];
     if (Array.isArray(def)) {
       if (Array.isArray(v) && v.every((x) => typeof x === "string")) out[k] = v;

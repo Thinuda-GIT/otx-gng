@@ -101,6 +101,10 @@ describe("settings import", () => {
     const r = sanitizeImport({ glassQuality: "lite", uiScale: "big", unknownKey: 1, ramAllowList: ["a.exe", 5], simulateGameId: null });
     expect(r).toEqual({ glassQuality: "lite", simulateGameId: null });
   });
+  it("drops HUD corner and style values the app doesn't know", () => {
+    expect(sanitizeImport({ hudCorner: "middle", hudStyle: "neon" })).toEqual({ hudStyle: "neon" });
+    expect(sanitizeImport({ hudCorner: "bottomRight", hudStyle: 3 })).toEqual({ hudCorner: "bottomRight" });
+  });
   it("rejects non-objects", () => expect(sanitizeImport("x")).toEqual({}));
   it("defaults never opt into telemetry or startup", () => {
     expect(DEFAULT_SETTINGS.telemetry).toBe(false);

@@ -13,22 +13,27 @@ pub const MARGIN: i32 = 12;
 #[serde(rename_all = "camelCase")]
 #[ts(export, rename = "HudCorner")]
 pub enum Corner {
-    #[default]
-    TopLeft,
     TopRight,
     BottomLeft,
     BottomRight,
+    /// The default, and what an unknown value (an edited settings file) becomes (serde wants
+    /// that variant last).
+    #[default]
+    #[serde(other)]
+    TopLeft,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
 #[ts(export, rename = "HudStyle")]
 pub enum Style {
-    /// One quiet line: white values, grey labels, dark backdrop.
-    #[default]
-    Minimal,
     /// Two lines with bright accent colours.
     Neon,
+    /// One quiet line: white values, grey labels, dark backdrop. The default, and what an
+    /// unknown value becomes.
+    #[default]
+    #[serde(other)]
+    Minimal,
 }
 
 /// The numbers on the HUD; None shows "—" (not measured, or not reported by the hardware).
@@ -41,6 +46,8 @@ pub struct Values {
     pub gpu_pct: Option<f32>,
     pub gpu_temp_c: Option<f32>,
     pub ping_ms: Option<f32>,
+    /// The ping went to the first internet hop, not the game's server (shown as "ISP ping").
+    pub ping_is_hop: bool,
 }
 
 /// How a piece of text is drawn; each style maps these to its colours.
@@ -85,6 +92,7 @@ pub fn layout(style: Style, v: &Values) -> Vec<Vec<Seg>> {
     let temp = seg(format!("{}°C", num32(v.gpu_temp_c, 0)), Role::Value);
     let ping = seg(format!("{} ms", num32(v.ping_ms, 0)), Role::Value);
     let l = |t: &str| seg(t, Role::Label);
+    let ping_label = if v.ping_is_hop { "ISP ping " } else { "Ping " };
     match style {
         Style::Minimal => vec![vec![
             fps,
@@ -98,12 +106,13 @@ pub fn layout(style: Style, v: &Values) -> Vec<Vec<Seg>> {
             gpu,
             l(" "),
             temp,
-            l("   Ping "),
+            l("   "),
+            l(ping_label),
             ping,
         ]],
         Style::Neon => vec![
             vec![fps, l(" FPS   1% low "), low, l("   "), ft],
-            vec![l("CPU "), cpu, l("   GPU "), gpu, l(" "), temp, l("   Ping "), ping],
+            vec![l("CPU "), cpu, l("   GPU "), gpu, l(" "), temp, l("   "), l(ping_label), ping],
         ],
     }
 }
@@ -158,6 +167,7 @@ mod tests {
             gpu_pct: Some(91.6),
             gpu_temp_c: Some(71.0),
             ping_ms: Some(28.3),
+            ping_is_hop: false,
         };
         assert_eq!(
             text(&layout(Style::Minimal, &v)),
@@ -169,6 +179,8 @@ mod tests {
         );
         let empty = text(&layout(Style::Minimal, &Values::default()));
         assert_eq!(empty, ["— FPS   1% —   — ms   CPU —%   GPU —% —°C   Ping — ms"]);
+        let hop = Values { ping_is_hop: true, ..v };
+        assert!(text(&layout(Style::Minimal, &hop))[0].ends_with("ISP ping 28 ms"));
         let nan = Values {
             fps: Some(f64::NAN),
             ..Default::default()
@@ -199,5 +211,9 @@ mod tests {
     fn settings_names() {
         assert_eq!(serde_json::to_string(&Corner::BottomRight).unwrap(), "\"bottomRight\"");
         assert_eq!(serde_json::from_str::<Style>("\"neon\"").unwrap(), Style::Neon);
+        // An unknown value from an edited settings file falls back instead of failing the whole
+        // automation config.
+        assert_eq!(serde_json::from_str::<Corner>("\"middle\"").unwrap(), Corner::TopLeft);
+        assert_eq!(serde_json::from_str::<Style>("\"rainbow\"").unwrap(), Style::Minimal);
     }
 }

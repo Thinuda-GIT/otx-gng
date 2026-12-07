@@ -19,21 +19,33 @@ use tauri::{AppHandle, Emitter, Manager};
 const FRAME_WINDOW_S: u32 = 20;
 const TICK: Duration = Duration::from_millis(500);
 const IDLE: Duration = Duration::from_secs(1);
+/// CPU and GPU use every 2 s, GPU temperature every 10 s: reading them costs about 3 ms and
+/// 12.5 ms here (measured), so the sampler stays near 0.3 % of one core (budget 0.5 % with the
+/// window; PERF.md).
+const SYSTEM_EVERY: u64 = 4;
+const SENSORS_EVERY: u64 = 20;
+/// After this many lost echoes in a row the game server is dropped for the first internet hop.
+const SERVER_MISSES: u32 = 5;
 
 #[derive(Default)]
 pub struct HudState {
-    /// Hidden with the hotkey (until it is pressed again).
+    /// Hidden with the hotkey for the game that runs now (cleared when the game changes).
     hidden: AtomicBool,
 }
 
-/// The hotkey: hide or show the HUD. Tells the UI so it can say why nothing appeared.
+/// The hotkey: hide or show the HUD over the running game. Without a game whose profile allows
+/// it, nothing is toggled; the UI says why nothing appeared.
 pub fn toggle(app: &AppHandle) {
     let Some(st) = app.try_state::<AppState>() else { return };
-    let hidden = !st.hud.hidden.fetch_xor(true, Ordering::AcqRel);
     let allowed = {
         let game = st.automation.current.lock().unwrap_or_else(|p| p.into_inner()).clone();
         let cfg = st.automation.config.lock().unwrap_or_else(|p| p.into_inner());
         game.map(|g| allowed_for(&cfg, &g.game_id))
+    };
+    let hidden = if allowed == Some(true) {
+        !st.hud.hidden.fetch_xor(true, Ordering::AcqRel)
+    } else {
+        st.hud.hidden.load(Ordering::Acquire)
     };
     let _ = app.emit("hud-toggled", (hidden, allowed));
 }
@@ -42,10 +54,12 @@ fn allowed_for(cfg: &crate::automation::AutoConfig, game_id: &str) -> bool {
     cfg.extras.get(game_id).is_some_and(|e| e.hud)
 }
 
-/// One echo a second to one address, picked when the HUD starts for a game.
+/// One echo a second: to the game's server when it has one and answers, else to the first
+/// internet hop (labelled "ISP ping" on the HUD). The server is looked up again every 30 s.
 struct Pinger {
     stop: Arc<AtomicBool>,
-    last: Arc<Mutex<Option<f32>>>,
+    /// (ms, measured to the first hop rather than the game server)
+    last: Arc<Mutex<Option<(f32, bool)>>>,
 }
 
 impl Pinger {
@@ -55,28 +69,47 @@ impl Pinger {
         let (s, l) = (stop.clone(), last.clone());
         std::thread::spawn(move || {
             otx_monitor::sampling::below_normal_priority();
-            let mut target: Option<Ipv4Addr> = None;
-            let mut looked: Option<Instant> = None;
+            let mut server: Option<Ipv4Addr> = None;
+            let mut misses = 0u32;
+            let mut server_looked: Option<Instant> = None;
+            let mut hop: Option<Ipv4Addr> = None;
+            let mut hop_looked: Option<Instant> = None;
+            let echo = |ip| match otx_net::probe::echo(ip, 128, 32, false, 900, None) {
+                otx_net::probe::Reply::Echo(ms) => Some(ms as f32),
+                _ => None,
+            };
             while !s.load(Ordering::Relaxed) {
                 let t0 = Instant::now();
-                if target.is_none() && looked.is_none_or(|t| t.elapsed() > Duration::from_secs(30)) {
-                    looked = Some(Instant::now());
-                    target = server_of(&app, pid).or_else(crate::recorder::first_isp_hop);
+                if server.is_none() && server_looked.is_none_or(|t| t.elapsed() > Duration::from_secs(30)) {
+                    server_looked = Some(Instant::now());
+                    server = server_of(&app, pid);
+                    misses = 0;
                 }
-                if let Some(ip) = target {
-                    let ms = match otx_net::probe::echo(ip, 128, 32, false, 900, None) {
-                        otx_net::probe::Reply::Echo(ms) => Some(ms as f32),
-                        _ => None,
-                    };
-                    *l.lock().unwrap_or_else(|p| p.into_inner()) = ms;
+                let reading = if let Some(ip) = server {
+                    let ms = echo(ip);
+                    misses = if ms.is_some() { 0 } else { misses + 1 };
+                    if misses >= SERVER_MISSES {
+                        server = None; // ignores ICMP: use the hop until the next lookup
+                    }
+                    ms.map(|m| (m, false))
+                } else {
+                    if hop.is_none() && hop_looked.is_none_or(|t| t.elapsed() > Duration::from_secs(60)) {
+                        hop_looked = Some(Instant::now());
+                        hop = crate::recorder::first_isp_hop();
+                    }
+                    hop.and_then(echo).map(|m| (m, true))
+                };
+                if s.load(Ordering::Relaxed) {
+                    break;
                 }
+                *l.lock().unwrap_or_else(|p| p.into_inner()) = reading;
                 std::thread::sleep(Duration::from_secs(1).saturating_sub(t0.elapsed()));
             }
         });
         Pinger { stop, last }
     }
 
-    fn last(&self) -> Option<f32> {
+    fn last(&self) -> Option<(f32, bool)> {
         *self.last.lock().unwrap_or_else(|p| p.into_inner())
     }
 }
@@ -101,7 +134,6 @@ fn server_of(app: &AppHandle, pid: u32) -> Option<Ipv4Addr> {
 
 /// Everything that exists only while the HUD is active for one game.
 struct Active {
-    game: ProcessRef,
     hud: otx_hud::Hud,
     monitor: otx_monitor::Monitor,
     pinger: Pinger,
@@ -116,10 +148,22 @@ pub fn spawn(app: AppHandle) {
         otx_monitor::sampling::below_normal_priority();
         let mut active: Option<Active> = None;
         let mut peeking = false;
+        let mut last_game: Option<ProcessRef> = None;
         loop {
             std::thread::sleep(if active.is_some() { TICK } else { IDLE });
             let Some(st) = app.try_state::<AppState>() else { continue };
             let game = st.automation.current.lock().unwrap_or_else(|p| p.into_inner()).clone();
+            let now_game = game.as_ref().map(|g| g.process);
+            if now_game != last_game {
+                // A new game (or none): the hotkey's "hidden" was for the old one; its capture ends.
+                st.hud.hidden.store(false, Ordering::Release);
+                if peeking {
+                    let _ = tauri::async_runtime::block_on(st.core.call(Request::EndPeek));
+                    peeking = false;
+                }
+                active = None;
+                last_game = now_game;
+            }
             let (allowed, look) = {
                 let cfg = st.automation.config.lock().unwrap_or_else(|p| p.into_inner());
                 (game.as_ref().is_some_and(|g| allowed_for(&cfg, &g.game_id)), cfg.hud)
@@ -133,16 +177,12 @@ pub fn spawn(app: AppHandle) {
                 active = None; // closes the window and stops pinging
                 continue;
             };
-            if active.as_ref().is_some_and(|a| a.game != g.process) {
-                active = None; // another game: start over
-            }
             if active.is_none() {
                 match otx_hud::Hud::start() {
                     Ok(hud) => {
                         let mut monitor = otx_monitor::Monitor::new();
                         let _ = monitor.system(); // baseline: the next sample covers one tick
                         active = Some(Active {
-                            game: g.process,
                             hud,
                             monitor,
                             pinger: Pinger::start(app.clone(), g.process.pid),
@@ -171,11 +211,12 @@ pub fn spawn(app: AppHandle) {
                 _ => vec![],
             };
             let live = otx_sessions::stats::live(&frames);
-            // System counters once a second (the HUD itself redraws at most twice a second).
-            if a.tick % 2 == 1 {
+            if a.tick % SYSTEM_EVERY == 1 {
                 let s = a.monitor.system();
                 a.cpu = Some(s.cpu);
                 a.gpu = s.gpu.map(|e| e.d3);
+            }
+            if a.tick % SENSORS_EVERY == 1 {
                 a.gpu_temp = a
                     .monitor
                     .sensors(None)
@@ -191,9 +232,17 @@ pub fn spawn(app: AppHandle) {
                 cpu_pct: a.cpu,
                 gpu_pct: a.gpu,
                 gpu_temp_c: a.gpu_temp,
-                ping_ms: a.pinger.last(),
+                ping_ms: a.pinger.last().map(|p| p.0),
+                ping_is_hop: a.pinger.last().is_some_and(|p| p.1),
             };
-            a.hud.update(values, look.style, look.corner, otx_hud::game_monitor(g.process.pid));
+            // Exclusive full screen: a topmost window over it can make the game drop out of full
+            // screen, so the HUD stays hidden there.
+            let monitor = if crate::foreground::d3d_exclusive() {
+                None
+            } else {
+                otx_hud::game_monitor(g.process.pid)
+            };
+            a.hud.update(values, look.style, look.corner, monitor);
         }
     });
 }

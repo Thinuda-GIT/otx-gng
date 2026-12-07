@@ -111,7 +111,7 @@ Record each run in `PROGRESS.md` with date, Windows build and result.
 
 | ID | What | How | Pass when |
 |----|------|-----|-----------|
-| M1 | Over a real game | Test PC: allow the Mini HUD in a DirectX 11/12 game's profile, play borderless, then windowed | Values update about twice a second and match the Usage Monitor; clicks reach the game through the HUD; the game keeps focus; the HUD hides when you Alt+Tab away |
+| M1 | Over a real game | Test PC: allow the Mini HUD in a DirectX 11/12 game's profile, play borderless, then windowed | Values update about twice a second and match the Usage Monitor; clicks reach the game through the HUD; the game keeps focus; the HUD hides when you Alt+Tab away. Also run PresentMon with and without the HUD and record the game's present mode in each case (a window over a borderless game can move it from independent flip to composed flip) |
 | M2 | Exclusive fullscreen | Same game in exclusive fullscreen | The HUD isn't visible (expected); nothing flickers or minimises |
 | M3 | Strict anti-cheat | A game with a kernel-level anti-cheat: allow the HUD after the notice, play a match | No anti-cheat warning or kick; record the game and anti-cheat in ANTICHEAT_NOTES.md either way |
 | M4 | Hotkey with the window in the tray | Close OTX to the tray, start an allowed game, press Shift+Ctrl+Alt+H twice | The HUD hides and comes back; the game keeps focus |

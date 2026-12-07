@@ -10,6 +10,8 @@ export interface HudValues {
   gpuPct: number | null;
   gpuTempC: number | null;
   pingMs: number | null;
+  /** Measured to the first internet hop, not the game's server ("ISP ping"). */
+  pingIsHop: boolean;
 }
 
 export type HudRole = "label" | "value" | "main" | "frames";
@@ -29,11 +31,12 @@ export function hudLines(style: HudStyle, v: HudValues): HudSeg[][] {
   const temp: HudSeg = { text: `${num(v.gpuTempC, 0)}°C`, role: "value" };
   const ping: HudSeg = { text: `${num(v.pingMs, 0)} ms`, role: "value" };
   const l = (text: string): HudSeg => ({ text, role: "label" });
+  const pingLabel = l(v.pingIsHop ? "ISP ping " : "Ping ");
   return style === "minimal"
-    ? [[fps, l(" FPS   1% "), low, l("   "), ft, l("   CPU "), cpu, l("   GPU "), gpu, l(" "), temp, l("   Ping "), ping]]
+    ? [[fps, l(" FPS   1% "), low, l("   "), ft, l("   CPU "), cpu, l("   GPU "), gpu, l(" "), temp, l("   "), pingLabel, ping]]
     : [
         [fps, l(" FPS   1% low "), low, l("   "), ft],
-        [l("CPU "), cpu, l("   GPU "), gpu, l(" "), temp, l("   Ping "), ping],
+        [l("CPU "), cpu, l("   GPU "), gpu, l(" "), temp, l("   "), pingLabel, ping],
       ];
 }
 
@@ -43,4 +46,4 @@ export const HUD_COLOURS: Record<HudStyle, { bg: string } & Record<HudRole, stri
   neon: { bg: "rgb(10,12,26)", label: "rgb(125,135,180)", value: "rgb(230,236,255)", main: "rgb(0,236,255)", frames: "rgb(255,92,205)" },
 };
 
-export const SAMPLE: HudValues = { fps: 143.6, low1Fps: 97.2, frameMs: 6.96, cpuPct: 34.4, gpuPct: 91.6, gpuTempC: 71, pingMs: 28.3 };
+export const SAMPLE: HudValues = { fps: 143.6, low1Fps: 97.2, frameMs: 6.96, cpuPct: 34.4, gpuPct: 91.6, gpuTempC: 71, pingMs: 28.3, pingIsHop: false };

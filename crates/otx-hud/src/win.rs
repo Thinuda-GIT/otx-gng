@@ -80,6 +80,9 @@ struct Local {
     /// What WM_PAINT draws: lines of (segment, x, width), line height, padding, style, size.
     drawn: Option<Drawn>,
     size: (i32, i32),
+    /// Where the window was last put (x, y, w, h); None while hidden. The window is only moved
+    /// (and its topmost place re-asserted) when this changes.
+    placed: Option<(i32, i32, i32, i32)>,
 }
 
 struct Drawn {
@@ -196,9 +199,11 @@ impl Hud {
 impl Drop for Hud {
     fn drop(&mut self) {
         // SAFETY: our own window; WM_CLOSE destroys it on its thread and ends the loop.
-        let _ = unsafe { PostMessageW(Some(HWND(self.hwnd as _)), WM_CLOSE, WPARAM(0), LPARAM(0)) };
+        let posted = unsafe { PostMessageW(Some(HWND(self.hwnd as _)), WM_CLOSE, WPARAM(0), LPARAM(0)) }.is_ok();
         if let Some(t) = self.thread.take() {
-            let _ = t.join();
+            if posted {
+                let _ = t.join();
+            } // otherwise the window is already gone; never wait on a loop that can't end
         }
     }
 }
@@ -230,6 +235,7 @@ fn run(shared: Arc<Mutex<Shared>>, stats: Arc<Stats>, min_interval: Duration, tx
                 fonts: None,
                 drawn: None,
                 size: (0, 0),
+                placed: None,
             })
         });
         let hwnd = match CreateWindowExW(
@@ -305,6 +311,7 @@ unsafe fn apply(hwnd: HWND) {
         let Some(l) = guard.as_mut() else { return };
         let s = l.shared.lock().unwrap_or_else(|p| p.into_inner()).clone();
         let Some(mon) = s.monitor else {
+            l.placed = None;
             if IsWindowVisible(hwnd).as_bool() {
                 let _ = ShowWindow(hwnd, SW_HIDE);
             }
@@ -378,8 +385,12 @@ unsafe fn apply(hwnd: HWND) {
             style: s.style,
         });
         let (x, y) = logic::place(s.corner, mon.rect, size, px(MARGIN));
-        // Only the HUD's own window moves; it is shown without activation.
-        let _ = SetWindowPos(hwnd, Some(HWND_TOPMOST), x, y, size.0, size.1, SWP_NOACTIVATE | SWP_SHOWWINDOW);
+        // Only the HUD's own window moves, without activation, and only when its place changed.
+        let place = (x, y, size.0, size.1);
+        if l.placed != Some(place) || !IsWindowVisible(hwnd).as_bool() {
+            let _ = SetWindowPos(hwnd, Some(HWND_TOPMOST), x, y, size.0, size.1, SWP_NOACTIVATE | SWP_SHOWWINDOW);
+            l.placed = Some(place);
+        }
         if size != l.size {
             l.size = size;
             let r = px(8);
@@ -503,6 +514,7 @@ mod tests {
     use super::*;
     use windows::Win32::System::ProcessStatus::{GetProcessMemoryInfo, PROCESS_MEMORY_COUNTERS, PROCESS_MEMORY_COUNTERS_EX};
     use windows::Win32::System::Threading::GetCurrentProcess;
+    use windows::Win32::UI::HiDpi::{SetProcessDpiAwarenessContext, DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2};
     use windows::Win32::UI::WindowsAndMessaging::{GetWindowLongPtrW, GWL_EXSTYLE};
 
     fn private_bytes() -> usize {
@@ -516,6 +528,33 @@ mod tests {
             );
         }
         c.PrivateUsage
+    }
+
+    /// A plain visible window brought to the front, standing in for a game.
+    fn stand_in_game() -> HWND {
+        use windows::Win32::UI::WindowsAndMessaging::{SetForegroundWindow, WS_OVERLAPPEDWINDOW, WS_VISIBLE};
+        // SAFETY: a window of the built-in STATIC class owned by this test.
+        unsafe {
+            let h = CreateWindowExW(
+                Default::default(),
+                w!("STATIC"),
+                w!("OTX.GNG HUD test game"),
+                WS_OVERLAPPEDWINDOW | WS_VISIBLE,
+                100,
+                100,
+                640,
+                360,
+                None,
+                None,
+                None,
+                None,
+            )
+            .expect("stand-in window");
+            let _ = SetForegroundWindow(h);
+            std::thread::sleep(Duration::from_millis(200));
+            assert_eq!(GetForegroundWindow(), h, "the stand-in game couldn't come to the front");
+            h
+        }
     }
 
     fn wait_for(hud: &Hud, updates: u64) {
@@ -535,6 +574,7 @@ mod tests {
             gpu_pct: Some(90.0),
             gpu_temp_c: Some(70.0),
             ping_ms: Some(28.0),
+            ping_is_hop: false,
         }
     }
 
@@ -543,10 +583,19 @@ mod tests {
     /// shows a click-through window for a moment; nothing on the system changes.
     #[test]
     fn never_takes_focus_and_stays_light() {
+        // Like the app (per-monitor aware), so monitor rectangles and DPI agree.
+        // SAFETY: sets this test process's own DPI awareness.
+        let _ = unsafe { SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2) };
         let mon = primary_monitor().expect("a primary monitor");
         // SAFETY: plain query.
         let fg = || unsafe { GetForegroundWindow() }.0 as isize;
+        // In CI, a normal window of our own stands in for the game, so the comparison can't pass
+        // only because nothing was in front. Locally, whatever is in front (the terminal) is used.
+        let _game = std::env::var_os("CI").map(|_| stand_in_game());
         let before = fg();
+        if before == 0 {
+            eprintln!("warning: no foreground window; the focus check is weak on this machine");
+        }
         let mem0 = private_bytes();
         let hud = Hud::start_paced(Duration::ZERO).expect("HUD window");
         // SAFETY: plain query of our own window.
