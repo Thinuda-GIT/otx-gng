@@ -1,0 +1,8 @@
+{
+  "healthy": "Healthy",
+  "underPressure": "Under pressure",
+  "critical": "Critical",
+  "windowsCacheIsHelpingYou": "{{a}}, {{c}}. Windows' cache is helping you; nothing to clean.",
+  "programsMaySlowDownOr": "{{a}}, {{c}}. Programs may slow down or fail to start.",
+  "windowsIsStartingToPage": "{{a}}, {{c}}. Windows is starting to page memory to disk."
+}

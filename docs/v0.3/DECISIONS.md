@@ -455,3 +455,22 @@ Format: date · decision · why · alternatives considered.
   also has a key; lazy chunks only). Raw startup chunk stays under 620 KB.
 - **Pseudo-locale** `pseudo`: accented, +30% `~`, wrapped in `[ ]`; chosen in Settings → Language; the page reloads so
   module-level text is rebuilt.
+- **Scope of translation in v0.3.** All app UI text (pages, shell, components, design system, lib and store messages)
+  is in resource files. Catalog data (Tweak Cards, `data/*.json`, the community list), messages written by the Core
+  and session reports built in Rust stay English in v0.3; the pseudo-locale test treats them as data. Its sweep checks
+  the first view of every page, not every tab or dialog. See `docs/TRANSLATING.md`.
+- **Telemetry switch removed.** v0.2 showed "share anonymous usage statistics" that did nothing; there is no server,
+  so 0.3 removes it and says so (Settings → Privacy, First run, PRIVACY.md) instead of keeping a switch with no effect.
+- **Privacy list from one source.** `src/lib/privacy.ts` lists every network request; Settings → Privacy renders it,
+  a test checks PRIVACY.md names each one, and every optional automatic request is off by default. The idle ping to
+  1.1.1.1 (Home without a game) became optional (`idlePing`, off): it is automatic traffic the user didn't start.
+- **Crash reports stay local.** A panic hook writes a redacted text file to `%LOCALAPPDATA%\OTX.GNG\crash` (newest 5)
+  only when "Save crash reports" is on (off by default). Nothing is uploaded; the diagnostics export includes the last
+  one.
+- **Diagnostics export is previewed.** Built in the UI from data the app already shows plus the Core log tail
+  (read-only `GetLogTail`, ≤ 500 lines, redacted by the Core); every file is visible before saving; user/PC names,
+  profile paths and secrets are always removed, public IPs by default. Stored (uncompressed) ZIP: no new dependency.
+- **Backups never contain relay tokens**, and a restore runs every profile and result through the same checks as an
+  import (no Realtime priority, no HUD turned on, no protected processes, known result fields only).
+- **Budget follow-up:** after moving lib/store strings, the startup chunk is 625 KB raw / 206 KB gzip; budgets 632 KB /
+  208 KB, all JS 1,150 KB.

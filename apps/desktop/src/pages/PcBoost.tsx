@@ -96,7 +96,7 @@ export function PcBoost() {
 
 /* ======================= System Tweaks ======================= */
 
-const SCOPE_LABEL = { session: "Only while a game session runs", persistent: "Stays until you undo it", repair: "Repair (kept)", user_choice: "Your choice (kept)" } as const;
+const SCOPE_LABEL = { session: tr("ui.pages_pcBoost.onlyWhileAGameSession"), persistent: tr("ui.pages_pcBoost.staysUntilYouUndoIt"), repair: tr("ui.pages_pcBoost.repairKept"), user_choice: tr("ui.pages_pcBoost.yourChoiceKept") } as const;
 
 function SystemTweaks() {
   const [tweaks, setTweaks] = useState<Tweak[]>([]);
@@ -165,7 +165,7 @@ function SystemTweaks() {
 
   const grouped = useMemo(() => {
     const order: Tweak["group"][] = ["game", "system", "input", "power", "network"];
-    const names = { game: "Games", system: "System", input: "Input", power: "Power", network: "Network" };
+    const names = { game: tr("ui.pages_pcBoost.games"), system: tr("ui.pages_pcBoost.system"), input: tr("ui.pages_pcBoost.input"), power: tr("ui.pages_pcBoost.power"), network: tr("ui.pages_pcBoost.network") };
     // Switchable tweaks first; held-back ones after them.
     const sorted = [...tweaks].sort((a, b) => Number(b.supported) - Number(a.supported));
     return order.map((g) => ({ id: g, name: names[g], items: sorted.filter((t) => t.group === g) })).filter((g) => g.items.length);

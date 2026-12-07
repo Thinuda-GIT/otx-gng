@@ -5,7 +5,7 @@ import { invoke } from "@tauri-apps/api/core";
 import { MockBackend } from "./mock";
 import type { StartupItem } from "./generated/StartupItem";
 import type { StartupLocation } from "./generated/StartupLocation";
-import type { ActionResult, ChangeRecord, CoreConnection, CoreMetrics, Metrics, PriorityLevel, ProcessDetails, ProcessGroup, SystemMetrics, SystemSnapshot } from "./types";
+import type { ActionResult, DiagnosticsContext, ChangeRecord, CoreConnection, CoreMetrics, Metrics, PriorityLevel, ProcessDetails, ProcessGroup, SystemMetrics, SystemSnapshot } from "./types";
 import type { ChangeEntry } from "./generated/ChangeEntry";
 import { presetPlan } from "../lib/presets";
 import { ramStatusFrom } from "../lib/ramPolicy";
@@ -137,6 +137,12 @@ export class TauriBackend extends MockBackend {
       if (Date.now() - targetAt > 10_000) {
         targetAt = Date.now();
         pingTarget = await this.resolveTarget("auto").catch(() => "1.1.1.1");
+      }
+      // No game server known: 1.1.1.1 only if the user allowed it (Settings → Privacy).
+      if (pingTarget === "1.1.1.1" && !useSettings.getState().idlePing) {
+        lastRtt = null;
+        recent.length = 0;
+        return null;
       }
       const s = await invoke<ProbeStats>("net_probe", { target: pingTarget, count: 1, tcpPort: null }).catch(() => null);
       const ok = !!s && s.received > 0 && s.medianMs !== null;
@@ -764,6 +770,18 @@ export class TauriBackend extends MockBackend {
 
   override async vetApps(exes: string[]): Promise<(string | null)[]> {
     return invoke<(string | null)[]>("profile_vet", { exes });
+  }
+
+  override async getDiagnosticsContext(): Promise<DiagnosticsContext> {
+    return invoke<DiagnosticsContext>("diagnostics_context");
+  }
+
+  override async saveDiagnostics(name: string, bytes: Uint8Array): Promise<string> {
+    return invoke<string>("diagnostics_save", { name, bytes: Array.from(bytes) });
+  }
+
+  override async setCrashReports(on: boolean): Promise<void> {
+    await invoke("set_crash_reports", { on });
   }
 
   override async shapeVet(

@@ -438,6 +438,12 @@ export interface Backend {
   getGameArt(id: string): Promise<string | null>;
   /** Part 3 check for imported profiles: why each app can't be closed or calmed (null = fine). */
   vetApps(exes: string[]): Promise<(string | null)[]>;
+  /** Diagnostics export (Step 16): names to redact, the Core's recent log, the last crash report. */
+  getDiagnosticsContext(): Promise<DiagnosticsContext>;
+  /** Saves the previewed ZIP; returns where it went. */
+  saveDiagnostics(name: string, bytes: Uint8Array): Promise<string>;
+  /** Settings → Privacy: save crash reports on this PC (off by default). */
+  setCrashReports(on: boolean): Promise<void>;
   /** Traffic Shaper safeguards (the Core checks again before every rule). */
   shapeVet(exes: string[], game: string | null): Promise<ShapeCheck[]>;
 
@@ -506,3 +512,12 @@ export interface Backend {
 }
 
 export type { MatchSummary, MatchRecord };
+
+/** What the app adds to a diagnostics export (Step 16). */
+export interface DiagnosticsContext {
+  userName: string | null;
+  computerName: string | null;
+  coreLog: string[] | null;
+  coreLogNote: string | null;
+  lastCrash: string | null;
+}

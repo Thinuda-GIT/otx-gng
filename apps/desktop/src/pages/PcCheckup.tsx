@@ -156,7 +156,7 @@ export function PcCheckup() {
           action={
             !scanning && (
               <GlassButton kind="primary" onClick={() => void scan(false)}>
-                Run a quick scan
+                {tr("ui.pages_pcCheckup.runAQuickScan")}
               </GlassButton>
             )
           }

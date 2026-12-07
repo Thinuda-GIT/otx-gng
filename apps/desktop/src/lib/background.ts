@@ -1,5 +1,7 @@
 /** PC Boost → Background (MASTER_PROMPT 8.5): what Game Mode does to each app during play.
  *  Pure helpers; the Core enforces the protected list and the keep-untouched list itself. */
+import { tr } from "../i18n";
+import "../i18n/ui/lib_background";
 import type { BoostStep } from "../backend/types";
 
 export interface CloseRule {
@@ -14,11 +16,11 @@ export interface CloseRule {
 export type Treatment = "protected" | "keep" | "close" | "calm" | "leave";
 
 export const TREATMENT_VIEW: Record<Treatment, { label: string; hint: string }> = {
-  protected: { label: "Protected", hint: "Never touched: Windows, security, anti-cheat, games and launchers, voice chat, streaming, input, audio and accessibility apps." },
-  keep: { label: "Keep untouched", hint: "Never calmed, trimmed, closed or ended, by any OTX.GNG feature." },
-  close: { label: "Close during play", hint: "Asked to close when Game Mode starts, like clicking X." },
-  calm: { label: "Calm", hint: "Below Normal priority and efficiency mode while you play; restored afterwards." },
-  leave: { label: "Leave running", hint: "Runs as usual." },
+  protected: { label: tr("ui.lib_background.protected"), hint: tr("ui.lib_background.neverTouchedWindowsSecurityAnti") },
+  keep: { label: tr("ui.lib_background.keepUntouched"), hint: tr("ui.lib_background.neverCalmedTrimmedClosedOr") },
+  close: { label: tr("ui.lib_background.closeDuringPlay"), hint: tr("ui.lib_background.askedToCloseWhenGame") },
+  calm: { label: tr("ui.lib_background.calm"), hint: tr("ui.lib_background.belowNormalPriorityAndEfficiency") },
+  leave: { label: tr("ui.lib_background.leaveRunning"), hint: tr("ui.lib_background.runsAsUsual") },
 };
 
 /** Categories from data/processes.json that are on the never-touch list (3.3). */

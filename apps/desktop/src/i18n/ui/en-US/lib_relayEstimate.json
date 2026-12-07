@@ -1,0 +1,9 @@
+{
+  "measureTheRouteAndPing": "Measure the route and ping a relay first.",
+  "noReachingTheRelayAlone": "No: reaching the relay alone takes {{toRelayMs}} ms, about as long as the direct path ({{directMs}} ms) or longer.",
+  "maybeItCouldHelpOnly": "Maybe: it could help only if the relay reaches the game server in under {{budget}} ms. The relay's own ping to the game server isn't known (run Analyze route first, or the server ignores ICMP), so this can't be checked.",
+  "likelyAboutMsThroughThe": "Likely: about {{via}} ms through the relay instead of {{directMs}} ms direct (about {{saving}} ms less).",
+  "aLittleAboutMsThrough": "A little: about {{via}} ms through the relay instead of {{directMs}} ms ({{saving}} ms less), which is within normal ping variation.",
+  "noAboutMsThroughThe": "No: about {{via}} ms through the relay, not better than {{directMs}} ms direct.",
+  "caveats": "An estimate from a few pings, not a promise: game servers, relays and the paths between them change during the day, and a relay can only help when the slow part is between your ISP and the game network. Routing game traffic through a relay is Not available in this version."
+}

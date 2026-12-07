@@ -9,5 +9,8 @@
   "alsoMatched": "Also matched",
   "also": "Also:",
   "howWeDecided": "How we decided",
-  "notAvailable": "Not available:"
+  "notAvailable": "Not available:",
+  "confidence_high": "High confidence",
+  "confidence_medium": "Medium confidence",
+  "confidence_low": "Low confidence"
 }

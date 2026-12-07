@@ -3,6 +3,8 @@
  *  both are tested against data/bench_fixtures.json (SciPy reference values), so they can't drift.
  *  Run metrics themselves (FPS, lows, P99, stutters, frame-time SD, ping) are computed in Rust from
  *  the captured frames. */
+import { tr } from "../i18n";
+import "../i18n/ui/lib_benchStats";
 import type { AbReport } from "../backend/generated/AbReport";
 import type { AbVerdict } from "../backend/generated/AbVerdict";
 import type { Metric } from "../backend/generated/Metric";
@@ -19,15 +21,15 @@ export const ALPHA = 0.05;
 export const ALL_METRICS: Metric[] = ["avgFps", "low1Fps", "low01Fps", "p99Ms", "stutters", "frameSdMs", "pingMs", "jitterMs", "lossPct"];
 
 export const METRIC_LABEL: Record<Metric, string> = {
-  avgFps: "Average FPS",
+  avgFps: tr("ui.lib_benchStats.averageFps"),
   low1Fps: "1% low FPS",
   low01Fps: "0.1% low FPS",
   p99Ms: "P99 frame time (ms)",
-  stutters: "Stutters",
-  frameSdMs: "Frame-time variation (ms)",
-  pingMs: "Ping (ms)",
-  jitterMs: "Jitter (ms)",
-  lossPct: "Packet loss (%)",
+  stutters: tr("ui.lib_benchStats.stutters"),
+  frameSdMs: tr("ui.lib_benchStats.frameTimeVariationMs"),
+  pingMs: tr("ui.lib_benchStats.pingMs"),
+  jitterMs: tr("ui.lib_benchStats.jitterMs"),
+  lossPct: tr("ui.lib_benchStats.packetLoss"),
 };
 
 export const higherIsBetter = (m: Metric) => m === "avgFps" || m === "low1Fps" || m === "low01Fps";
@@ -231,10 +233,10 @@ export function runOrder(n: number, interleaved: boolean): ("A" | "B")[] {
 }
 
 export const VERDICT_TEXT: Record<AbVerdict, string> = {
-  better: "Better",
-  worse: "Worse",
-  noDifference: "No measurable difference",
-  notEnoughRuns: "Not enough runs",
+  better: tr("ui.lib_benchStats.better"),
+  worse: tr("ui.lib_benchStats.worse"),
+  noDifference: tr("ui.lib_benchStats.noMeasurableDifference"),
+  notEnoughRuns: tr("ui.lib_benchStats.notEnoughRuns"),
 };
 
 /** Runs per side, from the metric measured in the most runs (average FPS is in every run with frames). */
@@ -256,11 +258,11 @@ export function headline(r: AbReport, runs = runsIn(r)): string {
   const enoughRuns = runs.a >= MIN_RUNS && runs.b >= MIN_RUNS;
   if (enoughRuns && (!m || m.verdict === "notEnoughRuns")) {
     const why = NOT_MEASURED[r.primary];
-    return `${METRIC_LABEL[r.primary].replace(/ \((ms|%)\)$/, "")} wasn't measured in enough runs${why ? ` (it ${why})` : ""}.`;
+    return tr("ui.lib_benchStats.wasnTMeasuredInEnough", { ms: METRIC_LABEL[r.primary].replace(/ \((ms|%)\)$/, ""), itwhy: why ? ` (it ${why})` : "" });
   }
-  if (!m) return "This metric wasn't measured.";
-  if (m.verdict === "notEnoughRuns") return `Needs at least ${MIN_RUNS} runs per side: with 3 the result can never be told apart from noise.`;
+  if (!m) return tr("ui.lib_benchStats.thisMetricWasnTMeasured");
+  if (m.verdict === "notEnoughRuns") return tr("ui.lib_benchStats.needsAtLeastRunsPer", { MIN_RUNS: MIN_RUNS });
   const pct = m.deltaPct === null ? `${m.delta >= 0 ? "+" : ""}${m.delta.toFixed(2)}` : `${m.deltaPct >= 0 ? "+" : ""}${m.deltaPct.toFixed(1)}%`;
   const p = m.p === null ? "" : `, p = ${m.p < 0.001 ? "< 0.001" : m.p.toFixed(3)}`;
-  return `${METRIC_LABEL[m.metric].replace(/ \((ms|%)\)$/, "")} ${pct} (${m.a.n} vs ${m.b.n} runs${p})`;
+  return tr("ui.lib_benchStats.vsRuns", { ms: METRIC_LABEL[m.metric].replace(/ \((ms|%)\)$/, ""), pct: pct, n: m.a.n, n2: m.b.n, p: p });
 }

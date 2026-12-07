@@ -1,0 +1,12 @@
+{
+  "protected": "Protected",
+  "neverTouchedWindowsSecurityAnti": "Never touched: Windows, security, anti-cheat, games and launchers, voice chat, streaming, input, audio and accessibility apps.",
+  "keepUntouched": "Keep untouched",
+  "neverCalmedTrimmedClosedOr": "Never calmed, trimmed, closed or ended, by any OTX.GNG feature.",
+  "closeDuringPlay": "Close during play",
+  "askedToCloseWhenGame": "Asked to close when Game Mode starts, like clicking X.",
+  "calm": "Calm",
+  "belowNormalPriorityAndEfficiency": "Below Normal priority and efficiency mode while you play; restored afterwards.",
+  "leaveRunning": "Leave running",
+  "runsAsUsual": "Runs as usual."
+}

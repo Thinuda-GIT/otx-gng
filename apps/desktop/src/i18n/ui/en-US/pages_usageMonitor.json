@@ -68,5 +68,14 @@
   "signatureNotTrusted": "Signature not trusted",
   "windowsOwnFilesAreUsually": "Windows' own files are usually signed through system catalogs, which this check does not cover.",
   "noEmbeddedSignature": "No embedded signature",
-  "signatureUnknown": "Signature unknown"
+  "signatureUnknown": "Signature unknown",
+  "privateWorkingSet": "private working set",
+  "belowNormal": "Below normal",
+  "aboveNormal": "Above normal",
+  "low": "Low",
+  "normal": "Normal",
+  "high": "High",
+  "app": "App",
+  "category": "Category",
+  "priority2": "Priority"
 }

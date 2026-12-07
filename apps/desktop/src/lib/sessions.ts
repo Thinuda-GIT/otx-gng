@@ -1,11 +1,13 @@
 /** Sessions page helpers (pure, unit tested). */
+import { tr } from "../i18n";
+import "../i18n/ui/lib_sessions";
 import type { MatchSummary } from "../backend/generated/MatchSummary";
 import { timeAgo } from "./format";
 
 export function duration(ms: number): string {
   const m = Math.floor(ms / 60_000);
   const s = Math.round((ms % 60_000) / 1000);
-  return m >= 60 ? `${Math.floor(m / 60)} h ${m % 60} min` : m > 0 ? `${m} min ${s} s` : `${s} s`;
+  return m >= 60 ? tr("ui.lib_sessions.hMin", { m60: Math.floor(m / 60), m602: m % 60 }) : m > 0 ? tr("ui.lib_sessions.minS", { m: m, s: s }) : `${s} s`;
 }
 
 export function sessionLabel(s: MatchSummary, now = Date.now()): string {

@@ -1,6 +1,8 @@
 /** Game detection and automatic Game Mode run in the app's Rust side (so they keep working while
  *  the window is closed to the tray). This hook only mirrors their events into the UI and pushes
  *  the current settings and profiles down. */
+import { tr } from "../i18n";
+import "../i18n/ui/lib_useGameWatcher";
 import { invoke } from "@tauri-apps/api/core";
 import { useEffect } from "react";
 import { closeListFor, sessionProfileFrom, type RunningGame } from "../backend/gameMode";
@@ -81,7 +83,7 @@ export function useGameWatcher(): void {
           focusByProfile = false;
           void backend.setFocusMode(false).catch(() => undefined);
         }
-        ui().toast({ tone: "info", title: `${g.exe} closed`, body: "Game Mode changes were reverted automatically." });
+        ui().toast({ tone: "info", title: tr("ui.lib_useGameWatcher.closed", { exe: g.exe }), body: tr("ui.lib_useGameWatcher.gameModeChangesWereReverted") });
         ui().logActivity(`${g.exe} closed: session reverted`);
       }),
       onDesktopEvent<[string, SessionReport]>("game-mode-started", ([exe, r]) => {
@@ -96,16 +98,16 @@ export function useGameWatcher(): void {
         const failed = r.steps.filter((s) => s.status === "failed");
         ui().toast({
           tone: failed.length ? "warn" : "ok",
-          title: exe ? `Game Mode on for ${exe}` : "Boost on",
-          body: failed.length ? failed.map((f) => `${f.label}: ${f.detail}`).join("; ") : `${Math.max(0, r.freedMb)} MB freed. Everything reverts when the game closes.`,
+          title: exe ? tr("ui.lib_useGameWatcher.gameModeOnFor", { exe: exe }) : tr("ui.lib_useGameWatcher.boostOn"),
+          body: failed.length ? failed.map((f) => `${f.label}: ${f.detail}`).join("; ") : tr("ui.lib_useGameWatcher.mbFreedEverythingRevertsWhen", { freedMb: Math.max(0, r.freedMb) }),
         });
       }),
       onDesktopEvent<MatchSummary>("session-recorded", (m) => {
-        ui().toast({ tone: "info", title: `Session saved: ${m.name}`, body: m.avgFps !== null ? `${Math.round(m.avgFps)} FPS average, ${m.stutters} stutters. Open Sessions for the report.` : "Open Sessions for the report." });
+        ui().toast({ tone: "info", title: tr("ui.lib_useGameWatcher.sessionSaved", { name: m.name }), body: m.avgFps !== null ? tr("ui.lib_useGameWatcher.fpsAverageStuttersOpenSessions", { avgFps: Math.round(m.avgFps), stutters: m.stutters }) : tr("ui.lib_useGameWatcher.openSessionsForTheReport") });
         ui().logActivity(`${m.name} session saved`);
         useLive.getState().bumpSessions();
       }),
-      onDesktopEvent<[string, string]>("game-mode-failed", ([exe, msg]) => ui().toast({ tone: "error", title: `Game Mode could not start for ${exe}`, body: msg, critical: true })),
+      onDesktopEvent<[string, string]>("game-mode-failed", ([exe, msg]) => ui().toast({ tone: "error", title: tr("ui.lib_useGameWatcher.gameModeCouldNotStart", { exe: exe }), body: msg, critical: true })),
     ];
     return () => offs.forEach((p) => void p.then((off) => off()));
   }, []);

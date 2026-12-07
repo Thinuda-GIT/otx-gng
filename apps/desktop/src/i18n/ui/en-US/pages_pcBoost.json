@@ -132,5 +132,14 @@
   "name": "Name",
   "serverName": "Server name",
   "ipv4Address": "IPv4 address",
-  "enterAnAddressLike1": "Enter an address like 1.1.1.1"
+  "enterAnAddressLike1": "Enter an address like 1.1.1.1",
+  "onlyWhileAGameSession": "Only while a game session runs",
+  "staysUntilYouUndoIt": "Stays until you undo it",
+  "repairKept": "Repair (kept)",
+  "yourChoiceKept": "Your choice (kept)",
+  "games": "Games",
+  "system": "System",
+  "input": "Input",
+  "power": "Power",
+  "network": "Network"
 }

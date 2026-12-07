@@ -1,4 +1,6 @@
 /** PC Checkup helpers (Step 7): summaries, the "Fix all safe items" list and the Health Score link. */
+import { tr } from "../i18n";
+import "../i18n/ui/lib_checkup";
 import type { CheckCategory } from "../backend/generated/CheckCategory";
 import type { CheckStatus } from "../backend/generated/CheckStatus";
 import type { CheckupReport } from "../backend/generated/CheckupReport";
@@ -7,22 +9,22 @@ import type { Repair } from "../backend/generated/Repair";
 import type { BadgeTone } from "../design-system";
 
 export const CATEGORIES: { id: CheckCategory; letter: string; label: string }[] = [
-  { id: "power", letter: "A", label: "Power and performance" },
-  { id: "display", letter: "B", label: "Display" },
-  { id: "memory", letter: "C", label: "Memory" },
-  { id: "storage", letter: "D", label: "Storage" },
-  { id: "drivers", letter: "E", label: "Drivers and software" },
-  { id: "leftovers", letter: "F", label: "Leftovers from other \"FPS packs\"" },
-  { id: "security", letter: "G", label: "Security and anti-cheat readiness" },
-  { id: "network", letter: "H", label: "Network quick checks" },
-  { id: "latency", letter: "I", label: "Driver latency (deep check)" },
+  { id: "power", letter: "A", label: tr("ui.lib_checkup.powerAndPerformance") },
+  { id: "display", letter: "B", label: tr("ui.lib_checkup.display") },
+  { id: "memory", letter: "C", label: tr("ui.lib_checkup.memory") },
+  { id: "storage", letter: "D", label: tr("ui.lib_checkup.storage") },
+  { id: "drivers", letter: "E", label: tr("ui.lib_checkup.driversAndSoftware") },
+  { id: "leftovers", letter: "F", label: tr("ui.lib_checkup.leftoversFromOtherFpsPacks") },
+  { id: "security", letter: "G", label: tr("ui.lib_checkup.securityAndAntiCheatReadiness") },
+  { id: "network", letter: "H", label: tr("ui.lib_checkup.networkQuickChecks") },
+  { id: "latency", letter: "I", label: tr("ui.lib_checkup.driverLatencyDeepCheck") },
 ];
 
 export const STATUS_VIEW: Record<CheckStatus, { tone: BadgeTone; label: string; rank: number }> = {
-  problem: { tone: "danger", label: "Problem", rank: 0 },
-  canImprove: { tone: "warn", label: "Can improve", rank: 1 },
-  unknown: { tone: "neutral", label: "Unknown", rank: 2 },
-  info: { tone: "info", label: "Info", rank: 3 },
+  problem: { tone: "danger", label: tr("ui.lib_checkup.problem"), rank: 0 },
+  canImprove: { tone: "warn", label: tr("ui.lib_checkup.canImprove"), rank: 1 },
+  unknown: { tone: "neutral", label: tr("ui.lib_checkup.unknown"), rank: 2 },
+  info: { tone: "info", label: tr("ui.lib_checkup.info"), rank: 3 },
   ok: { tone: "ok", label: "OK", rank: 4 },
 };
 

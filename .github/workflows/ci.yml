@@ -67,6 +67,9 @@ jobs:
       - run: npm run typecheck
       - run: npm test
       - run: npm run lint
+      # Step 16: no hard-coded UI text (missing translation keys fail `npm test`).
+      - name: Translations (no hard-coded UI text)
+        run: node ../../tools/i18n/extract.mjs --check
       - run: npm run build
       - name: Audit production dependencies
         run: npm audit --omit=dev --audit-level=high

@@ -26,5 +26,18 @@
   "notYetCheckedOnA": "Not yet checked on a PC",
   "source": "Source",
   "pauseDuringPlay": "Pause {{displayName}} during play",
-  "offByDefaultPausingAn": "Off by default. Pausing an updater delays its updates until after you play; it does not turn them off."
+  "offByDefaultPausingAn": "Off by default. Pausing an updater delays its updates until after you play; it does not turn them off.",
+  "backgroundApp": "Background app",
+  "gameLauncher": "Game launcher",
+  "voiceChat": "Voice chat",
+  "streamingCapture": "Streaming & capture",
+  "mouseKeyboardController": "Mouse, keyboard & controller",
+  "browser": "Browser",
+  "updater": "Updater",
+  "game": "Game",
+  "audio": "Audio",
+  "accessibility": "Accessibility",
+  "security": "Security",
+  "antiCheat": "Anti-cheat",
+  "windows": "Windows"
 }

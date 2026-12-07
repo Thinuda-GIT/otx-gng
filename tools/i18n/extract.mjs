@@ -21,10 +21,31 @@ const ROOT = join(process.cwd(), "src");
 const UI = join(ROOT, "i18n", "ui");
 const CHECK = process.argv.includes("--check");
 
-const DIRS = ["pages", "shell", "components", "design-system"];
-const SKIP_FILES = new Set(["design-system/tokens.ts", "shell/Gallery.tsx"]);
-const TEXT_ATTRS = new Set(["title", "subtitle", "label", "hint", "help", "placeholder", "aria-label", "alt", "text", "description", "caption", "body", "ariaLabel", "emptyText", "confirmLabel", "cancelLabel", "tooltip", "unit", "heading", "detail", "note", "action", "aria-description", "aria-roledescription"]);
-const TEXT_PROPS = new Set(["title", "body", "label", "hint", "help", "detail", "description", "subtitle", "text", "summary", "note", "caption", "why", "placeholder", "heading", "action", "tooltip", "ariaLabel"]);
+const DIRS = ["pages", "shell", "components", "design-system", "lib", "store"];
+// Not UI text: design tokens, the dev gallery, the diagnostics file contents (English for bug
+// reports), URL/DOM/Tauri plumbing, search ranking, the boot splash.
+const SKIP_FILES = new Set([
+  "design-system/tokens.ts",
+  "shell/Gallery.tsx",
+  "lib/diagnostics.ts",
+  "lib/dom.ts",
+  "lib/tauri.ts",
+  "lib/search.ts",
+  "lib/bootSplash.ts",
+  "lib/privacy.ts",
+  "lib/truncationTitles.ts",
+]);
+/** In lib/ and store/ (logic, not markup) also: returned text, thrown errors, notes.push("…"). */
+const LOGIC = (rel) => /^(lib|store)\//.test(rel);
+const PUSH_TARGETS = /(^|\.)(notes|reasons|warnings|why|how|missing|lines|steps|hints|tips|messages|evidence)\.push$/;
+/** Prose in a map or list (`manual: "Added manually"`, `["Kept until you undo them", …]`): starts
+ *  with a capital, has a space, and holds no markup or code characters. */
+const prose = (n) => {
+  const s = ts.isStringLiteral(n) || ts.isNoSubstitutionTemplateLiteral(n) ? n.text : ts.isTemplateExpression(n) ? n.head.text : null;
+  return s !== null && /^[A-Z][A-Za-z'’-]+[ ,:.(]/.test(s) && /\s/.test(s) && !/[{}<>=;]|^[A-Z][a-z]+\.[a-z]/.test(s);
+};
+const TEXT_ATTRS = new Set(["title", "subtitle", "label", "hint", "help", "placeholder", "aria-label", "alt", "text", "description", "caption", "body", "ariaLabel", "emptyText", "confirmLabel", "cancelLabel", "tooltip", "unit", "heading", "detail", "note", "action", "aria-description", "aria-roledescription", "sub", "k", "v", "header"]);
+const TEXT_PROPS = new Set(["title", "body", "label", "hint", "help", "detail", "description", "subtitle", "text", "summary", "note", "caption", "why", "placeholder", "heading", "action", "tooltip", "ariaLabel", "sub", "label2", "header"]);
 
 function files(dir) {
   const out = [];
@@ -172,13 +193,59 @@ for (const file of DIRS.flatMap((d) => files(join(ROOT, d)))) {
         return;
       }
       if (ts.isStringLiteral(init)) replaceLiteral(init, true);
-      else if (ts.isJsxExpression(init) && init.expression) leaves(init.expression).forEach((l) => replaceLiteral(l, false));
+      else if (ts.isJsxExpression(init) && init.expression) {
+        leaves(init.expression).forEach((l) => replaceLiteral(l, false));
+        ts.forEachChild(init.expression, visit); // JSX given as a title, e.g. title={<span>…</span>}
+      }
       return;
     }
     if (ts.isJsxExpression(node) && node.expression && (ts.isJsxElement(node.parent) || ts.isJsxFragment(node.parent))) {
       leaves(node.expression).forEach((l) => replaceLiteral(l, false));
       // still visit nested JSX inside the expression
       ts.forEachChild(node.expression, visit);
+      return;
+    }
+    if (LOGIC(rel)) {
+      // (HTML export templates are not UI text: anything starting with "<" is left alone.)
+      if (ts.isReturnStatement(node) && node.expression && !/^[`"']\s*</.test(node.expression.getText(sf))) {
+        leaves(node.expression).forEach((l) => replaceLiteral(l, false));
+        ts.forEachChild(node.expression, visit);
+        return;
+      }
+      if (ts.isNewExpression(node) && node.expression.getText(sf) === "Error" && node.arguments?.length) {
+        leaves(node.arguments[0]).forEach((l) => replaceLiteral(l, false));
+        return;
+      }
+      if (ts.isCallExpression(node) && PUSH_TARGETS.test(node.expression.getText(sf))) {
+        node.arguments.forEach((a) => leaves(a).forEach((l) => replaceLiteral(l, false)));
+        node.arguments.forEach((a) => (ts.isArrayLiteralExpression(a) ? visit(a) : ts.forEachChild(a, visit)));
+        return;
+      }
+      // Arrow functions returning text directly: (x) => "…" / `…`
+      if (ts.isArrowFunction(node) && !ts.isBlock(node.body)) {
+        leaves(node.body).forEach((l) => replaceLiteral(l, false));
+        ts.forEachChild(node.body, visit);
+        return;
+      }
+    }
+    // A label map: every value a string (or null), keys are identifiers → capitalised values are
+    // words shown to the user ({ off: "Off", applied: "Applied" }).
+    if (ts.isObjectLiteralExpression(node) && node.properties.length >= 2 && node.properties.every((p) => ts.isPropertyAssignment(p) && (ts.isStringLiteral(p.initializer) || p.initializer.kind === ts.SyntaxKind.NullKeyword || ts.isCallExpression(p.initializer)))) {
+      const caps = node.properties.filter((p) => ts.isStringLiteral(p.initializer) && /^[A-Z][a-z]/.test(p.initializer.text));
+      if (caps.length >= 2) {
+        for (const p of caps) replaceLiteral(p.initializer, false);
+        return;
+      }
+    }
+    if (ts.isPropertyAssignment(node) && prose(node.initializer)) {
+      replaceLiteral(node.initializer, false);
+      return;
+    }
+    if (ts.isArrayLiteralExpression(node)) {
+      for (const el of node.elements) {
+        if (prose(el)) replaceLiteral(el, false);
+        else visit(el);
+      }
       return;
     }
     if (ts.isPropertyAssignment(node) && TEXT_PROPS.has(node.name.getText(sf).replace(/["']/g, ""))) {

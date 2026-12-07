@@ -11,7 +11,7 @@ import { Glass, GlassBadge, GlassButton, GlassSelect, LiveChart, TierBadge } fro
 import { useLive } from "../store/live";
 import { useUi } from "../store/ui";
 
-const REGIONS = ["EU West (Frankfurt)", "EU North (Stockholm)", "US East (Virginia)", "US West (Oregon)", "Asia (Singapore)", "Middle East (Bahrain)"];
+const REGIONS = [tr("ui.pages_connections.euWestFrankfurt"), tr("ui.pages_connections.euNorthStockholm"), tr("ui.pages_connections.usEastVirginia"), tr("ui.pages_connections.usWestOregon"), tr("ui.pages_connections.asiaSingapore"), tr("ui.pages_connections.middleEastBahrain")];
 
 const SEGMENT: Record<Hop["segment"], { label: string; rgb: string }> = {
   local: { label: tr("ui.pages_connections.yourNetwork"), rgb: "30 242 160" },

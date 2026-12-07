@@ -93,13 +93,13 @@ function LiveTraffic() {
             ? {
                 value: "Wi-Fi",
                 sub: [
-                  w.rxMbps !== null ? `${w.rxMbps.toFixed(0)} Mbps link` : null,
-                  w.band ? `${w.band} GHz` : null,
+                  w.rxMbps !== null ? tr("ui.pages_networkAnalyzer.mbpsLink", { mbps: w.rxMbps.toFixed(0) }) : null,
+                  w.band ? tr("ui.pages_networkAnalyzer.ghz", { band: w.band }) : null,
                 ]
                   .filter(Boolean)
                   .join(", "),
               }
-            : { value: "Not on Wi-Fi", sub: "Ethernet or another adapter" },
+            : { value: tr("ui.pages_networkAnalyzer.notOnWiFi"), sub: tr("ui.pages_networkAnalyzer.ethernetOrAnotherAdapter") },
         ),
       )
       .catch(() => setLink(null));
@@ -162,13 +162,13 @@ function Connections() {
   const filtered = rows.filter((r) => (r.app + r.remote + r.rdns + r.asn).toLowerCase().includes(q.toLowerCase()));
   const columns = useMemo<Column<Connection>[]>(
     () => [
-      { key: "app", header: "App", width: "minmax(150px,1.2fr)", sortValue: (r) => r.app, render: (r) => <span className="text-t1">{r.app}</span> },
-      { key: "proto", header: "Proto", width: "60px", sortValue: (r) => r.protocol, render: (r) => r.protocol },
-      { key: "remote", header: "Remote", width: "minmax(160px,1fr)", sortValue: (r) => r.remote, render: (r) => <span className="num">{r.remote}</span> },
-      { key: "rdns", header: "Reverse DNS", width: "minmax(180px,1.4fr)", sortValue: (r) => r.rdns, render: (r) => <span className="text-t2">{r.rdns}</span> },
-      { key: "asn", header: "Network", width: "minmax(140px,1fr)", sortValue: (r) => r.asn, render: (r) => r.asn },
-      { key: "cc", header: "Country", width: "70px", sortValue: (r) => r.country, render: (r) => r.country },
-      { key: "state", header: "State", width: "110px", sortValue: (r) => r.state, render: (r) => <span className="text-t2">{r.state}</span> },
+      { key: "app", header: tr("ui.pages_networkAnalyzer.app"), width: "minmax(150px,1.2fr)", sortValue: (r) => r.app, render: (r) => <span className="text-t1">{r.app}</span> },
+      { key: "proto", header: tr("ui.pages_networkAnalyzer.proto"), width: "60px", sortValue: (r) => r.protocol, render: (r) => r.protocol },
+      { key: "remote", header: tr("ui.pages_networkAnalyzer.remote"), width: "minmax(160px,1fr)", sortValue: (r) => r.remote, render: (r) => <span className="num">{r.remote}</span> },
+      { key: "rdns", header: tr("ui.pages_networkAnalyzer.reverseDns"), width: "minmax(180px,1.4fr)", sortValue: (r) => r.rdns, render: (r) => <span className="text-t2">{r.rdns}</span> },
+      { key: "asn", header: tr("ui.pages_networkAnalyzer.network"), width: "minmax(140px,1fr)", sortValue: (r) => r.asn, render: (r) => r.asn },
+      { key: "cc", header: tr("ui.pages_networkAnalyzer.country"), width: "70px", sortValue: (r) => r.country, render: (r) => r.country },
+      { key: "state", header: tr("ui.pages_networkAnalyzer.state"), width: "110px", sortValue: (r) => r.state, render: (r) => <span className="text-t2">{r.state}</span> },
     ],
     [],
   );

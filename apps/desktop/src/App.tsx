@@ -1,3 +1,4 @@
+import { tr } from "./i18n";
 import { AnimatePresence, MotionConfig, motion } from "motion/react";
 import { lazy, Suspense, useEffect, useState } from "react";
 import { backend, mockBackend } from "./backend";
@@ -202,7 +203,7 @@ export default function App() {
               </Suspense>
             </motion.div>
           </AnimatePresence>
-          <footer className="mx-auto mt-10 max-w-[1480px] pb-2 text-center text-[12px] text-t2">OTX.GNG — Built and performed by Thinuda</footer>
+          <footer className="mx-auto mt-10 max-w-[1480px] pb-2 text-center text-[12px] text-t2">{tr("brand.line")}</footer>
         </main>
 
         <Sidebar />

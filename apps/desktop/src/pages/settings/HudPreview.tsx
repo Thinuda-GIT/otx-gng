@@ -17,7 +17,7 @@ export function HudPreview({ style, corner }: { style: HudStyle; corner: HudCorn
   return (
     <figure className="mt-4">
       <div className="relative h-36 overflow-hidden rounded-xl bg-gradient-to-br from-slate-700/60 via-slate-800/60 to-slate-900/70" aria-hidden="true">
-        <div className={`absolute ${POS[corner]} rounded-lg px-2 py-1.5 text-[11px] leading-tight opacity-90`} style={{ background: c.bg, fontFamily: "Segoe UI, system-ui, sans-serif" }}>
+        <div className={`absolute ${POS[corner]} rounded-lg px-2 py-1.5 text-[11px] leading-tight opacity-90`} style={{ background: c.bg, fontFamily: tr("ui.pages_settings_hudPreview.segoeUiSystemUiSans") }}>
           {hudLines(style, SAMPLE).map((line, i) => (
             <div key={i} className="whitespace-pre">
               {line.map((s, j) => (

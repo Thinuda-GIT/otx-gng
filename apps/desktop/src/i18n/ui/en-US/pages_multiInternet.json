@@ -19,5 +19,12 @@
   "connectionsReachTheInternet": "{{length}} connections reach the internet.",
   "backToAutomaticWindowsDecides": "Back to automatic (Windows decides)",
   "windowsCannotMergeTwoInternet": "Windows cannot merge two internet connections into one faster connection on its own. What is possible with a relay: send each game packet over two connections to the same relay, which keeps the first copy and drops the duplicate. That hides packet loss on one path; it does not add speed.",
-  "needsARelayFromCommunity": "Needs a relay from Community Servers and a second connected adapter."
+  "needsARelayFromCommunity": "Needs a relay from Community Servers and a second connected adapter.",
+  "lowerWins": "lower wins",
+  "dualPathStability": "Dual-path stability",
+  "ethernet": "Ethernet",
+  "wiFi": "Wi-Fi",
+  "mobile": "Mobile",
+  "other": "Other",
+  "pppDialUp": "PPP / dial-up"
 }

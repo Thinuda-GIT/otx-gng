@@ -25,7 +25,7 @@ const CAT_TONE: Record<ProcessCategory, "ok" | "info" | "violet" | "neutral" | "
   unknown: "warn",
 };
 
-const PRIORITY_LABEL: Record<string, string> = { idle: "Low", belowNormal: "Below normal", normal: "Normal", aboveNormal: "Above normal", high: "High" };
+const PRIORITY_LABEL: Record<string, string> = { idle: tr("ui.pages_usageMonitor.low"), belowNormal: tr("ui.pages_usageMonitor.belowNormal"), normal: tr("ui.pages_usageMonitor.normal"), aboveNormal: tr("ui.pages_usageMonitor.aboveNormal"), high: tr("ui.pages_usageMonitor.high") };
 
 type ChartTab = "cpu" | "gpu" | "ram" | "disk" | "net";
 
@@ -83,7 +83,7 @@ export function UsageMonitor() {
     () => [
       {
         key: "name",
-        header: "App",
+        header: tr("ui.pages_usageMonitor.app"),
         width: "minmax(200px,2.2fr)",
         sortValue: (p) => p.name.toLowerCase(),
         render: (p) => (
@@ -99,12 +99,12 @@ export function UsageMonitor() {
           </span>
         ),
       },
-      { key: "cat", header: "Category", width: "110px", sortValue: (p) => p.category, render: (p) => <GlassBadge tone={CAT_TONE[p.category]}>{p.category}</GlassBadge> },
+      { key: "cat", header: tr("ui.pages_usageMonitor.category"), width: "110px", sortValue: (p) => p.category, render: (p) => <GlassBadge tone={CAT_TONE[p.category]}>{p.category}</GlassBadge> },
       { key: "cpu", header: "CPU", width: "70px", align: "right", sortValue: (p) => p.cpu, render: (p) => `${p.cpu.toFixed(1)}%` },
       { key: "gpu", header: "GPU", width: "120px", align: "right", sortValue: (p) => p.gpu, render: (p) => (p.gpu > 0.05 ? `${p.gpu.toFixed(1)}% ${p.gpuEngine ?? ""}` : "-") },
-      { key: "mem", header: "Memory", width: "90px", align: "right", sortValue: (p) => p.memoryMb, render: (p) => formatMB(p.memoryMb) },
+      { key: "mem", header: tr("ui.pages_usageMonitor.memory"), width: "90px", align: "right", sortValue: (p) => p.memoryMb, render: (p) => formatMB(p.memoryMb) },
       { key: "io", header: "I/O", width: "100px", align: "right", sortValue: (p) => p.ioReadKbs + p.ioWriteKbs, render: (p) => `${((p.ioReadKbs + p.ioWriteKbs) / 1024).toFixed(1)} MB/s` },
-      { key: "prio", header: "Priority", width: "110px", sortValue: (p) => p.priority ?? "", render: (p) => <span className="text-t2">{p.priority ? PRIORITY_LABEL[p.priority] : "-"}</span> },
+      { key: "prio", header: tr("ui.pages_usageMonitor.priority2"), width: "110px", sortValue: (p) => p.priority ?? "", render: (p) => <span className="text-t2">{p.priority ? PRIORITY_LABEL[p.priority] : "-"}</span> },
     ],
     [],
   );
@@ -316,7 +316,7 @@ export function UsageMonitor() {
               </div>
               <p className="text-t1">{selected.description ?? tr("ui.pages_usageMonitor.notInOtxGngS")}</p>
               <div className="grid grid-cols-3 gap-3 text-sm">
-                <Stat label={tr("ui.pages_usageMonitor.memory")} value={formatMB(selected.memoryMb)} sub="private working set" />
+                <Stat label={tr("ui.pages_usageMonitor.memory")} value={formatMB(selected.memoryMb)} sub={tr("ui.pages_usageMonitor.privateWorkingSet")} />
                 <Stat label={tr("ui.pages_usageMonitor.workingSet")} value={formatMB(selected.workingSetMb)} />
                 <Stat label={tr("ui.pages_usageMonitor.commit")} value={formatMB(selected.commitMb)} />
               </div>

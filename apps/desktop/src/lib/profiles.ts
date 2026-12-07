@@ -1,5 +1,7 @@
 /** Profiles 2.0 (MASTER_PROMPT Step 10): templates, the strict policy, and JSON import/export
  *  checked against the profile schema and Part 3 (protected apps are never closed or calmed). */
+import { tr } from "../i18n";
+import "../i18n/ui/lib_profiles";
 import anticheat from "../../../../data/anticheat.json";
 import type { Game, GameProfile } from "../backend/types";
 import { DEFAULT_PROFILE } from "../store/profiles";
@@ -9,18 +11,18 @@ export type TemplateId = "competitive" | "story" | "battery";
 
 export const TEMPLATES: Record<TemplateId, { label: string; hint: string; profile: Partial<GameProfile> }> = {
   competitive: {
-    label: "Competitive (latency)",
-    hint: "High priority, best-performance power, Focus mode, background apps calmed. For shooters and ranked games.",
+    label: tr("ui.lib_profiles.competitiveLatency"),
+    hint: tr("ui.lib_profiles.highPriorityBestPerformancePower"),
     profile: { cpuPriority: "high", powerMode: "performance", focusTemplate: "focus", networkProfile: "esports", ramCleanWhen: "pressure", pauseServices: "default", recordSession: "on" },
   },
   story: {
-    label: "Story (smooth)",
-    hint: "Above-normal priority and memory kept healthy; nothing aggressive. For single-player games.",
+    label: tr("ui.lib_profiles.storySmooth"),
+    hint: tr("ui.lib_profiles.aboveNormalPriorityAndMemory"),
     profile: { cpuPriority: "above", powerMode: "auto", focusTemplate: "none", networkProfile: "none", ramCleanWhen: "pressure", pauseServices: "default" },
   },
   battery: {
-    label: "Laptop on battery (efficient)",
-    hint: "Normal priority and the power mode left alone, so the battery lasts. Background apps are still calmed.",
+    label: tr("ui.lib_profiles.laptopOnBatteryEfficient"),
+    hint: tr("ui.lib_profiles.normalPriorityAndThePower"),
     profile: { cpuPriority: "normal", powerMode: "leave", focusTemplate: "none", networkProfile: "none", ramCleanWhen: "pressure", pauseServices: "off", gpuPreference: "power-saving" },
   },
 };
@@ -101,34 +103,34 @@ export async function importProfile(text: string, vet: (exes: string[]) => Promi
   try {
     raw = JSON.parse(text);
   } catch {
-    throw new Error("This file isn't JSON.");
+    throw new Error(tr("ui.lib_profiles.thisFileIsnTJson"));
   }
   const o = raw as { format?: unknown; version?: unknown; profile?: unknown };
   if (!o || o.format !== FORMAT || o.version !== 1 || !o.profile || typeof o.profile !== "object") {
-    throw new Error("This isn't an OTX.GNG game profile (version 1).");
+    throw new Error(tr("ui.lib_profiles.thisIsnTAnOtx"));
   }
   const src = o.profile as Record<string, unknown>;
   const notes: string[] = [];
   const unknown = Object.keys(src).filter((k) => !(k in SCHEMA));
-  if (unknown.length) notes.push(`Ignored unknown settings: ${unknown.join(", ")}.`);
+  if (unknown.length) notes.push(tr("ui.lib_profiles.ignoredUnknownSettings", { v: unknown.join(", ") }));
   const out: Record<string, unknown> = { ...DEFAULT_PROFILE };
   for (const [k, check] of Object.entries(SCHEMA) as [keyof GameProfile, (v: unknown) => boolean][]) {
     if (!(k in src)) continue;
     if (check(src[k])) out[k] = src[k];
-    else notes.push(`"${k}" had a value OTX.GNG doesn't allow, so the default is used.`);
+    else notes.push(tr("ui.lib_profiles.hadAValueOtxGng", { k: k }));
   }
   const p = out as unknown as GameProfile;
   // The Mini HUD is the user's own per-game choice, made in the editor (with the anti-cheat notice
   // for strict games), so an imported file can't turn it on.
   if (p.miniHud) {
     p.miniHud = false;
-    notes.push("The Mini HUD stays off after an import: allow it in the profile if you want it.");
+    notes.push(tr("ui.lib_profiles.theMiniHudStaysOff"));
   }
   const exes = [...p.closeApps.map((c) => c.exe), ...p.backgroundApps];
   const why = exes.length ? await vet(exes) : [];
   const refused = new Map(exes.map((e, i) => [e.toLowerCase(), why[i] ?? null] as const).filter(([, w]) => w));
   if (refused.size) {
-    for (const [e, w] of refused) notes.push(`Removed ${e}: ${w}.`);
+    for (const [e, w] of refused) notes.push(tr("ui.lib_profiles.removed", { e: e, w: w }));
     p.closeApps = p.closeApps.filter((c: CloseRule) => !refused.has(c.exe.toLowerCase()));
     p.backgroundApps = p.backgroundApps.filter((e) => !refused.has(e.toLowerCase()));
   }

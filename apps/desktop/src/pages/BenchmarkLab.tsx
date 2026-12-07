@@ -63,8 +63,8 @@ const TESTABLE = TWEAK_CARDS.filter((c) => !whyNotTestable(c));
 
 function sideNames(mode: Mode, card: TweakCard | null): Record<Side, string> {
   if (mode === "tweak" && card) return { A: `${card.name} off`, B: `${card.name} on` };
-  if (mode === "sessions") return { A: "Sessions A", B: "Sessions B" };
-  return { A: "Baseline (no Boost)", B: "Boosted (Game Mode on)" };
+  if (mode === "sessions") return { A: tr("ui.pages_benchmarkLab.sessionsA"), B: tr("ui.pages_benchmarkLab.sessionsB") };
+  return { A: tr("ui.pages_benchmarkLab.baselineNoBoost"), B: tr("ui.pages_benchmarkLab.boostedGameModeOn") };
 }
 
 export function BenchmarkLab() {
@@ -660,12 +660,12 @@ function SessionsCompare({ initialGame, onDone }: { initialGame: string | null; 
       mode: "sessions",
       title: tr("ui.pages_benchmarkLab.benchmarkLabCompared", { namesessions: list[0]?.name ?? "sessions" }),
       game: list[0]?.name ?? game,
-      scene: "Recorded sessions",
+      scene: tr("ui.pages_benchmarkLab.recordedSessions"),
       secondsPerRun: 0,
       runsPerSide: Math.max(sa.length, sb.length),
       interleaved: false,
-      sideA: "Sessions A",
-      sideB: "Sessions B",
+      sideA: tr("ui.pages_benchmarkLab.sessionsA"),
+      sideB: tr("ui.pages_benchmarkLab.sessionsB"),
       done: [...sa.map((s) => asRun(s, "A")), ...sb.map((s) => asRun(s, "B"))],
       report,
       system: snap ? systemFacts(snap.info) : null,

@@ -1,0 +1,18 @@
+{
+  "shortcutUnavailable": "Shortcut unavailable",
+  "isAlreadyUsedByAnother": "{{v}} is already used by another app or is not valid. Pick another in General Settings.",
+  "couldNotChangeStartupSetting": "Could not change startup setting",
+  "boostEnded": "Boost ended",
+  "everythingItChangedWasPut": "Everything it changed was put back.{{again}}",
+  "everythingReverted": "Everything reverted",
+  "allOtxGngChangesWere": "All OTX.GNG changes were undone from the saved snapshot.",
+  "revertEverythingDidnTFinish": "Revert everything didn't finish",
+  "normalInternetRestored": "Normal internet restored",
+  "everyOtxGngFirewallRule": "Every OTX.GNG firewall rule and QoS limit was removed.",
+  "miniHud": "Mini HUD",
+  "itShowsWhileAGame": "It shows while a game runs whose profile allows it.",
+  "miniHudIsOffFor": "Mini HUD is off for this game",
+  "allowItInLibraryThe": "Allow it in Library → the game → Profile.",
+  "restartConnections": "Restart connections",
+  "relayConnectionsArriveInPhase": "Relay connections arrive in Phase 9. Nothing to restart yet."
+}

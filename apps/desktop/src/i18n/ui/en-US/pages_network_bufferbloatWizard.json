@@ -34,5 +34,6 @@
   "bufferbloatHappensInYourRouter": "Bufferbloat happens in your router or modem when the line is full: packets wait in a long queue. OTX.GNG can't change that queue from this PC. Your router can, with a feature usually called SQM:",
   "onThisPcFocusMode": "On this PC, Focus mode can stop other apps from filling the line while you play. Then press \"Re-test and compare\".",
   "yourPingRisesByAbout": "Your ping rises by about {{worstMs}} ms when the line is busy (grade B). That's usually fine for games; SQM on the router could still bring it closer to zero.",
-  "yourPingBarelyRisesWhen": "Your ping barely rises when the line is busy (grade {{grade}}). Nothing to fix on the router for this."
+  "yourPingBarelyRisesWhen": "Your ping barely rises when the line is busy (grade {{grade}}). Nothing to fix on the router for this.",
+  "probe": "{{method}} probe"
 }

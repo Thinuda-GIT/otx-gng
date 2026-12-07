@@ -1,0 +1,5 @@
+{
+  "gbOfRamCleaningMemory": "{{v}} GB of RAM: cleaning memory before games is likely to help.",
+  "gbOfRamMemoryCleaning": "{{v}} GB of RAM: memory cleaning will rarely matter, so Smart mode stays gentle.",
+  "hybridCpuGamesWillPrefer": "Hybrid CPU: games will prefer performance cores through CPU Sets (no hard affinity)."
+}

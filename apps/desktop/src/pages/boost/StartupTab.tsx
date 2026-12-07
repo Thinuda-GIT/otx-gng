@@ -13,17 +13,17 @@ import { useSettings } from "../../store/settings";
 import { useUi } from "../../store/ui";
 
 const LOCATION: Record<StartupLocation, string> = {
-  runUser: "Run key (you)",
-  run32User: "Run key, 32-bit (you)",
-  runOnceUser: "Run once (you)",
-  runMachine: "Run key (all users)",
-  run32Machine: "Run key, 32-bit (all users)",
-  runOnceMachine: "Run once (all users)",
-  startupFolderUser: "Your Startup folder",
-  startupFolderCommon: "All users' Startup folder",
-  task: "Task Scheduler (at sign-in)",
+  runUser: tr("ui.pages_boost_startupTab.runKeyYou"),
+  run32User: tr("ui.pages_boost_startupTab.runKey32BitYou"),
+  runOnceUser: tr("ui.pages_boost_startupTab.runOnceYou"),
+  runMachine: tr("ui.pages_boost_startupTab.runKeyAllUsers"),
+  run32Machine: tr("ui.pages_boost_startupTab.runKey32BitAll"),
+  runOnceMachine: tr("ui.pages_boost_startupTab.runOnceAllUsers"),
+  startupFolderUser: tr("ui.pages_boost_startupTab.yourStartupFolder"),
+  startupFolderCommon: tr("ui.pages_boost_startupTab.allUsersStartupFolder"),
+  task: tr("ui.pages_boost_startupTab.taskSchedulerAtSignIn"),
   service: "Service",
-  packaged: "Store app",
+  packaged: tr("ui.pages_boost_startupTab.storeApp"),
 };
 const PER_USER = new Set<StartupLocation>(["runUser", "run32User", "runOnceUser", "startupFolderUser", "packaged"]);
 

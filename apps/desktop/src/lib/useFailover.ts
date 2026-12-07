@@ -1,5 +1,7 @@
 /** Automatic failover (desktop app): every 15 s, if the connection in use fails three checks in a
  *  row and another connection works, prefer the working one. */
+import { tr } from "../i18n";
+import "../i18n/ui/lib_useFailover";
 import { useEffect } from "react";
 import { backend } from "../backend";
 import type { Adapter } from "../backend/types";
@@ -31,7 +33,7 @@ export function useFailover(): void {
         failed = 0;
         try {
           await backend.preferAdapter(to.id);
-          useUi.getState().toast({ tone: "warn", title: `Switched to ${to.name}`, body: `${current?.name ?? "The previous connection"} stopped reaching the internet.` });
+          useUi.getState().toast({ tone: "warn", title: tr("ui.lib_useFailover.switchedTo", { name: to.name }), body: tr("ui.lib_useFailover.stoppedReachingTheInternet", { v: current?.name ?? "The previous connection" }) });
           useUi.getState().logActivity(`Failover to ${to.name}`);
         } catch {
           /* the Multi Internet page shows the reason when opened */

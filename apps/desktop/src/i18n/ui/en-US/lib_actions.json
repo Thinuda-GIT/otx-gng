@@ -1,0 +1,11 @@
+{
+  "mbMoreMemoryAvailable": "{{freedMB}} MB more memory available",
+  "noMeasurableChange": "No measurable change",
+  "availableGbGbMeasuredBefore": "Available: {{v}} GB → {{v2}} GB (measured before and after)",
+  "normalInternetRestored": "Normal internet restored",
+  "allOtxGngFirewallRules": "All OTX.GNG firewall rules and QoS policies were removed.",
+  "everythingReverted": "Everything reverted",
+  "allOtxGngChangesWere": "All OTX.GNG changes were undone from the saved snapshot.",
+  "focusModeOn": "Focus mode on",
+  "focusModeOff": "Focus mode off"
+}

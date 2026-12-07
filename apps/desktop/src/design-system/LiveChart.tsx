@@ -1,5 +1,7 @@
 /** Canvas line/area chart (no chart library). Redraws only when data changes, inside rAF,
  *  and never while the UI is paused (game in foreground). DPR-aware. */
+import { tr } from "../i18n";
+import "../i18n/ui/designsystem_liveChart";
 import { useEffect, useRef } from "react";
 import { useLive } from "../store/live";
 
@@ -112,12 +114,12 @@ export function chartSummary(label: string, series: Series[]): string {
       const v = s.values;
       const r = (n: number) => (Math.abs(n) >= 10 ? Math.round(n) : Math.round(n * 10) / 10);
       const name = s.label ? `${s.label}: ` : "";
-      return `${name}now ${r(v[v.length - 1]!)}, low ${r(Math.min(...v))}, high ${r(Math.max(...v))}`;
+      return name + tr("ui.designsystem_liveChart.nowLowHigh", { now: r(v[v.length - 1]!), low: r(Math.min(...v)), high: r(Math.max(...v)) });
     });
-  return parts.length ? `${label}. ${parts.join("; ")}.` : `${label}. No data yet.`;
+  return parts.length ? `${label}. ${parts.join("; ")}.` : `${label}. ${tr("ui.designsystem_liveChart.noData")}`;
 }
 
 /** Tiny sparkline, used as a faint "heartbeat" behind key stats. */
-export function Sparkline({ values, color, height = 36, label = "Trend" }: { values: number[]; color: string; height?: number; label?: string }) {
+export function Sparkline({ values, color, height = 36, label = tr("ui.designsystem_liveChart.trend") }: { values: number[]; color: string; height?: number; label?: string }) {
   return <LiveChart series={[{ values, color, fill: true }]} height={height} grid={false} ariaLabel={label} />;
 }

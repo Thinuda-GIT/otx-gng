@@ -72,5 +72,15 @@
   "lastSession": "Last session",
   "openReport": "Open report",
   "averageFps": "Average FPS",
-  "stutters": "Stutters"
+  "stutters": "Stutters",
+  "benchmarkCapture": "Benchmark capture",
+  "slowest1OfFrames": "Slowest 1% of frames",
+  "ready": "Ready",
+  "gameRunning": "Game running",
+  "applyingSteps": "Applying steps…",
+  "clickToEnd": "Click to end",
+  "undoingChanges": "Undoing changes…",
+  "nothingChanged": "Nothing changed",
+  "thisSessionRevertsAutomatically": "This session — reverts automatically",
+  "keptUntilYouUndoThem": "Kept until you undo them"
 }

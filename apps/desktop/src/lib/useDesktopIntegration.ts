@@ -1,5 +1,7 @@
 /** Wires settings to the desktop shell (tray, close-to-tray, global hotkeys, autostart) and
  *  reacts to tray menu and hotkey events. Does nothing in the browser preview. */
+import { tr } from "../i18n";
+import "../i18n/ui/lib_useDesktopIntegration";
 import { useEffect } from "react";
 import { notifyGate, onDesktopEvent, setAutostart, setCloseToTray, setShortcuts } from "../backend/tauri";
 import { OPEN_GATE } from "./etiquette";
@@ -43,7 +45,7 @@ export function useDesktopIntegration(): void {
     void setShortcuts(on).then((failed) => {
       useUi.getState().setShortcutFailures(failed);
       if (failed.length)
-        useUi.getState().toast({ tone: "warn", title: "Shortcut unavailable", body: `${failed.join(", ")} is already used by another app or is not valid. Pick another in General Settings.` });
+        useUi.getState().toast({ tone: "warn", title: tr("ui.lib_useDesktopIntegration.shortcutUnavailable"), body: tr("ui.lib_useDesktopIntegration.isAlreadyUsedByAnother", { v: failed.join(", ") }) });
     });
   }, [restart, restore, bench, benchActive, hud, restartOn, restoreOn, hudOn]);
 
@@ -68,7 +70,7 @@ export function useDesktopIntegration(): void {
   useEffect(() => {
     if (!isTauri() || !firstRunDone) return;
     setAutostart(launchOnStartup).catch((e: unknown) =>
-      useUi.getState().toast({ tone: "error", title: "Could not change startup setting", body: String(e) }),
+      useUi.getState().toast({ tone: "error", title: tr("ui.lib_useDesktopIntegration.couldNotChangeStartupSetting"), body: String(e) }),
     );
   }, [launchOnStartup, firstRunDone]);
 
@@ -80,28 +82,28 @@ export function useDesktopIntegration(): void {
       onDesktopEvent<string[]>("boost-ended", (reopened) => {
         useLive.getState().setBoostSince(null);
         const again = reopened.length ? ` Reopened: ${reopened.join(", ")}.` : "";
-        useUi.getState().toast({ tone: "info", title: "Boost ended", body: `Everything it changed was put back.${again}` });
+        useUi.getState().toast({ tone: "info", title: tr("ui.lib_useDesktopIntegration.boostEnded"), body: tr("ui.lib_useDesktopIntegration.everythingItChangedWasPut", { again: again }) });
       }),
       onDesktopEvent("reverted-all", () => {
         useLive.getState().setBoostSince(null);
-        useUi.getState().toast({ tone: "ok", title: "Everything reverted", body: "All OTX.GNG changes were undone from the saved snapshot." });
+        useUi.getState().toast({ tone: "ok", title: tr("ui.lib_useDesktopIntegration.everythingReverted"), body: tr("ui.lib_useDesktopIntegration.allOtxGngChangesWere") });
         useUi.getState().logActivity("Reverted everything to the snapshot (tray)");
       }),
-      onDesktopEvent<string>("reverted-all-failed", (msg) => useUi.getState().toast({ tone: "error", title: "Revert everything didn't finish", body: msg, critical: true })),
+      onDesktopEvent<string>("reverted-all-failed", (msg) => useUi.getState().toast({ tone: "error", title: tr("ui.lib_useDesktopIntegration.revertEverythingDidnTFinish"), body: msg, critical: true })),
       onDesktopEvent("internet-restored", () => {
-        useUi.getState().toast({ tone: "ok", title: "Normal internet restored", body: "Every OTX.GNG firewall rule and QoS limit was removed." });
+        useUi.getState().toast({ tone: "ok", title: tr("ui.lib_useDesktopIntegration.normalInternetRestored"), body: tr("ui.lib_useDesktopIntegration.everyOtxGngFirewallRule") });
         useUi.getState().logActivity("Restored normal internet (hotkey)");
       }),
       // The Mini HUD hotkey is handled in Rust (it works with the window closed); this only says
       // why nothing appeared.
       onDesktopEvent<[boolean, boolean | null]>("hud-toggled", ([hidden, allowed]) => {
         if (hidden) return;
-        if (allowed === null) useUi.getState().toast({ tone: "info", title: "Mini HUD", body: "It shows while a game runs whose profile allows it." });
-        else if (!allowed) useUi.getState().toast({ tone: "info", title: "Mini HUD is off for this game", body: "Allow it in Library → the game → Profile." });
+        if (allowed === null) useUi.getState().toast({ tone: "info", title: tr("ui.lib_useDesktopIntegration.miniHud"), body: tr("ui.lib_useDesktopIntegration.itShowsWhileAGame") });
+        else if (!allowed) useUi.getState().toast({ tone: "info", title: tr("ui.lib_useDesktopIntegration.miniHudIsOffFor"), body: tr("ui.lib_useDesktopIntegration.allowItInLibraryThe") });
       }),
       onDesktopEvent("shortcut", (a) => {
         if (a === "restartConnections")
-          useUi.getState().toast({ tone: "info", title: "Restart connections", body: "Relay connections arrive in Phase 9. Nothing to restart yet." });
+          useUi.getState().toast({ tone: "info", title: tr("ui.lib_useDesktopIntegration.restartConnections"), body: tr("ui.lib_useDesktopIntegration.relayConnectionsArriveInPhase") });
       }),
     ];
     return () => offs.forEach((p) => void p.then((off) => off()));

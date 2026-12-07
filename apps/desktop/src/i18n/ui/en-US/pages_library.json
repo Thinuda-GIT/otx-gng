@@ -116,5 +116,15 @@
   "experimental": "Experimental",
   "notes": "Notes",
   "settingsYouUseInThis": "Settings you use in this game, a crosshair code…",
-  "detectedOtxGngNeverTouches": "detected: OTX.GNG never touches the game's memory or files, and optional driver modules stay off while it runs."
+  "detectedOtxGngNeverTouches": "detected: OTX.GNG never touches the game's memory or files, and optional driver modules stay off while it runs.",
+  "epicGames": "Epic Games",
+  "riotClient": "Riot Client",
+  "xboxMicrosoftStore": "Xbox / Microsoft Store",
+  "ubisoftConnect": "Ubisoft Connect",
+  "rockstarGamesLauncher": "Rockstar Games Launcher",
+  "amazonGames": "Amazon Games",
+  "addedManually": "Added manually",
+  "steam": "Steam",
+  "gogGalaxy": "GOG Galaxy",
+  "eaApp": "EA app"
 }

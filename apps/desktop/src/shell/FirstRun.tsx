@@ -16,16 +16,16 @@ import { useSettings } from "../store/settings";
 import { CoreBadge } from "./CoreBadge";
 import type { LinkKind } from "../backend/generated/LinkKind";
 
-const LINK_LABEL: Record<LinkKind, string> = { ethernet: "Ethernet", wifi: "Wi-Fi", mobile: "Mobile broadband", ppp: "PPP (dial-up dongle or PPPoE)", other: "Other" };
+const LINK_LABEL: Record<LinkKind, string> = { ethernet: tr("ui.shell_firstRun.ethernet"), wifi: tr("ui.shell_firstRun.wiFi"), mobile: tr("ui.shell_firstRun.mobileBroadband"), ppp: tr("ui.shell_firstRun.pppDialUpDongleOr"), other: tr("ui.shell_firstRun.other") };
 
-const STEPS = ["Welcome", "Your PC", "Quick check", "Safety", "Preset", "Your choices"] as const;
+const STEPS = ["Welcome", tr("ui.shell_firstRun.yourPc"), tr("ui.shell_firstRun.quickCheck"), "Safety", "Preset", tr("ui.shell_firstRun.yourChoices")] as const;
 type StepName = (typeof STEPS)[number];
 
 type Preset = ReturnType<typeof useSettings.getState>["preferredPreset"];
 const PRESETS: { id: Preset; name: string; text: string }[] = [
-  { id: "onlyWhatWorks", name: "Only what works (recommended)", text: tr("ui.shell_firstRun.onlyTweaksWithDocumentedEvidence") },
-  { id: "default", name: "Windows defaults", text: tr("ui.shell_firstRun.keepWindowsAsItIs") },
-  { id: "high", name: "High performance", text: tr("ui.shell_firstRun.addsCommunityTestedTweaksMarked") },
+  { id: "onlyWhatWorks", name: tr("ui.shell_firstRun.onlyWhatWorksRecommended"), text: tr("ui.shell_firstRun.onlyTweaksWithDocumentedEvidence") },
+  { id: "default", name: tr("ui.shell_firstRun.windowsDefaults"), text: tr("ui.shell_firstRun.keepWindowsAsItIs") },
+  { id: "high", name: tr("ui.shell_firstRun.highPerformance"), text: tr("ui.shell_firstRun.addsCommunityTestedTweaksMarked") },
   { id: "custom", name: "Custom", text: tr("ui.shell_firstRun.startWithNothingAndPick") },
 ];
 
@@ -83,8 +83,8 @@ export function FirstRun({ open }: { open: boolean }) {
                 <div className="space-y-4 text-t2">
                   <p className="text-base text-t1">{tr("ui.shell_firstRun.freeHonestGameBoostingEverything")}</p>
                   <div className="grid gap-4 sm:grid-cols-2">
-                    <List title={tr("ui.shell_firstRun.itMayChangeOnlyWhen")} items={["Process priority and efficiency mode of background apps", "Memory lists (standby, working sets)", "Power plan while a game runs", "Firewall and QoS rules tagged OTX.GNG", "DNS and network adapter settings", "Selected Windows settings you switch on"]} tone="ok" />
-                    <List title={tr("ui.shell_firstRun.itNeverTouches")} items={["Your games' memory or files (except the opt-in Unreal config tuner, with backup)", "Anti-cheat software", "Defender, firewall on/off, UAC, Memory Integrity, Secure Boot", "Windows Update (only paused during a session if you choose)", "Your personal files"]} tone="danger" />
+                    <List title={tr("ui.shell_firstRun.itMayChangeOnlyWhen")} items={[tr("ui.shell_firstRun.processPriorityAndEfficiencyMode"), tr("ui.shell_firstRun.memoryListsStandbyWorkingSets"), tr("ui.shell_firstRun.powerPlanWhileAGame"), tr("ui.shell_firstRun.firewallAndQosRulesTagged"), tr("ui.shell_firstRun.dnsAndNetworkAdapterSettings"), tr("ui.shell_firstRun.selectedWindowsSettingsYouSwitch")]} tone="ok" />
+                    <List title={tr("ui.shell_firstRun.itNeverTouches")} items={[tr("ui.shell_firstRun.yourGamesMemoryOrFiles"), tr("ui.shell_firstRun.antiCheatSoftware"), tr("ui.shell_firstRun.defenderFirewallOnOffUac"), tr("ui.shell_firstRun.windowsUpdateOnlyPausedDuring"), tr("ui.shell_firstRun.yourPersonalFiles")]} tone="danger" />
                   </div>
                 </div>
               )}
@@ -101,14 +101,14 @@ export function FirstRun({ open }: { open: boolean }) {
                         </GlassBadge>
                       </div>
                       <dl className="grid grid-cols-[150px_1fr] gap-x-4 gap-y-2.5 text-sm">
-                        <Fact k="Windows" v={`${system.info.os.name} ${system.info.os.displayVersion ?? ""} (build ${system.info.os.build}.${system.info.os.ubr})${system.info.os.edition ? ` · ${system.info.os.edition}` : ""}`} />
-                        <Fact k="CPU" v={`${system.info.cpu.model} · ${system.info.cpu.cores} cores / ${system.info.cpu.threads} threads${system.info.cpu.hybrid ? ` · ${system.info.cpu.performanceCores}P + ${system.info.cpu.efficiencyCores}E` : ""}`} />
-                        <Fact k="Graphics" v={system.info.gpus.length ? system.info.gpus.map((g) => `${g.name}${g.integrated ? " (integrated)" : ` (${formatGB(g.dedicatedVramMb, 0)})`}`).join(" · ") : "Not detected"} />
-                        <Fact k="Memory" v={system.info.ramMb ? formatGB(system.info.ramMb) : "Not detected"} />
-                        <Fact k="System disk" v={system.info.disk ? `${system.info.disk.model} · ${system.info.disk.kind.toUpperCase()} (${system.info.disk.systemDrive})` : "Not detected"} />
-                        <Fact k="Device" v={`${system.info.power.formFactor === "laptop" ? "Laptop" : "Desktop"}${system.info.power.batteryPercent !== null ? ` · battery ${system.info.power.batteryPercent}%${system.info.power.onBattery ? " (on battery)" : " (plugged in)"}` : ""}`} />
-                        <Fact k="Network" v={system.info.network ? `${LINK_LABEL[system.info.network.kind]} · ${system.info.network.description} · ${system.info.network.linkMbps} Mbps link` : "No connected adapter with internet"} />
-                        <Fact k="Anti-cheat" v={system.info.antiCheats.length ? system.info.antiCheats.map((a) => `${a.name}${a.running ? " (running)" : ""}`).join(" · ") : "None detected"} />
+                        <Fact k={tr("ui.shell_firstRun.windows")} v={tr("ui.shell_firstRun.build", { name: system.info.os.name, displayVersion: system.info.os.displayVersion ?? "", build: system.info.os.build, ubr: system.info.os.ubr, edition: system.info.os.edition ? ` · ${system.info.os.edition}` : "" })} />
+                        <Fact k="CPU" v={tr("ui.shell_firstRun.coresThreads", { model: system.info.cpu.model, cores: system.info.cpu.cores, threads: system.info.cpu.threads, efficiencyCoresE: system.info.cpu.hybrid ? ` · ${system.info.cpu.performanceCores}P + ${system.info.cpu.efficiencyCores}E` : "" })} />
+                        <Fact k={tr("ui.shell_firstRun.graphics")} v={system.info.gpus.length ? system.info.gpus.map((g) => `${g.name}${g.integrated ? " (integrated)" : ` (${formatGB(g.dedicatedVramMb, 0)})`}`).join(" · ") : tr("ui.shell_firstRun.notDetected")} />
+                        <Fact k={tr("ui.shell_firstRun.memory")} v={system.info.ramMb ? formatGB(system.info.ramMb) : tr("ui.shell_firstRun.notDetected")} />
+                        <Fact k={tr("ui.shell_firstRun.systemDisk")} v={system.info.disk ? `${system.info.disk.model} · ${system.info.disk.kind.toUpperCase()} (${system.info.disk.systemDrive})` : tr("ui.shell_firstRun.notDetected")} />
+                        <Fact k={tr("ui.shell_firstRun.device")} v={`${system.info.power.formFactor === "laptop" ? "Laptop" : "Desktop"}${system.info.power.batteryPercent !== null ? ` · battery ${system.info.power.batteryPercent}%${system.info.power.onBattery ? " (on battery)" : " (plugged in)"}` : ""}`} />
+                        <Fact k={tr("ui.shell_firstRun.network")} v={system.info.network ? tr("ui.shell_firstRun.mbpsLink", { kind: LINK_LABEL[system.info.network.kind], description: system.info.network.description, linkMbps: system.info.network.linkMbps }) : tr("ui.shell_firstRun.noConnectedAdapterWithInternet")} />
+                        <Fact k={tr("ui.shell_firstRun.antiCheat")} v={system.info.antiCheats.length ? system.info.antiCheats.map((a) => `${a.name}${a.running ? " (running)" : ""}`).join(" · ") : tr("ui.shell_firstRun.noneDetected")} />
                       </dl>
                       {system.info.unavailable.length > 0 && (
                         <p className="mt-3 text-[13px] text-warn">{tr("ui.shell_firstRun.couldNotRead")}{" "}{system.info.unavailable.join("; ")}</p>
@@ -177,7 +177,8 @@ export function FirstRun({ open }: { open: boolean }) {
                 <div className="space-y-5">
                   <Choice label={tr("ui.shell_firstRun.startOtxGngWithWindows")} hint={tr("ui.shell_firstRun.startsMinimizedToTheTray")} checked={s.launchOnStartup} onChange={(v) => s.set("launchOnStartup", v)} />
                   <div className="text-[13px] font-medium uppercase tracking-wide text-t2">{tr("ui.shell_firstRun.privacyEverythingIsOffUntil")}</div>
-                  <Choice label={tr("ui.shell_firstRun.shareAnonymousUsageStatistics")} hint={tr("ui.shell_firstRun.thisVersionHasNoStatistics")} checked={s.telemetry} onChange={(v) => s.set("telemetry", v)} />
+                  <p className="text-[13px] text-t2">{tr("ui.shell_firstRun.noTelemetry")}</p>
+                  <Choice label={tr("ui.shell_firstRun.idlePing")} hint={tr("ui.shell_firstRun.idlePingHint")} checked={s.idlePing} onChange={(v) => s.set("idlePing", v)} />
                   <Choice label={tr("ui.shell_firstRun.downloadCommunityServerLists")} hint={tr("ui.shell_firstRun.laterVersionsCanFetchSigned")} checked={s.communityLists} onChange={(v) => s.set("communityLists", v)} />
                   <p className="text-[13px] text-t2">{tr("ui.shell_firstRun.relaysAreOnlyUsedIf")}</p>
                 </div>

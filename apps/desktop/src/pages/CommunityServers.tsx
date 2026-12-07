@@ -33,6 +33,7 @@ export function CommunityServers() {
   const [addr, setAddr] = useState("");
   const [token, setToken] = useState("");
   const toast = useUi((s) => s.toast);
+  const allowed = useSettings((s) => s.communityLists);
 
   useEffect(() => {
     void backend.getCommunity().then(setItems);
@@ -136,7 +137,7 @@ export function CommunityServers() {
                 {!status.keyConfigured && tr("ui.pages_communityServers.downloadingNewerListsTurnsOn")}
                 {status.rejected && <span className="block text-warn">{status.rejected}</span>}
               </span>
-              <GlassButton size="sm" loading={updating} disabled={!status.keyConfigured} onClick={() => void update()}>
+              <GlassButton size="sm" loading={updating} disabled={!status.keyConfigured || !allowed} title={allowed ? undefined : tr("ui.pages_communityServers.turnOnInPrivacy")} onClick={() => void update()}>
                 {tr("ui.pages_communityServers.checkForANewerList")}
               </GlassButton>
             </div>

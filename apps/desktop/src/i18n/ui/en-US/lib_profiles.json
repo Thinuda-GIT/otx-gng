@@ -1,0 +1,14 @@
+{
+  "competitiveLatency": "Competitive (latency)",
+  "highPriorityBestPerformancePower": "High priority, best-performance power, Focus mode, background apps calmed. For shooters and ranked games.",
+  "storySmooth": "Story (smooth)",
+  "aboveNormalPriorityAndMemory": "Above-normal priority and memory kept healthy; nothing aggressive. For single-player games.",
+  "laptopOnBatteryEfficient": "Laptop on battery (efficient)",
+  "normalPriorityAndThePower": "Normal priority and the power mode left alone, so the battery lasts. Background apps are still calmed.",
+  "thisFileIsnTJson": "This file isn't JSON.",
+  "thisIsnTAnOtx": "This isn't an OTX.GNG game profile (version 1).",
+  "ignoredUnknownSettings": "Ignored unknown settings: {{v}}.",
+  "hadAValueOtxGng": "\"{{k}}\" had a value OTX.GNG doesn't allow, so the default is used.",
+  "theMiniHudStaysOff": "The Mini HUD stays off after an import: allow it in the profile if you want it.",
+  "removed": "Removed {{e}}: {{w}}."
+}

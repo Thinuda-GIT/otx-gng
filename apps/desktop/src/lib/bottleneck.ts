@@ -1,6 +1,8 @@
 /** Bottleneck Analyzer (Step 6), live side. A line-by-line port of
  *  `crates/otx-sessions/src/bottleneck.rs` (which analyzes saved sessions). Both are tested
  *  against `data/bottleneck_fixtures.json`, so a change to one must be made to the other. */
+import { tr } from "../i18n";
+import "../i18n/ui/lib_bottleneck";
 import type { BnSample } from "../backend/generated/BnSample";
 import type { BnWindow } from "../backend/generated/BnWindow";
 import type { Confidence } from "../backend/generated/Confidence";
@@ -30,29 +32,29 @@ export const MIN_CONFIDENT_SAMPLES = 30;
 export const REFRESH_RATES = [30, 48, 50, 60, 72, 75, 90, 100, 120, 144, 165, 170, 180, 200, 240, 280, 300, 360, 480, 500];
 
 export const TITLE: Record<VerdictId, string> = {
-  capped: "Capped",
+  capped: tr("ui.lib_bottleneck.capped"),
   gpuLimited: "GPU-limited",
   cpuLimited: "CPU-limited",
-  ramPressure: "RAM pressure",
-  vramFull: "VRAM full",
-  throttling: "Throttling",
-  storageHitches: "Storage hitches",
-  network: "Network",
-  noClearLimit: "No clear limit",
-  unknown: "Unknown",
+  ramPressure: tr("ui.lib_bottleneck.ramPressure"),
+  vramFull: tr("ui.lib_bottleneck.vramFull"),
+  throttling: tr("ui.lib_bottleneck.throttling"),
+  storageHitches: tr("ui.lib_bottleneck.storageHitches"),
+  network: tr("ui.lib_bottleneck.network"),
+  noClearLimit: tr("ui.lib_bottleneck.noClearLimit"),
+  unknown: tr("ui.lib_bottleneck.unknown"),
 };
 
 export const ADVICE: Record<VerdictId, string> = {
-  capped: "Running at your FPS cap or V-Sync — not a bottleneck.",
-  gpuLimited: "Windows tweaks won't add much. Lower the resolution scale, use DLSS, FSR or XeSS, lower shadows and effects.",
-  cpuLimited: "Background load, power mode and CPU throttling matter here. Check what else uses the CPU and the power mode.",
-  ramPressure: "Close memory-heavy apps; consider more RAM.",
-  vramFull: "Lower texture quality.",
-  throttling: "Heat or power limits: check cooling, keep a laptop on a hard surface, check the power mode.",
-  storageHitches: "Game on a hard drive? Move it to an SSD.",
-  network: "Bufferbloat: other apps' uploads slow your connection. Open the Bufferbloat Wizard.",
-  noClearLimit: "The PC is fairly balanced; in-game settings help most.",
-  unknown: "Not enough data to tell.",
+  capped: tr("ui.lib_bottleneck.runningAtYourFpsCap"),
+  gpuLimited: tr("ui.lib_bottleneck.windowsTweaksWonTAdd"),
+  cpuLimited: tr("ui.lib_bottleneck.backgroundLoadPowerModeAnd"),
+  ramPressure: tr("ui.lib_bottleneck.closeMemoryHeavyAppsConsider"),
+  vramFull: tr("ui.lib_bottleneck.lowerTextureQuality"),
+  throttling: tr("ui.lib_bottleneck.heatOrPowerLimitsCheck"),
+  storageHitches: tr("ui.lib_bottleneck.gameOnAHardDrive"),
+  network: tr("ui.lib_bottleneck.bufferbloatOtherAppsUploadsSlow"),
+  noClearLimit: tr("ui.lib_bottleneck.thePcIsFairlyBalanced"),
+  unknown: tr("ui.lib_bottleneck.notEnoughDataToTell"),
 };
 
 function median(v: number[]): number | null {
@@ -84,10 +86,10 @@ export function analyzeBottleneck(w: BnWindow): Verdict {
     return {
       id: "unknown",
       title: TITLE.unknown,
-      advice: `Play for at least ${MIN_SAMPLES} seconds with the game in focus.`,
+      advice: tr("ui.lib_bottleneck.playForAtLeastSeconds", { MIN_SAMPLES: MIN_SAMPLES }),
       confidence: "low",
       evidence,
-      how: [`Only ${n} s of data; at least ${MIN_SAMPLES} s are needed.`],
+      how: [tr("ui.lib_bottleneck.onlySOfDataAt", { n: n, MIN_SAMPLES: MIN_SAMPLES })],
       missing: ["enough samples"],
       also: [],
     };
@@ -98,18 +100,18 @@ export function analyzeBottleneck(w: BnWindow): Verdict {
   const core = median(s.map((x) => x.busiestCore)) ?? 0;
   const cpu = median(s.map((x) => x.cpu)) ?? 0;
   const ram = median(s.map((x) => x.ramAvailablePct)) ?? 100;
-  if (gpu !== null) evidence.push(["GPU (median)", pct(gpu)]);
-  else missing.push("GPU usage counters");
-  evidence.push(["Busiest CPU core (median)", pct(core)]);
-  evidence.push(["CPU total (median)", pct(cpu)]);
-  evidence.push(["Available RAM (median)", pct(ram)]);
+  if (gpu !== null) evidence.push([tr("ui.lib_bottleneck.gpuMedian"), pct(gpu)]);
+  else missing.push(tr("ui.lib_bottleneck.gpuUsageCounters"));
+  evidence.push([tr("ui.lib_bottleneck.busiestCpuCoreMedian"), pct(core)]);
+  evidence.push([tr("ui.lib_bottleneck.cpuTotalMedian"), pct(cpu)]);
+  evidence.push([tr("ui.lib_bottleneck.availableRamMedian"), pct(ram)]);
 
   const frames = w.frameTimes.length >= MIN_FRAMES;
   const medFt = frames ? median(w.frameTimes) : null;
   if (medFt !== null) {
-    evidence.push(["Frame time (median)", `${medFt.toFixed(2)} ms (${(1000 / medFt).toFixed(0)} FPS)`]);
-    evidence.push(["Stutters", String(w.stutterMs.length)]);
-  } else missing.push("frame times (start a session or a Benchmark Lab capture)");
+    evidence.push([tr("ui.lib_bottleneck.frameTimeMedian"), `${medFt.toFixed(2)} ms (${(1000 / medFt).toFixed(0)} FPS)`]);
+    evidence.push([tr("ui.lib_bottleneck.stuttersLabel"), String(w.stutterMs.length)]);
+  } else missing.push(tr("ui.lib_bottleneck.frameTimesStartASession"));
 
   const matched: VerdictId[] = [];
 
@@ -124,7 +126,7 @@ export function analyzeBottleneck(w: BnWindow): Verdict {
     if (cluster >= CAP_CLUSTER_SHARE && target !== null && gpuOk) {
       matched.push("capped");
       how.push(
-        `${(cluster * 100).toFixed(0)}% of frame times are within ±3% of ${target.toFixed(2)} ms (${(1000 / target).toFixed(0)} FPS, a cap or refresh rate) and the GPU is below ${CAP_GPU_BELOW}% → Capped.`,
+        tr("ui.lib_bottleneck.ofFrameTimesAreWithin", { v: (cluster * 100).toFixed(0), v2: target.toFixed(2), v3: (1000 / target).toFixed(0), CAP_GPU_BELOW: CAP_GPU_BELOW }),
       );
     }
   }
@@ -133,25 +135,25 @@ export function analyzeBottleneck(w: BnWindow): Verdict {
   const vramVals = present(s.map((x) => x.vramPct));
   const vram = median(vramVals);
   if (vram !== null) {
-    evidence.push(["VRAM used of budget (median)", pct(vram)]);
+    evidence.push([tr("ui.lib_bottleneck.vramUsedOfBudgetMedian"), pct(vram)]);
     if (vram >= VRAM_FULL) {
       matched.push("vramFull");
-      how.push(`VRAM use is ${vram.toFixed(0)}% of the budget (≥ ${VRAM_FULL}%) → VRAM full.`);
+      how.push(tr("ui.lib_bottleneck.vramUseIsOfThe", { v: vram.toFixed(0), VRAM_FULL: VRAM_FULL }));
     }
-  } else missing.push("VRAM budget");
+  } else missing.push(tr("ui.lib_bottleneck.vramBudget"));
 
   // Throttling
   const limit = median(present(s.filter((x) => x.cpu >= CPU_UNDER_LOAD).map((x) => x.cpuLimitPct)));
   const hot = s.filter((x) => x.gpuTempC !== null && x.gpuTempWarnC !== null && x.gpuTempC >= x.gpuTempWarnC).length;
   const hasTemp = s.some((x) => x.gpuTempC !== null && x.gpuTempWarnC !== null);
-  if (s.every((x) => x.cpuLimitPct === null)) missing.push("CPU performance limit");
-  if (!hasTemp) missing.push("GPU temperature and its warning threshold");
+  if (s.every((x) => x.cpuLimitPct === null)) missing.push(tr("ui.lib_bottleneck.cpuPerformanceLimit"));
+  if (!hasTemp) missing.push(tr("ui.lib_bottleneck.gpuTemperatureAndItsWarning"));
   const limited = limit !== null && limit < CPU_LIMIT_BELOW;
   const tooHot = hasTemp && hot * 5 >= n;
   if (limited || tooHot) {
     matched.push("throttling");
-    if (limited) how.push(`Under load the CPU ran at ${limit.toFixed(0)}% of its normal performance (< ${CPU_LIMIT_BELOW}%) → Throttling.`);
-    if (tooHot) how.push(`The GPU was at its driver's warning temperature in ${hot} of ${n} seconds → Throttling.`);
+    if (limited) how.push(tr("ui.lib_bottleneck.underLoadTheCpuRan", { v: limit.toFixed(0), CPU_LIMIT_BELOW: CPU_LIMIT_BELOW }));
+    if (tooHot) how.push(tr("ui.lib_bottleneck.theGpuWasAtIts", { hot: hot, n: n }));
   }
 
   // RAM pressure
@@ -166,10 +168,10 @@ export function analyzeBottleneck(w: BnWindow): Verdict {
   const faultHit = faultsStutter !== null && faultsAll !== null && faultsStutter >= HARD_FAULTS_AT_STUTTERS && faultsStutter >= RATIO * Math.max(faultsAll, 1);
   if (ram < RAM_AVAILABLE_BELOW || faultHit) {
     matched.push("ramPressure");
-    if (ram < RAM_AVAILABLE_BELOW) how.push(`Available RAM was ${ram.toFixed(0)}% (median, < ${RAM_AVAILABLE_BELOW}%) → RAM pressure.`);
+    if (ram < RAM_AVAILABLE_BELOW) how.push(tr("ui.lib_bottleneck.availableRamWasMedianRam", { v: ram.toFixed(0), RAM_AVAILABLE_BELOW: RAM_AVAILABLE_BELOW }));
     if (faultHit)
       how.push(
-        `Around stutters Windows read ${faultsStutter.toFixed(0)} pages/s from disk (hard faults), ${(faultsStutter / Math.max(faultsAll ?? 1, 1)).toFixed(1)}× the session average → RAM pressure.`,
+        tr("ui.lib_bottleneck.aroundStuttersWindowsReadPages", { v: faultsStutter.toFixed(0), v2: (faultsStutter / Math.max(faultsAll ?? 1, 1)).toFixed(1) }),
       );
   }
 
@@ -182,7 +184,7 @@ export function analyzeBottleneck(w: BnWindow): Verdict {
     if (nearCount >= MIN_STUTTERS && shareAll > 0 && shareNear >= RATIO * shareAll) {
       matched.push("storageHitches");
       how.push(
-        `${nearCount} of ${stutters.length} stutters started within 1 s of disk latency ≥ ${DISK_LATENCY_HIGH_MS} ms, ${(shareNear / shareAll).toFixed(1)}× more often than overall → Storage hitches.`,
+        tr("ui.lib_bottleneck.ofStuttersStartedWithin1", { nearCount: nearCount, length: stutters.length, DISK_LATENCY_HIGH_MS: DISK_LATENCY_HIGH_MS, v: (shareNear / shareAll).toFixed(1) }),
       );
     }
   }
@@ -191,12 +193,12 @@ export function analyzeBottleneck(w: BnWindow): Verdict {
   if (gpu !== null) {
     if (gpu >= GPU_LIMITED && !matched.includes("capped")) {
       matched.push("gpuLimited");
-      how.push(`GPU median ${gpu.toFixed(0)}% (≥ ${GPU_LIMITED}%) and not capped → GPU-limited.`);
+      how.push(tr("ui.lib_bottleneck.gpuMedianAndNotCapped", { v: gpu.toFixed(0), GPU_LIMITED: GPU_LIMITED }));
     }
     if (gpu < CPU_GPU_BELOW && (core >= CPU_CORE_BUSY || cpu >= CPU_CORE_BUSY) && !matched.includes("capped")) {
       matched.push("cpuLimited");
       how.push(
-        `GPU median ${gpu.toFixed(0)}% (< ${CPU_GPU_BELOW}%) while the busiest core was at ${core.toFixed(0)}% / the CPU at ${cpu.toFixed(0)}% (≥ ${CPU_CORE_BUSY}%) → CPU-limited.`,
+        tr("ui.lib_bottleneck.gpuMedianWhileTheBusiest", { v: gpu.toFixed(0), CPU_GPU_BELOW: CPU_GPU_BELOW, v2: core.toFixed(0), v3: cpu.toFixed(0), CPU_CORE_BUSY: CPU_CORE_BUSY }),
       );
     }
   }
@@ -220,22 +222,22 @@ export function analyzeBottleneck(w: BnWindow): Verdict {
     };
     const [jb, lb] = stats(true);
     const [jq, lq] = stats(false);
-    evidence.push(["Jitter with / without other uploads", `${jb.toFixed(1)} / ${jq.toFixed(1)} ms`]);
+    evidence.push([tr("ui.lib_bottleneck.jitterWithWithoutOtherUploads"), `${jb.toFixed(1)} / ${jq.toFixed(1)} ms`]);
     if ((jb >= JITTER_RISE_MIN_MS && jb >= RATIO * jq) || lb - lq >= LOSS_RISE_PP) {
       matched.push("network");
-      how.push(`While other apps used the network, jitter was ${jb.toFixed(1)} ms (vs ${jq.toFixed(1)} ms) and loss ${lb.toFixed(1)}% (vs ${lq.toFixed(1)}%) → Network.`);
+      how.push(tr("ui.lib_bottleneck.whileOtherAppsUsedThe", { v: jb.toFixed(1), v2: jq.toFixed(1), v3: lb.toFixed(1), v4: lq.toFixed(1) }));
     }
-  } else if (pings < MIN_SAMPLES) missing.push("ping to the game server");
+  } else if (pings < MIN_SAMPLES) missing.push(tr("ui.lib_bottleneck.pingToTheGameServer"));
 
   if (matched.length === 0) {
     if (gpu !== null) {
       matched.push("noClearLimit");
       how.push(
-        `GPU median ${gpu.toFixed(0)}% and busiest core ${core.toFixed(0)}%: no rule matched (GPU-limited needs ≥ ${GPU_LIMITED}%, CPU-limited needs GPU < ${CPU_GPU_BELOW}% and a core ≥ ${CPU_CORE_BUSY}%) → No clear limit.`,
+        tr("ui.lib_bottleneck.gpuMedianAndBusiestCore", { v: gpu.toFixed(0), v2: core.toFixed(0), GPU_LIMITED: GPU_LIMITED, CPU_GPU_BELOW: CPU_GPU_BELOW, CPU_CORE_BUSY: CPU_CORE_BUSY }),
       );
     } else {
       matched.push("unknown");
-      how.push("No GPU data and no other rule matched → Unknown.");
+      how.push(tr("ui.lib_bottleneck.noGpuDataAndNo"));
     }
   }
 

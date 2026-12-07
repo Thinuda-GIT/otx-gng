@@ -22,5 +22,7 @@
   "otherNetworksOnYourChannel": "Other networks on your channel",
   "noneSeen": "None seen.",
   "hiddenNetwork": "(hidden network)",
-  "wiFiGameModeExperimental": "Wi-Fi game mode (Experimental, in each game's profile) asks Windows to pause background Wi-Fi scans and to use media streaming mode while you play, and puts both back when the game closes. Microsoft doesn't document how much it helps, so it's marked Experimental."
+  "wiFiGameModeExperimental": "Wi-Fi game mode (Experimental, in each game's profile) asks Windows to pause background Wi-Fi scans and to use media streaming mode while you play, and puts both back when the game closes. Microsoft doesn't document how much it helps, so it's marked Experimental.",
+  "sendMbps": "send {{v}} Mbps",
+  "ghz": "{{band}} GHz"
 }

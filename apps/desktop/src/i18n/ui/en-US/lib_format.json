@@ -1,0 +1,11 @@
+{
+  "gb": "{{digits}} GB",
+  "mb": "{{mb}} MB",
+  "mbps": "{{v}} Mbps",
+  "kbps": "{{kbps}} kbps",
+  "ms": "{{digits}} ms",
+  "justNow": "just now",
+  "minAgo": "{{m}} min ago",
+  "hAgo": "{{h}} h ago",
+  "dAgo": "{{h24}} d ago"
+}

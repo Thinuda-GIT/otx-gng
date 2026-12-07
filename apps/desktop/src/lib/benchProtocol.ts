@@ -1,6 +1,8 @@
 /** Benchmark Lab 2.0 protocol (Step 12): which metric a test is about, the run plan (warm-up, then
  *  interleaved or blocked runs), how results feed the Tweak Cards (5.3) and the exports. Pure
  *  functions; the page and the store use them, vitest checks them. */
+import { tr } from "../i18n";
+import "../i18n/ui/lib_benchProtocol";
 import type { AbReport } from "../backend/generated/AbReport";
 import type { AbVerdict } from "../backend/generated/AbVerdict";
 import type { BenchRun } from "../backend/generated/BenchRun";
@@ -22,14 +24,14 @@ export const DEFAULT_SECONDS = 60;
 export const COUNTDOWN_S = 3;
 
 export const CHECKLIST = [
-  "Same graphics settings and resolution for every run",
-  "Same scene every time: a built-in benchmark, a replay, a practice range or a fixed route",
-  "Same FPS cap and V-Sync setting",
-  "Laptop plugged in (and stays plugged in)",
-  "Other apps closed (browsers, launchers' downloads, recording)",
+  tr("ui.lib_benchProtocol.sameGraphicsSettingsAndResolution"),
+  tr("ui.lib_benchProtocol.sameSceneEveryTimeA"),
+  tr("ui.lib_benchProtocol.sameFpsCapAndV"),
+  tr("ui.lib_benchProtocol.laptopPluggedInAndStays"),
+  tr("ui.lib_benchProtocol.otherAppsClosedBrowsersLaunchers"),
 ] as const;
 
-export const SCENES = ["Built-in benchmark", "Replay", "Practice range", "Fixed route"] as const;
+export const SCENES = [tr("ui.lib_benchProtocol.builtInBenchmark"), "Replay", tr("ui.lib_benchProtocol.practiceRange"), tr("ui.lib_benchProtocol.fixedRoute")] as const;
 
 /** What a card's test measures in game runs, or null when its effect isn't visible in a game run
  *  (a setting that reads back, disk activity, uploads, driver latency…). */
@@ -50,10 +52,10 @@ export function testFor(card: TweakCard): { kind: TestKind; primary: Metric } | 
 
 /** Why a card can't get a per-tweak A/B here, or null when it can. */
 export function whyNotTestable(card: TweakCard): string | null {
-  if (card.status === "heldBack" || card.status === "notAvailable") return "This card is held back, so there is nothing to switch.";
-  if (card.appliedFrom === "gameSession") return "This change is part of the Boost session: test it with Baseline vs Boosted.";
-  if (card.appliedFrom === "gameProfile") return "This is a per-game profile setting: change it in Library → the game → Profile, then compare two Sessions.";
-  if (!testFor(card)) return "Its effect doesn't show in game runs. Check it with the card's own test plan below.";
+  if (card.status === "heldBack" || card.status === "notAvailable") return tr("ui.lib_benchProtocol.thisCardIsHeldBack");
+  if (card.appliedFrom === "gameSession") return tr("ui.lib_benchProtocol.thisChangeIsPartOf");
+  if (card.appliedFrom === "gameProfile") return tr("ui.lib_benchProtocol.thisIsAPerGame");
+  if (!testFor(card)) return tr("ui.lib_benchProtocol.itsEffectDoesnTShow");
   // Measurable in principle, but not by this protocol: the test would always say "No measurable
   // difference" and mislead.
   const why = NOT_BY_GAME_RUNS[card.id];
@@ -62,9 +64,9 @@ export function whyNotTestable(card: TweakCard): string | null {
 }
 
 const NOT_BY_GAME_RUNS: Record<string, string> = {
-  nagle: "It only changes TCP game traffic, and Benchmark Lab measures ping with ICMP, which it doesn't affect. Check it with the card's own test plan below.",
-  "nic-power": "Its effect is spikes after the adapter has been idle, and the test's own pings keep the adapter awake. Check it with the card's own test plan below.",
-  "fg-boost": "It only shows when background apps keep the CPU busy, and the test flags every such run as unfair. Check it with the card's own test plan below.",
+  nagle: tr("ui.lib_benchProtocol.itOnlyChangesTcpGame"),
+  "nic-power": tr("ui.lib_benchProtocol.itsEffectIsSpikesAfter"),
+  "fg-boost": tr("ui.lib_benchProtocol.itOnlyShowsWhenBackground"),
 };
 
 /** Interleaved when the change applies live; blocked (all A, then all B) when it needs a restart.
@@ -83,9 +85,9 @@ export const sideOf = (s: Step): Side => (s === "W" ? "A" : s);
 export function restartNote(card: TweakCard | null): string | null {
   if (!card || card.restart === "none") return null;
   return {
-    game: "Restart the game, go back to the same scene, then continue.",
-    app: "Restart OTX.GNG, open Benchmark Lab again (the test continues where it stopped), then continue.",
-    reboot: "Restart the PC. After it starts, open the game and Benchmark Lab again: the test continues where it stopped.",
+    game: tr("ui.lib_benchProtocol.restartTheGameGoBack"),
+    app: tr("ui.lib_benchProtocol.restartOtxGngOpenBenchmark"),
+    reboot: tr("ui.lib_benchProtocol.restartThePcAfterIt"),
   }[card.restart];
 }
 
@@ -166,7 +168,7 @@ const dateText = (t: number) => new Date(t).toLocaleDateString(undefined, { day:
 /** What the Tweak Card shows. */
 export function personal(r: CardResult | undefined, sys: SystemInfo | null): { result: PersonalResult; detail?: string } | undefined {
   if (!r || r.verdict === "notEnoughRuns") return undefined;
-  if (needsRetest(r, sys)) return { result: "retest", detail: `Windows or the GPU driver changed since the test on ${dateText(r.at)}.` };
+  if (needsRetest(r, sys)) return { result: "retest", detail: tr("ui.lib_benchProtocol.windowsOrTheGpuDriver", { at: dateText(r.at) }) };
   const result: PersonalResult = r.verdict === "better" ? "helped" : r.verdict === "worse" ? "worse" : "noDifference";
   return { result, detail: `${r.previewData ? "Preview data (generated, not measured): " : ""}${r.headline}, ${dateText(r.at)}` };
 }
@@ -230,7 +232,7 @@ export function exportCsv(t: TestRecord): string {
   rows.push(["metric", "A mean", "A sd", "B mean", "B sd", "delta", "delta %", "noise band", "p", "verdict"]);
   for (const m of t.report.metrics)
     rows.push([METRIC_LABEL[m.metric], m.a.mean, m.a.sd, m.b.mean, m.b.sd, m.delta, m.deltaPct, m.noiseBand, m.p, VERDICT_TEXT[m.verdict]]);
-  if (t.previewData) rows.push([], ["note", "PREVIEW DATA (generated, not measured)"]);
+  if (t.previewData) rows.push([], ["note", tr("ui.lib_benchProtocol.previewDataGeneratedNotMeasured")]);
   return rows.map((r) => r.map(csvCell).join(",")).join("\n") + "\n";
 }
 
@@ -242,7 +244,7 @@ export function exportHtml(t: TestRecord): string {
   const rows = t.report.metrics
     .map(
       (m) =>
-        `<tr><td>${esc(METRIC_LABEL[m.metric])}</td><td>${num(m.a.mean)} ± ${num(m.a.sd)}</td><td>${num(m.b.mean)} ± ${num(m.b.sd)}</td><td>${m.deltaPct === null ? "—" : `${num(m.deltaPct, 1)}%`}</td><td>${num(m.p, 3)}</td><td>${esc(VERDICT_TEXT[m.verdict])}</td></tr>`,
+        tr("ui.lib_benchProtocol.trTdTdTdTd", { metric: esc(METRIC_LABEL[m.metric]), mean: num(m.a.mean), sd: num(m.a.sd), mean2: num(m.b.mean), sd2: num(m.b.sd), deltaPct1: m.deltaPct === null ? "—" : `${num(m.deltaPct, 1)}%`, p3: num(m.p, 3), verdict: esc(VERDICT_TEXT[m.verdict]) }),
     )
     .join("");
   const sys = t.system

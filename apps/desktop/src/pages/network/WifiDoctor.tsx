@@ -70,7 +70,7 @@ export function WifiDoctor() {
               <Wifi size={16} aria-hidden /> {r.ssid ?? tr("ui.pages_network_wifiDoctor.connectedNetwork")}
             </div>
             <div className="grid grid-cols-2 gap-4 md:grid-cols-3">
-              <Stat label={tr("ui.pages_network_wifiDoctor.band")} value={r.band ? `${r.band} GHz` : "-"} />
+              <Stat label={tr("ui.pages_network_wifiDoctor.band")} value={r.band ? tr("ui.pages_network_wifiDoctor.ghz", { band: r.band }) : "-"} />
               <Stat label={tr("ui.pages_network_wifiDoctor.channel")} value={r.channel ?? "-"} />
               <Stat
                 label={tr("ui.pages_network_wifiDoctor.signal")}
@@ -88,7 +88,7 @@ export function WifiDoctor() {
                 value={r.rxMbps !== null ? `${r.rxMbps.toFixed(0)} Mbps` : "-"}
                 sub={
                   r.txMbps !== null
-                    ? `send ${r.txMbps.toFixed(0)} Mbps`
+                    ? tr("ui.pages_network_wifiDoctor.sendMbps", { v: r.txMbps.toFixed(0) })
                     : undefined
                 }
               />

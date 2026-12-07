@@ -39,7 +39,7 @@ export function VerdictCard({ verdict, compact = false }: { verdict: Verdict; co
     <div className="space-y-3" aria-label={tr("ui.components_verdictCard.bottleneck", { title: verdict.title })} role="group">
       <div className="flex flex-wrap items-center gap-2">
         <span className="font-head text-xl font-bold">{verdict.title}</span>
-        <GlassBadge tone={TONE[verdict.id]}>{verdict.confidence[0]!.toUpperCase() + verdict.confidence.slice(1)} confidence</GlassBadge>
+        <GlassBadge tone={TONE[verdict.id]}>{tr(`ui.components_verdictCard.confidence_${verdict.confidence}`)}</GlassBadge>
         {verdict.also.map((a) => (
           <GlassBadge key={a} tone="neutral" title={tr("ui.components_verdictCard.alsoMatched")}>
             {tr("ui.components_verdictCard.also")}{" "}{TITLE[a]}

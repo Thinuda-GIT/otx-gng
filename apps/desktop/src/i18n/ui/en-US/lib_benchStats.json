@@ -1,0 +1,16 @@
+{
+  "wasnTMeasuredInEnough": "{{ms}} wasn't measured in enough runs{{itwhy}}.",
+  "thisMetricWasnTMeasured": "This metric wasn't measured.",
+  "needsAtLeastRunsPer": "Needs at least {{MIN_RUNS}} runs per side: with 3 the result can never be told apart from noise.",
+  "vsRuns": "{{ms}} {{pct}} ({{n}} vs {{n2}} runs{{p}})",
+  "averageFps": "Average FPS",
+  "pingMs": "Ping (ms)",
+  "jitterMs": "Jitter (ms)",
+  "packetLoss": "Packet loss (%)",
+  "noMeasurableDifference": "No measurable difference",
+  "notEnoughRuns": "Not enough runs",
+  "stutters": "Stutters",
+  "frameTimeVariationMs": "Frame-time variation (ms)",
+  "better": "Better",
+  "worse": "Worse"
+}

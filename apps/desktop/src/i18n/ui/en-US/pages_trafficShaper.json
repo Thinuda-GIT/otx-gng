@@ -45,5 +45,8 @@
   "uploadLimit": "Upload limit",
   "isNeverBlockedOrLimited": "is never blocked or limited:",
   "whileAGameRunsThis": "While a game runs, this rule waits:",
-  "downloadLimitsAndDscpPriority": "Download limits and DSCP priority are Not available in this version. Download limits need a packet driver, which OTX.GNG never installs. DSCP priority marks packets, but it only helps if your router honours DSCP, and most home routers don't."
+  "downloadLimitsAndDscpPriority": "Download limits and DSCP priority are Not available in this version. Download limits need a packet driver, which OTX.GNG never installs. DSCP priority marks packets, but it only helps if your router honours DSCP, and most home routers don't.",
+  "action_allow": "allow",
+  "action_block": "block",
+  "action_limit": "limit"
 }

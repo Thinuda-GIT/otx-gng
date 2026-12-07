@@ -216,7 +216,7 @@ export function TrafficShaper() {
                             : "ok"
                       }
                     >
-                      {r.action}
+                      {tr(`ui.pages_trafficShaper.action_${r.action}`)}
                     </GlassBadge>
                     {r.essential && (
                       <GlassBadge tone="info">{tr("ui.pages_trafficShaper.essential")}</GlassBadge>

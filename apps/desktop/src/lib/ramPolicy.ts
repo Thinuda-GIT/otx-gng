@@ -1,5 +1,7 @@
 /** RAM Cleaner rules (MASTER_PROMPT 8.2). Mirrors `Memory::level` and `Memory::smart_methods` in
  *  crates/otx-core/src/pipeline.rs — keep both in step. */
+import { tr } from "../i18n";
+import "../i18n/ui/lib_ramPolicy";
 import type { RamMethod, RamStatus } from "../backend/types";
 
 export type RamLevel = "healthy" | "pressure" | "critical";
@@ -12,9 +14,9 @@ export function ramLevel(availablePct: number, commitPct: number): RamLevel {
 }
 
 export const LEVEL_VIEW: Record<RamLevel, { label: string; tone: "ok" | "warn" | "danger" }> = {
-  healthy: { label: "Healthy", tone: "ok" },
-  pressure: { label: "Under pressure", tone: "warn" },
-  critical: { label: "Critical", tone: "danger" },
+  healthy: { label: tr("ui.lib_ramPolicy.healthy"), tone: "ok" },
+  pressure: { label: tr("ui.lib_ramPolicy.underPressure"), tone: "warn" },
+  critical: { label: tr("ui.lib_ramPolicy.critical"), tone: "danger" },
 };
 
 const GENTLE: RamMethod[] = ["memoryPriority", "trimWorkingSets", "flushModified"];
@@ -36,9 +38,9 @@ export function manualSmartMethods(level: RamLevel): RamMethod[] {
 export function levelReason(level: RamLevel, availablePct: number, commitPct: number): string {
   const a = `${availablePct.toFixed(0)}% available`;
   const c = `commit ${commitPct.toFixed(0)}% of the limit`;
-  if (level === "healthy") return `${a}, ${c}. Windows' cache is helping you; nothing to clean.`;
-  if (level === "critical") return `${a}, ${c}. Programs may slow down or fail to start.`;
-  return `${a}, ${c}. Windows is starting to page memory to disk.`;
+  if (level === "healthy") return tr("ui.lib_ramPolicy.windowsCacheIsHelpingYou", { a: a, c: c });
+  if (level === "critical") return tr("ui.lib_ramPolicy.programsMaySlowDownOr", { a: a, c: c });
+  return tr("ui.lib_ramPolicy.windowsIsStartingToPage", { a: a, c: c });
 }
 
 /** The RAM status (MASTER_PROMPT 8.2), shared with the mock: the rules above. */

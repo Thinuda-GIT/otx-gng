@@ -16,18 +16,18 @@ import { EXE_RE, type CloseRule } from "../lib/background";
 import { applyTemplate, exportProfile, importProfile, isStrict, TEMPLATES, type TemplateId } from "../lib/profiles";
 
 const LAUNCHER: Record<Launcher, string> = {
-  steam: "Steam",
-  epic: "Epic Games",
-  riot: "Riot Client",
-  gog: "GOG Galaxy",
+  steam: tr("ui.pages_library.steam"),
+  epic: tr("ui.pages_library.epicGames"),
+  riot: tr("ui.pages_library.riotClient"),
+  gog: tr("ui.pages_library.gogGalaxy"),
   battlenet: "Battle.net",
-  xbox: "Xbox / Microsoft Store",
-  ea: "EA app",
-  ubisoft: "Ubisoft Connect",
-  rockstar: "Rockstar Games Launcher",
-  amazon: "Amazon Games",
+  xbox: tr("ui.pages_library.xboxMicrosoftStore"),
+  ea: tr("ui.pages_library.eaApp"),
+  ubisoft: tr("ui.pages_library.ubisoftConnect"),
+  rockstar: tr("ui.pages_library.rockstarGamesLauncher"),
+  amazon: tr("ui.pages_library.amazonGames"),
   itch: "itch.io",
-  manual: "Added manually",
+  manual: tr("ui.pages_library.addedManually"),
 };
 
 export function initials(name: string): string {

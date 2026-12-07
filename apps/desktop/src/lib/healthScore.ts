@@ -1,5 +1,7 @@
 /** PC Health Score: a transparent 0-100 score built from measured factors.
  *  Each factor reports its own score, weight, the measured value and a plain explanation. */
+import { tr } from "../i18n";
+import "../i18n/ui/lib_healthScore";
 import { checkupScore } from "./checkup";
 
 export interface HealthInputs {
@@ -58,31 +60,31 @@ export function computeHealth(i: HealthInputs): HealthResult {
   const factors: HealthFactor[] = [
     {
       id: "memory",
-      label: "Memory pressure",
+      label: tr("ui.lib_healthScore.memoryPressure"),
       weight: 22,
       score: Math.min(lerpScore(i.ramAvailablePct, 35, 8), lerpScore(i.commitPct, 70, 97)),
-      value: `${i.ramAvailablePct.toFixed(0)}% available, commit ${i.commitPct.toFixed(0)}%`,
-      explain: "Low available memory or a nearly full commit limit makes Windows page to disk, which causes stutter.",
+      value: tr("ui.lib_healthScore.memoryValue", { available: i.ramAvailablePct.toFixed(0), commit: i.commitPct.toFixed(0) }),
+      explain: tr("ui.lib_healthScore.lowAvailableMemoryOrA"),
     },
     {
       id: "bgcpu",
-      label: "Background CPU",
+      label: tr("ui.lib_healthScore.backgroundCpu"),
       weight: 20,
       score: lerpScore(i.backgroundCpuPct, 5, 45),
       value: `${i.backgroundCpuPct.toFixed(0)}% used by background apps`,
-      explain: "CPU time used by apps other than your game competes for cores and can lower 1% lows.",
+      explain: tr("ui.lib_healthScore.cpuTimeUsedByApps"),
     },
     {
       id: "bggpu",
-      label: "Background GPU",
+      label: tr("ui.lib_healthScore.backgroundGpu"),
       weight: 14,
       score: lerpScore(i.backgroundGpuPct, 3, 30),
       value: `${i.backgroundGpuPct.toFixed(0)}% used by background apps`,
-      explain: "Browsers, video and overlays that use the GPU take frame time away from the game.",
+      explain: tr("ui.lib_healthScore.browsersVideoAndOverlaysThat"),
     },
     {
       id: "disk",
-      label: "Disk activity",
+      label: tr("ui.lib_healthScore.diskActivity"),
       weight: 10,
       score: lerpScore(i.diskActivePct, 15, 90),
       value: `${i.diskActivePct.toFixed(0)}% active time`,
@@ -90,18 +92,18 @@ export function computeHealth(i: HealthInputs): HealthResult {
     },
     {
       id: "network",
-      label: "Network quality",
+      label: tr("ui.lib_healthScore.networkQuality"),
       weight: 18,
       score: netScore,
       value:
         i.pingMs === null
           ? "Not measured yet"
           : `${i.pingMs.toFixed(0)} ms ping, ${(i.jitterMs ?? 0).toFixed(0)} ms jitter, ${(i.lossPct ?? 0).toFixed(1)}% loss`,
-      explain: "Latency, jitter and packet loss to your last tested server. Unmeasured counts as neutral (50).",
+      explain: tr("ui.lib_healthScore.latencyJitterAndPacketLoss"),
     },
     {
       id: "power",
-      label: "Power plan",
+      label: tr("ui.lib_healthScore.powerPlan"),
       weight: 8,
       score: PLAN_SCORE[i.powerPlan],
       value: i.powerPlan === "unknown" ? "Unknown" : i.powerPlan[0]!.toUpperCase() + i.powerPlan.slice(1),
@@ -109,22 +111,22 @@ export function computeHealth(i: HealthInputs): HealthResult {
     },
     {
       id: "startup",
-      label: "Startup load",
+      label: tr("ui.lib_healthScore.startupLoad"),
       weight: 8,
       score: lerpScore(i.startupApps, 4, 20),
-      value: `${i.startupApps} apps start with Windows`,
-      explain: "Apps that start with Windows keep running in the background and use memory and CPU.",
+      value: tr("ui.lib_healthScore.startupValue", { count: i.startupApps }),
+      explain: tr("ui.lib_healthScore.appsThatStartWithWindows"),
     },
   ];
   if (i.checkup) {
     const { problems, canImprove } = i.checkup;
     factors.push({
       id: "checkup",
-      label: "PC Checkup",
+      label: tr("ui.lib_healthScore.pcCheckup"),
       weight: 10,
       score: checkupScore(i.checkup),
       value: problems + canImprove === 0 ? "Nothing to fix" : `${problems} problem${problems === 1 ? "" : "s"}, ${canImprove} to improve`,
-      explain: "From your last PC Checkup. Power plan and startup apps are scored above, so they don't count twice.",
+      explain: tr("ui.lib_healthScore.fromYourLastPcCheckup"),
     });
   }
   const total = factors.reduce((a, f) => a + f.weight, 0);

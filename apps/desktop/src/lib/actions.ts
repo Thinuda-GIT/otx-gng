@@ -1,4 +1,6 @@
 /** App-wide actions shared by the tray (later), the command palette, hotkeys and pages. */
+import { tr } from "../i18n";
+import "../i18n/ui/lib_actions";
 import { backend } from "../backend";
 import type { RamMethod } from "../backend/types";
 import { smartMethods, type RamLevel } from "./ramPolicy";
@@ -27,8 +29,8 @@ export async function cleanRamAuto(trigger: "boost" | "status" | "schedule") {
   const r = await backend.cleanRam(methods, trigger);
   ui().toast({
     tone: r.freedMB > 0 ? "ok" : "info",
-    title: r.freedMB > 0 ? `${r.freedMB} MB more memory available` : "No measurable change",
-    body: `Available: ${(r.availableBeforeMB / 1024).toFixed(1)} GB → ${(r.availableAfterMB / 1024).toFixed(1)} GB (measured before and after)`,
+    title: r.freedMB > 0 ? tr("ui.lib_actions.mbMoreMemoryAvailable", { freedMB: r.freedMB }) : tr("ui.lib_actions.noMeasurableChange"),
+    body: tr("ui.lib_actions.availableGbGbMeasuredBefore", { v: (r.availableBeforeMB / 1024).toFixed(1), v2: (r.availableAfterMB / 1024).toFixed(1) }),
   });
   ui().logActivity(`RAM cleaned (${trigger}): ${r.freedMB} MB`);
   return r;
@@ -41,18 +43,18 @@ export function openRamCleaner() {
 
 export async function restoreInternet() {
   await backend.restoreInternet();
-  ui().toast({ tone: "ok", title: "Normal internet restored", body: "All OTX.GNG firewall rules and QoS policies were removed." });
+  ui().toast({ tone: "ok", title: tr("ui.lib_actions.normalInternetRestored"), body: tr("ui.lib_actions.allOtxGngFirewallRules") });
   ui().logActivity("Restored normal internet");
 }
 
 export async function revertEverything() {
   await backend.revertAll();
-  ui().toast({ tone: "ok", title: "Everything reverted", body: "All OTX.GNG changes were undone from the saved snapshot." });
+  ui().toast({ tone: "ok", title: tr("ui.lib_actions.everythingReverted"), body: tr("ui.lib_actions.allOtxGngChangesWere") });
   ui().logActivity("Reverted everything to the snapshot");
 }
 
 export async function setFocus(on: boolean) {
   await backend.setFocusMode(on);
-  ui().toast({ tone: on ? "ok" : "info", title: on ? "Focus mode on" : "Focus mode off" });
+  ui().toast({ tone: on ? "ok" : "info", title: on ? tr("ui.lib_actions.focusModeOn") : tr("ui.lib_actions.focusModeOff") });
   ui().logActivity(on ? "Focus mode on" : "Focus mode off");
 }

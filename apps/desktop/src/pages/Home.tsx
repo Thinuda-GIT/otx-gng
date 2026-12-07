@@ -326,11 +326,11 @@ export function Home() {
               )}
               <div className="grid grid-cols-2 gap-4">
                 <div className="glass glass--clear p-3" style={{ ["--radius" as string]: "16px" }}>
-                  <Stat label={tr("ui.pages_home.fpsAvg")} value={latest.fps ? latest.fps.avg.toFixed(0) : "Capture off"} sub="Benchmark capture" />
+                  <Stat label={tr("ui.pages_home.fpsAvg")} value={latest.fps ? latest.fps.avg.toFixed(0) : "Capture off"} sub={tr("ui.pages_home.benchmarkCapture")} />
                   <Sparkline values={history.map((m) => m.fps?.avg ?? 0)} color="var(--rgb-green)" />
                 </div>
                 <div className="glass glass--clear p-3" style={{ ["--radius" as string]: "16px" }}>
-                  <Stat label={tr("ui.pages_home.n1Low")} value={latest.fps ? latest.fps.low1.toFixed(0) : "-"} sub="Slowest 1% of frames" />
+                  <Stat label={tr("ui.pages_home.n1Low")} value={latest.fps ? latest.fps.low1.toFixed(0) : "-"} sub={tr("ui.pages_home.slowest1OfFrames")} />
                   <Sparkline values={history.map((m) => m.fps?.low1 ?? 0)} color="var(--rgb-cyan)" />
                 </div>
               </div>
@@ -390,8 +390,8 @@ export function Home() {
             <div className="space-y-4">
               {(
                 [
-                  ["This session — reverts automatically", changes.filter((c) => c.temporary)],
-                  ["Kept until you undo them", changes.filter((c) => !c.temporary)],
+                  [tr("ui.pages_home.thisSessionRevertsAutomatically"), changes.filter((c) => c.temporary)],
+                  [tr("ui.pages_home.keptUntilYouUndoThem"), changes.filter((c) => !c.temporary)],
                 ] as const
               )
                 .filter(([, list]) => list.length > 0)
@@ -467,12 +467,12 @@ export function Home() {
 }
 
 const ORB_LABEL: Record<OrbState, { title: string; sub: string; rgb: string }> = {
-  ready: { title: "BOOST", sub: "Ready", rgb: "var(--rgb-green)" },
-  game: { title: "BOOST", sub: "Game running", rgb: "var(--rgb-cyan)" },
-  boosting: { title: "BOOSTING", sub: "Applying steps…", rgb: "var(--rgb-red)" },
-  active: { title: "ACTIVE", sub: "Click to end", rgb: "var(--rgb-green)" },
-  reverting: { title: "REVERTING", sub: "Undoing changes…", rgb: "var(--rgb-amber)" },
-  dry: { title: tr("ui.pages_home.dryRun"), sub: "Nothing changed", rgb: "var(--rgb-amber)" },
+  ready: { title: "BOOST", sub: tr("ui.pages_home.ready"), rgb: "var(--rgb-green)" },
+  game: { title: "BOOST", sub: tr("ui.pages_home.gameRunning"), rgb: "var(--rgb-cyan)" },
+  boosting: { title: "BOOSTING", sub: tr("ui.pages_home.applyingSteps"), rgb: "var(--rgb-red)" },
+  active: { title: "ACTIVE", sub: tr("ui.pages_home.clickToEnd"), rgb: "var(--rgb-green)" },
+  reverting: { title: "REVERTING", sub: tr("ui.pages_home.undoingChanges"), rgb: "var(--rgb-amber)" },
+  dry: { title: tr("ui.pages_home.dryRun"), sub: tr("ui.pages_home.nothingChanged"), rgb: "var(--rgb-amber)" },
 };
 
 function BoostOrb({ state, freed, onClick }: { state: OrbState; freed: number; onClick: () => void }) {

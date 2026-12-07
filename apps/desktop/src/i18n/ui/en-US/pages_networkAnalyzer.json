@@ -35,5 +35,16 @@
   "documented": "Documented",
   "communityReported": "Community-reported",
   "experimental": "Experimental",
-  "notChanged": "Not changed"
+  "notChanged": "Not changed",
+  "ethernetOrAnotherAdapter": "Ethernet or another adapter",
+  "notOnWiFi": "Not on Wi-Fi",
+  "reverseDns": "Reverse DNS",
+  "app": "App",
+  "proto": "Proto",
+  "remote": "Remote",
+  "network": "Network",
+  "country": "Country",
+  "state": "State",
+  "mbpsLink": "{{mbps}} Mbps link",
+  "ghz": "{{band}} GHz"
 }

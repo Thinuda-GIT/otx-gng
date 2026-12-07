@@ -17,6 +17,12 @@ import type { CoreConnection, CoreMetrics, SystemSnapshot } from "../backend/typ
 import { isTauri } from "../lib/tauri";
 import { DbIpCredit, NetworkNames } from "./settings/NetworkNames";
 import { HudPreview } from "./settings/HudPreview";
+import { PrivacyPanel } from "./settings/PrivacyPanel";
+import { DiagnosticsPanel } from "./settings/DiagnosticsPanel";
+import { makeBackup, readBackup } from "../lib/backup";
+import { useProfiles } from "../store/profiles";
+import { useBench } from "../store/bench";
+import type { PageId } from "../store/ui";
 
 /** Builds "Shift+Ctrl+Q"-style strings. Requires at least one modifier so plain typing is never stolen. */
 export function shortcutFromEvent(e: Pick<KeyboardEvent, "key" | "ctrlKey" | "shiftKey" | "altKey" | "metaKey">): string | null {
@@ -114,13 +120,55 @@ export function Settings() {
     toast(r.ok ? { tone: "ok", title: tr("ui.pages_settings.importedSettings", { applied: r.applied }) } : { tone: "error", title: tr("ui.pages_settings.importFailed"), body: r.error });
   };
 
+  const backupRef = useRef<HTMLInputElement>(null);
+  const backUp = () => {
+    const settings = (JSON.parse(exportSettings()) as { settings: Record<string, unknown> }).settings;
+    const b = makeBackup(settings, useProfiles.getState().profiles, useBench.getState().results);
+    downloadText(`otx-gng-backup-${b.createdAt.slice(0, 10)}.json`, JSON.stringify(b, null, 2));
+  };
+  const restore = async (f: File | undefined) => {
+    if (!f) return;
+    try {
+      const b = await readBackup(await f.text(), (exes) => backend.vetApps(exes));
+      const r = s.importJson(JSON.stringify({ settings: b.settings }));
+      for (const [id, p] of Object.entries(b.profiles)) useProfiles.getState().put(id, p);
+      useBench.setState((st) => ({ results: { ...st.results, ...b.evidence } }));
+      toast({
+        tone: b.notes.length ? "warn" : "ok",
+        title: tr("ui.pages_settings.backupRestored", { settings: r.applied, profiles: Object.keys(b.profiles).length, results: Object.keys(b.evidence).length }),
+        body: b.notes.slice(0, 4).join(" ") || undefined,
+      });
+    } catch (e) {
+      toast({ tone: "error", title: tr("ui.pages_settings.importFailed"), body: String((e as Error).message ?? e) });
+    }
+  };
+  const go = useUi((x) => x.go);
+  const elsewhere: [string, PageId, string?][] = [
+    ["ui.pages_settings.whereSessions", "sessions"],
+    ["ui.pages_settings.wherePresets", "boost"],
+    ["ui.pages_settings.whereSensors", "usage"],
+    ["ui.pages_settings.whereRam", "boost"],
+  ];
+
   return (
     <div>
       <PageHeader
         title={t("settings.title")}
         actions={
           <>
-            <GlassSelect label={t("settings.language")} value={s.language} onChange={(v) => s.set("language", v)} options={[{ value: "en-US", label: tr("ui.pages_settings.englishEnUs") }]} />
+            <GlassSelect
+              label={t("settings.language")}
+              value={s.language}
+              onChange={(v) => {
+                s.set("language", v);
+                // Text built when the code loaded (lists, constants) is rebuilt by reloading.
+                setTimeout(() => window.location.reload(), 50);
+              }}
+              options={[
+                { value: "en-US", label: tr("ui.pages_settings.englishEnUs") },
+                { value: "pseudo", label: tr("ui.pages_settings.pseudoLocale") },
+              ]}
+            />
             <GlassSelect
               label={t("settings.windowSize")}
               value={s.windowSize}
@@ -148,6 +196,21 @@ export function Settings() {
             <ToggleRow label={t("settings.alertOnStart")} checked={s.alertOnSessionStart} onChange={(v) => s.set("alertOnSessionStart", v)} />
             <Divider />
             <ToggleRow label={t("settings.serverUnavailable")} badge={<GlassBadge tone="recommended">{t("common.recommended")}</GlassBadge>} checked={s.serverUnavailableAlerts} onChange={(v) => s.set("serverUnavailableAlerts", v)} />
+            <Divider />
+            <ToggleRow label={tr("ui.pages_settings.holdToasts")} hint={tr("ui.pages_settings.holdToastsHint")} checked={s.holdToastsInGame} onChange={(v) => s.set("holdToastsInGame", v)} />
+          </Panel>
+
+          <Panel title={tr("ui.pages_settings.elsewhere")}>
+            <ul className="space-y-1.5">
+              {elsewhere.map(([key, page]) => (
+                <li key={key} className="flex items-center justify-between gap-3 text-[13px] text-t2">
+                  <span>{tr(key)}</span>
+                  <GlassButton size="sm" onClick={() => go(page)}>
+                    {tr("ui.pages_settings.open")}
+                  </GlassButton>
+                </li>
+              ))}
+            </ul>
           </Panel>
 
           <Panel title={t("settings.optimization")}>
@@ -253,7 +316,7 @@ export function Settings() {
                     type="button"
                     role="radio"
                     aria-checked={s.accent === a.value}
-                    aria-label={a.value}
+                    aria-label={tr(`ui.pages_settings.accent_${a.value}`)}
                     onClick={() => s.set("accent", a.value)}
                     className="h-7 w-7 rounded-full transition-transform hover:scale-110"
                     style={{ background: `rgb(${a.rgb})`, boxShadow: s.accent === a.value ? `0 0 0 2px var(--bg-0), 0 0 0 4px rgb(${a.rgb}), 0 0 16px rgb(${a.rgb})` : "inset 0 0 0 1px rgb(255 255 255 / .3)" }}
@@ -297,11 +360,9 @@ export function Settings() {
             </p>
           </Panel>
 
-          <Panel title={t("settings.privacy")}>
-            <ToggleRow label={t("settings.telemetry")} hint={t("settings.telemetryHint")} checked={s.telemetry} onChange={(v) => s.set("telemetry", v)} />
-            <Divider />
-            <ToggleRow label={t("settings.crash")} hint={t("settings.crashHint")} checked={s.crashReports} onChange={(v) => s.set("crashReports", v)} />
-          </Panel>
+          <PrivacyPanel />
+
+          <DiagnosticsPanel />
 
           <NetworkNames />
 
@@ -314,11 +375,19 @@ export function Settings() {
                 {t("settings.import")}
               </GlassButton>
               <input ref={fileRef} type="file" accept="application/json,.json" hidden onChange={(e) => void onImport(e.target.files?.[0]).finally(() => (e.target.value = ""))} />
+              <GlassButton size="sm" icon={<Download size={14} />} onClick={backUp}>
+                {tr("ui.pages_settings.backUpAll")}
+              </GlassButton>
+              <GlassButton size="sm" icon={<Upload size={14} />} onClick={() => backupRef.current?.click()}>
+                {tr("ui.pages_settings.restoreBackup")}
+              </GlassButton>
+              <input ref={backupRef} type="file" accept="application/json,.json" hidden onChange={(e) => void restore(e.target.files?.[0]).finally(() => (e.target.value = ""))} />
               <GlassButton size="sm" kind="destructive" icon={<RotateCcw size={14} />} onClick={() => setRevertOpen(true)}>
                 {t("settings.revertAll")}
               </GlassButton>
             </div>
-            <p className="mt-3 text-[13px] text-t2">{tr("ui.pages_settings.theAuditLogAndSystem")}</p>
+            <p className="mt-3 text-[13px] text-t2">{tr("ui.pages_settings.backupNote")}</p>
+            <p className="mt-2 text-[13px] text-t2">{tr("ui.pages_settings.theAuditLogAndSystem")}</p>
           </Panel>
 
           <Panel title={t("settings.updates")}>

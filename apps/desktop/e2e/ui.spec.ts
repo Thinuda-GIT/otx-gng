@@ -195,7 +195,7 @@ test("first-run wizard: quick check, preset, privacy off by default", async ({ p
   await expectAccessible(page, "wizard preset");
   await next.click(); // Your choices
   await expect(dlg.getByRole("switch", { name: "Download community server lists" })).not.toBeChecked();
-  await expect(dlg.getByRole("switch", { name: "Share anonymous usage statistics" })).not.toBeChecked();
+  await expect(dlg.getByRole("switch", { name: "Show ping when no game runs" })).not.toBeChecked(); // optional requests off by default
   await page.screenshot({ path: "test-results/shots/wizard-choices.png" });
   await dlg.getByRole("button", { name: "Finish" }).click();
   await expect(dlg).toHaveCount(0);
@@ -568,4 +568,45 @@ test("community servers: bundled list, client ID and token needed to add a relay
   await page.getByLabel("Relay client ID").fill("1a2b3c");
   await expect(add).toBeEnabled();
   await expectAccessible(page, "community servers");
+});
+
+test("settings: privacy list, diagnostics preview with redaction, backups (Step 16)", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await boot(page, "full");
+  await open(page, "General Settings");
+  const privacy = page.getByRole("list", { name: "Privacy" });
+  await expect(privacy.getByText("Live ping when no game runs")).toBeVisible();
+  await expect(privacy.getByRole("switch", { name: "Allow: Live ping when no game runs" })).not.toBeChecked();
+  await expect(privacy.getByRole("switch", { name: "Allow: Community server list" })).not.toBeChecked();
+  await expect(page.getByText(/No telemetry, no account, no ads/)).toBeVisible();
+  await page.getByRole("button", { name: "Create diagnostics…" }).click();
+  const dlg = page.getByRole("dialog", { name: "Diagnostics: check before saving" });
+  await expect(dlg).toBeVisible();
+  await expect(dlg.getByRole("list", { name: "Files in the export" }).getByRole("button")).toHaveCount(8);
+  await dlg.getByRole("button", { name: /^settings\.json/ }).click();
+  const shown = await dlg.getByRole("region").or(dlg.locator("pre")).first().innerText();
+  expect(shown).not.toContain("GAMING-PC");
+  await dlg.getByRole("button", { name: /^README\.txt/ }).click();
+  await expect(dlg.locator("pre")).toContainText("Public IP addresses are replaced");
+  await expectAccessible(page, "diagnostics preview");
+  await dlg.getByRole("button", { name: "Cancel" }).click();
+  await expect(dlg).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Back up everything" })).toBeVisible();
+  await expect(page.getByText(/Relay tokens are left out/)).toBeVisible();
+});
+
+test("accessibility: every page passes axe (Step 16)", async ({ page }) => {
+  test.setTimeout(180_000);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await boot(page, "full");
+  const nav = page.locator("nav [role=group] li button");
+  const n = await nav.count();
+  for (let i = 0; i < n; i++) {
+    const b = nav.nth(i);
+    if (!(await b.isVisible())) continue;
+    const name = (await b.innerText()).replace(/\s*New$/, "");
+    await b.click();
+    await page.waitForTimeout(500);
+    await expectAccessible(page, `page ${name}`);
+  }
 });

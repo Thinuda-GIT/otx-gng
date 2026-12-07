@@ -1,13 +1,15 @@
 /** Tweak presets (MASTER_PROMPT 5.4). Pure: decides which tweaks a preset turns on. */
+import { tr } from "../i18n";
+import "../i18n/ui/lib_presets";
 import type { Tweak, TweakPreset } from "../backend/types";
 
 export const PRESET_VIEW: Record<Exclude<TweakPreset, "custom">, { label: string; help: string }> = {
-  default: { label: "Default", help: "Undoes only what OTX.GNG changed. It never guesses Windows defaults." },
+  default: { label: tr("ui.lib_presets.default"), help: tr("ui.lib_presets.undoesOnlyWhatOtxGng") },
   onlyWhatWorks: {
-    label: "Only what works",
-    help: "Safe tweaks with documented evidence whose conditions fit this PC, plus tweaks your own A/B tests showed help here.",
+    label: tr("ui.lib_presets.onlyWhatWorks"),
+    help: tr("ui.lib_presets.safeTweaksWithDocumentedEvidence"),
   },
-  high: { label: "High performance", help: "A wider curated set, including Moderate tweaks. Read each card first." },
+  high: { label: tr("ui.lib_presets.highPerformance"), help: tr("ui.lib_presets.aWiderCuratedSetIncluding") },
 };
 
 /** "Only what works": Safe + Documented, switchable, nothing in "Not recommended if" matches this

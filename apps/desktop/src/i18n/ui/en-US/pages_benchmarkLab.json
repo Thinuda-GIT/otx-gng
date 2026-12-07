@@ -101,5 +101,10 @@
   "noiseBand": "Noise band",
   "verdict": "Verdict",
   "perMinute": " per minute",
-  "keptRunSWereMarked": "kept run(s) were marked affected; see the export for what happened in each."
+  "keptRunSWereMarked": "kept run(s) were marked affected; see the export for what happened in each.",
+  "sessionsA": "Sessions A",
+  "sessionsB": "Sessions B",
+  "baselineNoBoost": "Baseline (no Boost)",
+  "boostedGameModeOn": "Boosted (Game Mode on)",
+  "recordedSessions": "Recorded sessions"
 }

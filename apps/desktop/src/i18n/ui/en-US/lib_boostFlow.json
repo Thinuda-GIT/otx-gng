@@ -1,0 +1,10 @@
+{
+  "openRamCleaner": "Open RAM Cleaner",
+  "seeWhatUsesTheCpu": "See what uses the CPU",
+  "seeWhatUsesTheGpu": "See what uses the GPU",
+  "seeDiskActivity": "See disk activity",
+  "checkTheConnection": "Check the connection",
+  "howToChangeThePower": "How to change the power plan",
+  "howToTrimStartupApps": "How to trim startup apps",
+  "details": "Details"
+}

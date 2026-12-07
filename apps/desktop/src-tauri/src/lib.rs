@@ -318,6 +318,7 @@ fn restore_internet(app: AppHandle) {
 pub fn run() {
     // Before any window exists: toasts are attributed by this id (Step 14).
     etiquette::set_app_id();
+    diagnostics::install_crash_hook();
     tauri::Builder::default()
         // Must be first: a second launch focuses the running window instead of starting again.
         .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| show_main(app, false)))
@@ -425,6 +426,7 @@ pub fn run() {
             community::community_list,
             diagnostics::diagnostics_context,
             diagnostics::diagnostics_save,
+            diagnostics::set_crash_reports,
             community::community_update,
             ui_visibility,
             automation::set_automation,

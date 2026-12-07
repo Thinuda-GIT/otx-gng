@@ -1,5 +1,7 @@
 /** Home Boost hero (Step 4): Ready → Boosting (live steps) → Active (timer, changes, mini stats)
  *  → Reverting → Ready. Dry run ends in "dry" (nothing changed). Pure so every path is tested. */
+import { tr } from "../i18n";
+import "../i18n/ui/lib_boostFlow";
 import type { BoostStep } from "../backend/types";
 import type { StepState } from "../design-system";
 import type { HealthResult } from "./healthScore";
@@ -44,13 +46,13 @@ export interface Finding {
 }
 
 const FIX: Record<string, Finding["go"]> = {
-  memory: { page: "boost", tab: "ram", text: "Open RAM Cleaner" },
-  bgcpu: { page: "usage", text: "See what uses the CPU" },
-  bggpu: { page: "usage", text: "See what uses the GPU" },
-  disk: { page: "usage", text: "See disk activity" },
-  network: { page: "network", text: "Check the connection" },
-  power: { page: "boost", text: "How to change the power plan" },
-  startup: { page: "usage", text: "How to trim startup apps" },
+  memory: { page: "boost", tab: "ram", text: tr("ui.lib_boostFlow.openRamCleaner") },
+  bgcpu: { page: "usage", text: tr("ui.lib_boostFlow.seeWhatUsesTheCpu") },
+  bggpu: { page: "usage", text: tr("ui.lib_boostFlow.seeWhatUsesTheGpu") },
+  disk: { page: "usage", text: tr("ui.lib_boostFlow.seeDiskActivity") },
+  network: { page: "network", text: tr("ui.lib_boostFlow.checkTheConnection") },
+  power: { page: "boost", text: tr("ui.lib_boostFlow.howToChangeThePower") },
+  startup: { page: "usage", text: tr("ui.lib_boostFlow.howToTrimStartupApps") },
 };
 
 /** The three weakest health factors below 75, weakest first (until PC Checkup arrives in Step 7). */
@@ -60,5 +62,5 @@ export function topFindings(h: HealthResult | null, n = 3): Finding[] {
     .filter((f) => f.score < 75)
     .sort((a, b) => a.score - b.score)
     .slice(0, n)
-    .map((f) => ({ id: f.id, label: f.label, value: f.value, score: f.score, go: FIX[f.id] ?? { page: "usage", text: "Details" } }));
+    .map((f) => ({ id: f.id, label: f.label, value: f.value, score: f.score, go: FIX[f.id] ?? { page: "usage", text: tr("ui.lib_boostFlow.details") } }));
 }

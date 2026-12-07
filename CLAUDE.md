@@ -8,6 +8,9 @@ entry on start) unless Thinuda OKs it (NEEDS_YOU #9).
 UI rules (Step 3): only `Glass variant="shell"` (sidebar, top bar) and `thick` (dialogs) blur the backdrop; panels
 never do. Full-window scrims are `.otx-scrim` (dark, no blur). Orbitron only for display headings and HUD numbers.
 Components live in `src/design-system` (see `?gallery` in `npm run dev`); colours come from `styles/tokens.css`.
+Text (Step 16): never hard-code UI text; use `tr("ui.<file>.<key>")` with the file's `i18n/ui/<file>` import, or run
+`node ../../tools/i18n/extract.mjs` in apps/desktop (see docs/TRANSLATING.md). New network requests go in
+`src/lib/privacy.ts` and docs/PRIVACY.md; optional automatic ones are off by default.
 
 ## Never (rule 3.1 — each needs a test, lint or documented manual check)
 1. No access to another process's memory; never request PROCESS_VM_READ/WRITE/OPERATION, CREATE_THREAD,
@@ -51,7 +54,7 @@ Tags/releases/repo settings/SignPath/winget submissions · secrets or private ke
 cargo fmt --all -- --check
 cargo clippy --workspace --all-targets --all-features -- -D warnings
 cargo test --workspace
-cd apps/desktop; npm run typecheck; npm run lint; npm test; npm run build
+cd apps/desktop; npm run typecheck; npm run lint; npm test; node ../../tools/i18n/extract.mjs --check; npm run build
 cd apps/desktop; npm run test:e2e   # UI pages + gallery, axe, keyboard, page switch (Edge, mocked backend)
 ```
 

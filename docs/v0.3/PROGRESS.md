@@ -124,9 +124,10 @@ Resume rule: re-read `CLAUDE.md`, the master prompt and this file, then continue
 - [x] Tests: valid, tampered, expired, rolled-back and wrong-key lists, schema violations, bundled list (Rust + JSON Schema); relay authentication, rate limits, refused targets, bad counts, silent targets; probe text and client IDs (vitest); Community Servers e2e. The Linux ICMP path runs only in Docker (Experimental, D-v3-26)
 
 ## Step 16 — Settings, privacy, i18n, accessibility, diagnostics
-- [ ] New settings sections; every network request listed with toggle
-- [ ] All strings extracted; pseudo-locale; CI missing-key check; translator guide
-- [ ] Diagnostics ZIP with redaction (+ tests); backups incl. profiles + evidence
+- [x] New settings sections; every network request listed with toggle
+- [x] All strings extracted; pseudo-locale; CI missing-key check; translator guide
+- [x] Diagnostics ZIP with redaction (+ tests); backups incl. profiles + evidence
+- [ ] Step 16 independent review (2.10)
 
 ## Step 17 — Installer, updater, signing, CI/CD
 - [ ] Installer: upgrade keeps data, uninstall policy, non-elevated start after install
@@ -184,3 +185,4 @@ Resume rule: re-read `CLAUDE.md`, the master prompt and this file, then continue
 | 2026-12-07 | Step 14 review | 1c571ef | Independent review fixes: tray freeze (lock across main-thread calls), Quit fallback, Revert everything and restore hotkey in Rust, accurate boost state, tray Boost honours Dry run and close/keep lists, automation settings and hotkeys saved for autostart, held messages shown when seen and logged, critical toasts silent while a game runs, Mini HUD tray item state, tooltip limit, XML control characters, migration/queue tests. D-v3-25 |
 | 2026-12-07 | Step 15 | (this commit) | Signed community lists (`otx-lists`: Ed25519/ring, schema, expiry, rollback; bundled list; app `community.rs`; `tools/sign-list`) and relay hardening (authenticated ping/health/probe control frames, ICMP-only probe with limits and refused ranges, Linux CI job + Docker build). App: client ID per relay, probe in Route Lab. D-v3-26; NEEDS_YOU #4 ready |
 | 2026-12-07 | Step 15 review | (this commit) | Independent review fixes (no blockers): signed timestamps stop replayed control frames, signed replies stop forged results, one probe per token and 32 per relay, `unavailable` when the relay can't ping, Route Lab probes the traced server, public-only addresses and stricter names in lists, quiet drop of a cache older than the bundled list, retry on a mid-publish signature, atomic cache writes, CRLF refused by sign-list and `-text` in .gitattributes, honest Community Servers badges and Test state. D-v3-27 |
+| 2026-12-07 | Step 16 | (this commit) | Translations (every UI string in per-file JSON, extractor with CI `--check`, missing-key test, pseudo-locale with an e2e sweep), Settings → Privacy (every network request, optional ones off by default, telemetry switch removed, idle ping optional), local crash reports, Diagnostics export with preview and redaction (Core `GetLogTail`), backups without relay tokens, hold-messages toggle, axe on every page. D-v3-28 |

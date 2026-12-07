@@ -1,4 +1,7 @@
 /** Non-persisted UI state: navigation, overlays, toasts and the activity feed. */
+import { tr } from "../i18n";
+import "../i18n/ui/store_ui";
+import { useSettings } from "./settings";
 import { create } from "zustand";
 import { flushHeld, HELD_MAX, OPEN_GATE, routeToast, type Gate } from "../lib/etiquette";
 
@@ -92,7 +95,7 @@ export const useUi = create<UiStore>()((set, get) => ({
     const { shown } = flushHeld(s.held);
     const more = s.heldCount - shown.length;
     set({ held: [], heldCount: 0 });
-    if (more > 0) get().toast({ tone: "info", title: `${s.heldCount} messages while you played`, body: "The latest are below; all of them are in Recent activity." });
+    if (more > 0) get().toast({ tone: "info", title: tr("ui.store_ui.heldTitle", { count: s.heldCount }), body: tr("ui.store_ui.heldBody") });
     shown.forEach((t) => get().toast(t));
   },
   shortcutFailures: [],
@@ -104,7 +107,8 @@ export const useUi = create<UiStore>()((set, get) => ({
   toggleSidebar: () => set((s) => ({ sidebarCollapsed: !s.sidebarCollapsed })),
   setPalette: (paletteOpen) => set({ paletteOpen }),
   toast: (t) => {
-    if (routeToast(get().gate, !!t.critical, get().isSeen()) === "hold") {
+    const gate = useSettings.getState().holdToastsInGame ? get().gate : OPEN_GATE;
+    if (routeToast(gate, !!t.critical, get().isSeen()) === "hold") {
       set((s) => ({ held: [...s.held, t].slice(-HELD_MAX), heldCount: s.heldCount + 1 }));
       get().logActivity(t.title); // every held message stays in Recent activity
       return;

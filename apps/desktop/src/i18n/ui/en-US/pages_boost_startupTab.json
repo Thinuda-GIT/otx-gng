@@ -36,5 +36,15 @@
   "unknownNoSignatureFound": "Unknown (no signature found)",
   "startsFrom": "Starts from",
   "command": "Command",
-  "searchTheWebFor": "Search the web for"
+  "searchTheWebFor": "Search the web for",
+  "runKeyYou": "Run key (you)",
+  "runKey32BitYou": "Run key, 32-bit (you)",
+  "runOnceYou": "Run once (you)",
+  "runKeyAllUsers": "Run key (all users)",
+  "runKey32BitAll": "Run key, 32-bit (all users)",
+  "runOnceAllUsers": "Run once (all users)",
+  "yourStartupFolder": "Your Startup folder",
+  "allUsersStartupFolder": "All users' Startup folder",
+  "taskSchedulerAtSignIn": "Task Scheduler (at sign-in)",
+  "storeApp": "Store app"
 }

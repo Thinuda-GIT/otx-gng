@@ -1,3 +1,5 @@
+import { tr } from "../i18n";
+import "../i18n/ui/lib_relayEstimate";
 // Route Lab "Would a relay help?" (Step 11.8). An estimate only: the relay path is your ping to the
 // relay plus the relay's own ping to the game server, plus a little overhead. Routing game traffic
 // through a relay stays Not available in this version.
@@ -33,7 +35,7 @@ export function relayEstimate(
       verdict: "unknown",
       viaMs: null,
       savingMs: null,
-      text: "Measure the route and ping a relay first.",
+      text: tr("ui.lib_relayEstimate.measureTheRouteAndPing"),
     };
   }
   if (toRelayMs + RELAY_OVERHEAD_MS >= directMs) {
@@ -41,7 +43,7 @@ export function relayEstimate(
       verdict: "no",
       viaMs: null,
       savingMs: null,
-      text: `No: reaching the relay alone takes ${r0(toRelayMs)} ms, about as long as the direct path (${r0(directMs)} ms) or longer.`,
+      text: tr("ui.lib_relayEstimate.noReachingTheRelayAlone", { toRelayMs: r0(toRelayMs), directMs: r0(directMs) }),
     };
   }
   if (relayToTargetMs === null || !Number.isFinite(relayToTargetMs)) {
@@ -50,7 +52,7 @@ export function relayEstimate(
       verdict: "unknown",
       viaMs: null,
       savingMs: null,
-      text: `Maybe: it could help only if the relay reaches the game server in under ${r0(budget)} ms. The relay's own ping to the game server isn't known (run Analyze route first, or the server ignores ICMP), so this can't be checked.`,
+      text: tr("ui.lib_relayEstimate.maybeItCouldHelpOnly", { budget: r0(budget) }),
     };
   }
   const via = toRelayMs + relayToTargetMs + RELAY_OVERHEAD_MS;
@@ -60,22 +62,21 @@ export function relayEstimate(
       verdict: "likely",
       viaMs: via,
       savingMs: saving,
-      text: `Likely: about ${r0(via)} ms through the relay instead of ${r0(directMs)} ms direct (about ${r0(saving)} ms less).`,
+      text: tr("ui.lib_relayEstimate.likelyAboutMsThroughThe", { via: r0(via), directMs: r0(directMs), saving: r0(saving) }),
     };
   if (saving >= 3)
     return {
       verdict: "small",
       viaMs: via,
       savingMs: saving,
-      text: `A little: about ${r0(via)} ms through the relay instead of ${r0(directMs)} ms (${r0(saving)} ms less), which is within normal ping variation.`,
+      text: tr("ui.lib_relayEstimate.aLittleAboutMsThrough", { via: r0(via), directMs: r0(directMs), saving: r0(saving) }),
     };
   return {
     verdict: "no",
     viaMs: via,
     savingMs: saving,
-    text: `No: about ${r0(via)} ms through the relay, not better than ${r0(directMs)} ms direct.`,
+    text: tr("ui.lib_relayEstimate.noAboutMsThroughThe", { via: r0(via), directMs: r0(directMs) }),
   };
 }
 
-export const RELAY_CAVEATS =
-  "An estimate from a few pings, not a promise: game servers, relays and the paths between them change during the day, and a relay can only help when the slow part is between your ISP and the game network. Routing game traffic through a relay is Not available in this version.";
+export const RELAY_CAVEATS = tr("ui.lib_relayEstimate.caveats");

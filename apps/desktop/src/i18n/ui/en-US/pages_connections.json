@@ -41,5 +41,11 @@
   "probeNoReply": "The relay didn't answer the probe. Check its client ID and token and that this PC's clock is right (the relay ignores requests more than a minute off), or it may be an older relay without the probe.",
   "probeBadRequest": "The relay rejected the probe request or sent a reply the app doesn't understand.",
   "probeUnavailable": "The relay can't send ICMP echoes where it runs (no ping socket), so the relay leg can't be measured: the estimate is unavailable. This says nothing about the game server.",
-  "probeFailed": "The probe failed: {{error}}"
+  "probeFailed": "The probe failed: {{error}}",
+  "asiaSingapore": "Asia (Singapore)",
+  "middleEastBahrain": "Middle East (Bahrain)",
+  "euWestFrankfurt": "EU West (Frankfurt)",
+  "euNorthStockholm": "EU North (Stockholm)",
+  "usEastVirginia": "US East (Virginia)",
+  "usWestOregon": "US West (Oregon)"
 }

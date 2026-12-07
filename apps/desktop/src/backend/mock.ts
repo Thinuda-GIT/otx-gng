@@ -1,6 +1,6 @@
 /** MockBackend: realistic fake data so the whole UI can be reviewed before any system code exists.
  *  It never touches the real system. */
-import type { CommunityStatus, RelayProbe } from "./types";
+import type { CommunityStatus, DiagnosticsContext, RelayProbe } from "./types";
 import { presetPlan } from "../lib/presets";
 import { mockTweaks } from "./mockData";
 import type { StartupItem } from "./generated/StartupItem";
@@ -430,6 +430,28 @@ export class MockBackend implements Backend {
   async getGameArt(_id: string): Promise<string | null> {
     return null;
   }
+
+  async getDiagnosticsContext(): Promise<DiagnosticsContext> {
+    return {
+      userName: "Player",
+      computerName: "GAMING-PC",
+      coreLog: [String.raw`2026-12-07T20:01:02Z INFO session started for C:\Users\<user>\Games\valorant.exe`, "2026-12-07T20:31:40Z INFO session ended: 3 changes reverted"],
+      coreLogNote: null,
+      lastCrash: null,
+    };
+  }
+
+  async saveDiagnostics(name: string, bytes: Uint8Array): Promise<string> {
+    const url = URL.createObjectURL(new Blob([bytes as BlobPart], { type: "application/zip" }));
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = name;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    return name;
+  }
+
+  async setCrashReports(_on: boolean): Promise<void> {}
 
   async vetApps(exes: string[]): Promise<(string | null)[]> {
     const never = ["explorer.exe", "msmpeng.exe", "vgc.exe", "easyanticheat.exe", "steam.exe", "discord.exe", "obs64.exe"];

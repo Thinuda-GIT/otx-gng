@@ -42,5 +42,6 @@
   "bundledWithTheApp": "Bundled with the app",
   "needsCredentials": "Testing needs the client ID and token the relay's host gives you. Add it under \"Add your own relay\".",
   "testFailed": "Test failed",
-  "bundledExpired": "This list's date has passed. The bundled list stays in use until a newer list is downloaded or the app is updated."
+  "bundledExpired": "This list's date has passed. The bundled list stays in use until a newer list is downloaded or the app is updated.",
+  "turnOnInPrivacy": "Downloading lists is off. Turn on \"Community server list\" in Settings → Privacy."
 }

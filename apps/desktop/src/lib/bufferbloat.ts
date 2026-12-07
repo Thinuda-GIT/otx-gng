@@ -2,6 +2,8 @@
 // Bufferbloat is queueing delay in the router or modem while the line is full. OTX.GNG can only
 // measure it and calm apps on this PC; the fix for the line itself is SQM on the router.
 
+import { tr } from "../i18n";
+import "../i18n/ui/lib_bufferbloat";
 import type { QualityResult, TrafficApp } from "../backend/types";
 
 export type BloatGrade = "A+" | "A" | "B" | "C" | "D" | "F";
@@ -12,12 +14,12 @@ export const GRADE_SCALE: {
   below: number | null;
   label: string;
 }[] = [
-  { grade: "A+", below: 5, label: "under 5 ms" },
-  { grade: "A", below: 30, label: "under 30 ms" },
-  { grade: "B", below: 60, label: "under 60 ms" },
-  { grade: "C", below: 200, label: "under 200 ms" },
-  { grade: "D", below: 400, label: "under 400 ms" },
-  { grade: "F", below: null, label: "400 ms or more" },
+  { grade: "A+", below: 5, label: tr("ui.lib_bufferbloat.under5Ms") },
+  { grade: "A", below: 30, label: tr("ui.lib_bufferbloat.under30Ms") },
+  { grade: "B", below: 60, label: tr("ui.lib_bufferbloat.under60Ms") },
+  { grade: "C", below: 200, label: tr("ui.lib_bufferbloat.under200Ms") },
+  { grade: "D", below: 400, label: tr("ui.lib_bufferbloat.under400Ms") },
+  { grade: "F", below: null, label: tr("ui.lib_bufferbloat.n400MsOrMore") },
 ];
 
 export function gradeFor(addedMs: number): BloatGrade {

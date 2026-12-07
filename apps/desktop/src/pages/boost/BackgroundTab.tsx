@@ -35,19 +35,19 @@ const CHOICES: { value: Exclude<Treatment, "protected">; label: string }[] = [
 ];
 
 const CATEGORY_LABEL: Record<string, string> = {
-  background: "Background app",
-  browser: "Browser",
-  launcher: "Game launcher",
-  updater: "Updater",
-  game: "Game",
-  voice: "Voice chat",
-  streaming: "Streaming & capture",
-  peripheral: "Mouse, keyboard & controller",
-  audio: "Audio",
-  accessibility: "Accessibility",
-  security: "Security",
-  anticheat: "Anti-cheat",
-  system: "Windows",
+  background: tr("ui.pages_boost_backgroundTab.backgroundApp"),
+  browser: tr("ui.pages_boost_backgroundTab.browser"),
+  launcher: tr("ui.pages_boost_backgroundTab.gameLauncher"),
+  updater: tr("ui.pages_boost_backgroundTab.updater"),
+  game: tr("ui.pages_boost_backgroundTab.game"),
+  voice: tr("ui.pages_boost_backgroundTab.voiceChat"),
+  streaming: tr("ui.pages_boost_backgroundTab.streamingCapture"),
+  peripheral: tr("ui.pages_boost_backgroundTab.mouseKeyboardController"),
+  audio: tr("ui.pages_boost_backgroundTab.audio"),
+  accessibility: tr("ui.pages_boost_backgroundTab.accessibility"),
+  security: tr("ui.pages_boost_backgroundTab.security"),
+  anticheat: tr("ui.pages_boost_backgroundTab.antiCheat"),
+  system: tr("ui.pages_boost_backgroundTab.windows"),
 };
 
 export function BackgroundTab() {

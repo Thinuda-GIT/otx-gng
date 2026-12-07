@@ -1,5 +1,7 @@
 /** Mini HUD (Step 13) preview: the same lines the native HUD draws (crates/otx-hud/src/logic.rs;
  *  both are tested against the same strings). The HUD itself is a native window, not this. */
+import { tr } from "../i18n";
+import "../i18n/ui/lib_hud";
 import type { HudStyle } from "../backend/generated/HudStyle";
 
 export interface HudValues {
@@ -25,11 +27,11 @@ const num = (v: number | null, d: number) => (v === null || !Number.isFinite(v) 
 export function hudLines(style: HudStyle, v: HudValues): HudSeg[][] {
   const fps: HudSeg = { text: num(v.fps, 0), role: "main" };
   const low: HudSeg = { text: num(v.low1Fps, 0), role: "frames" };
-  const ft: HudSeg = { text: `${num(v.frameMs, 1)} ms`, role: "frames" };
+  const ft: HudSeg = { text: tr("ui.lib_hud.ms", { frameMs1: num(v.frameMs, 1) }), role: "frames" };
   const cpu: HudSeg = { text: `${num(v.cpuPct, 0)}%`, role: "value" };
   const gpu: HudSeg = { text: `${num(v.gpuPct, 0)}%`, role: "value" };
   const temp: HudSeg = { text: `${num(v.gpuTempC, 0)}°C`, role: "value" };
-  const ping: HudSeg = { text: `${num(v.pingMs, 0)} ms`, role: "value" };
+  const ping: HudSeg = { text: tr("ui.lib_hud.ms2", { pingMs0: num(v.pingMs, 0) }), role: "value" };
   const l = (text: string): HudSeg => ({ text, role: "label" });
   const pingLabel = l(v.pingIsHop ? "ISP ping " : "Ping ");
   return style === "minimal"

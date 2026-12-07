@@ -146,7 +146,7 @@ export function BufferbloatWizard() {
               <Stat
                 label={tr("ui.pages_network_bufferbloatWizard.ping")}
                 value={ms(res.pingMs)}
-                sub={`${res.method} probe`}
+                sub={tr("ui.pages_network_bufferbloatWizard.probe", { method: res.method })}
                 color="var(--accent-cyan)"
               />
               <Stat label={tr("ui.pages_network_bufferbloatWizard.jitter")} value={`${res.jitterMs.toFixed(1)} ms`} />

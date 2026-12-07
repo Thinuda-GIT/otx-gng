@@ -10,7 +10,7 @@ import { useSettings } from "../store/settings";
 import { useUi } from "../store/ui";
 
 const ICON: Record<Adapter["kind"], typeof Cable> = { ethernet: Cable, wifi: Wifi, tether: Smartphone, ppp: Smartphone, vpn: Shield, other: Globe };
-const KIND_LABEL: Record<Adapter["kind"], string> = { ethernet: "Ethernet", wifi: "Wi-Fi", tether: "Mobile", ppp: "PPP / dial-up", vpn: "VPN", other: "Other" };
+const KIND_LABEL: Record<Adapter["kind"], string> = { ethernet: tr("ui.pages_multiInternet.ethernet"), wifi: tr("ui.pages_multiInternet.wiFi"), tether: tr("ui.pages_multiInternet.mobile"), ppp: tr("ui.pages_multiInternet.pppDialUp"), vpn: "VPN", other: tr("ui.pages_multiInternet.other") };
 
 export function MultiInternet() {
   const [adapters, setAdapters] = useState<Adapter[]>([]);
@@ -69,7 +69,7 @@ export function MultiInternet() {
               <div className="mt-4 grid grid-cols-3 gap-3">
                 <Stat label={tr("ui.pages_multiInternet.ping")} value={a.pingMs !== null ? `${a.pingMs.toFixed(0)} ms` : "-"} />
                 <Stat label={tr("ui.pages_multiInternet.loss")} value={a.lossPct !== null ? `${a.lossPct.toFixed(0)}%` : "-"} />
-                <Stat label={tr("ui.pages_multiInternet.metric")} value={a.metric} sub="lower wins" />
+                <Stat label={tr("ui.pages_multiInternet.metric")} value={a.metric} sub={tr("ui.pages_multiInternet.lowerWins")} />
               </div>
               {a.connected && !a.preferred && a.kind !== "vpn" && (
                 <GlassButton className="mt-4" size="sm" loading={busy === a.id} onClick={() => void prefer(a.id)}>
@@ -96,7 +96,7 @@ export function MultiInternet() {
             {tr("ui.pages_multiInternet.backToAutomaticWindowsDecides")}
           </GlassButton>
         </Panel>
-        <Panel title={<span className="flex items-center gap-2">Dual-path stability <TierBadge tier={2} /></span>}>
+        <Panel title={<span className="flex items-center gap-2">{tr("ui.pages_multiInternet.dualPathStability")}{" "}<TierBadge tier={2} /></span>}>
           <p className="text-t2">
             {tr("ui.pages_multiInternet.windowsCannotMergeTwoInternet")}
           </p>

@@ -1,0 +1,8 @@
+{
+  "under5Ms": "under 5 ms",
+  "under30Ms": "under 30 ms",
+  "under60Ms": "under 60 ms",
+  "under200Ms": "under 200 ms",
+  "under400Ms": "under 400 ms",
+  "n400MsOrMore": "400 ms or more"
+}

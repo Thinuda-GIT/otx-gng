@@ -1,4 +1,6 @@
 /** Persisted user settings (General Settings page). Stored locally; nothing leaves the PC. */
+import { tr } from "../i18n";
+import "../i18n/ui/store_settings";
 import type { HudCorner } from "../backend/generated/HudCorner";
 import type { HudStyle } from "../backend/generated/HudStyle";
 import { create } from "zustand";
@@ -9,7 +11,8 @@ import type { GlassQuality } from "../lib/glassQuality";
 export type Accent = "green" | "cyan" | "violet" | "red" | "amber";
 
 export interface Settings {
-  language: "en-US";
+  /** "pseudo" is the test locale (Step 16): accented, 30% longer. */
+  language: "en-US" | "pseudo";
   windowSize: "1280x720" | "1440x810" | "1600x900" | "1920x1080";
   // Application behavior
   launchOnStartup: boolean;
@@ -17,6 +20,9 @@ export interface Settings {
   // Notifications
   alertOnSessionStart: boolean;
   serverUnavailableAlerts: boolean;
+  /** Game-time etiquette (Step 14): messages wait while a game is in front (critical ones still
+   *  show, quietly). On by default. */
+  holdToastsInGame: boolean;
   // Optimization
   realtimeOptimization: boolean;
   smartOptimization: boolean;
@@ -60,6 +66,9 @@ export interface Settings {
   crashReports: boolean;
   /** Optional network feature: download signed community server lists from GitHub (Step 15). */
   communityLists: boolean;
+  /** Live ping to 1.1.1.1 when no game server is known (Step 16: optional requests are off by
+   *  default). The ping to a running game's own server is always on. */
+  idlePing: boolean;
   /** Preset chosen in the first-run wizard; PC Boost offers it (MASTER_PROMPT 5.4). Nothing is applied by choosing. */
   preferredPreset: "onlyWhatWorks" | "default" | "high" | "custom";
   /** The PC Boost prompt to apply the wizard's preset was answered (Step 8.1). */
@@ -134,6 +143,8 @@ export const DEFAULT_SETTINGS: Settings = {
   uiSounds: false,
   telemetry: false,
   communityLists: false,
+  idlePing: false,
+  holdToastsInGame: true,
   preferredPreset: "onlyWhatWorks",
   presetOffered: true,
   crashReports: false,
@@ -168,6 +179,7 @@ interface SettingsStore extends Settings {
 const CHOICES: Partial<Record<keyof Settings, readonly string[]>> = {
   hudCorner: ["topLeft", "topRight", "bottomLeft", "bottomRight"],
   hudStyle: ["minimal", "neon"],
+  language: ["en-US", "pseudo"],
 };
 
 /** Persisted settings from an older version (v1 → v2 adds restoreShortcut; v2 → v3, Step 14:
@@ -216,11 +228,11 @@ export const useSettings = create<SettingsStore>()(
             raw && typeof raw === "object" && "settings" in raw ? (raw as { settings: unknown }).settings : raw;
           const parsed = sanitizeImport(body);
           const n = Object.keys(parsed).length;
-          if (n === 0) return { ok: false, applied: 0, error: "No valid OTX.GNG settings found in that file." };
+          if (n === 0) return { ok: false, applied: 0, error: tr("ui.store_settings.noValidOtxGngSettings") };
           set(parsed);
           return { ok: true, applied: n };
         } catch {
-          return { ok: false, applied: 0, error: "That file is not valid JSON." };
+          return { ok: false, applied: 0, error: tr("ui.store_settings.thatFileIsNotValid") };
         }
       },
     }),

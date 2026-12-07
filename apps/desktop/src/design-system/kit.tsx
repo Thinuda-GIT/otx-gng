@@ -127,7 +127,7 @@ export type TriState = "off" | "pending" | "applied" | "verified" | "failed";
 export function TriToggle({ state, onChange, label, disabled }: { state: TriState; onChange: (on: boolean) => void; label: string; disabled?: boolean }) {
   const on = state !== "off" && state !== "failed";
   const busy = state === "pending";
-  const words: Record<TriState, string> = { off: "Off", pending: "Applying…", applied: "Applied", verified: "Verified", failed: "Failed — not applied" };
+  const words: Record<TriState, string> = { off: tr("ui.designsystem_kit.off"), pending: tr("ui.designsystem_kit.applying"), applied: tr("ui.designsystem_kit.applied"), verified: tr("ui.designsystem_kit.verified"), failed: tr("ui.designsystem_kit.failedNotApplied") };
   return (
     <div className="inline-flex items-center gap-2.5">
       <span className="text-[12px] text-t2" aria-hidden>
@@ -417,7 +417,7 @@ export interface TweakCardViewProps {
 
 export function TweakCard(p: TweakCardViewProps) {
   const [open, setOpen] = useState(false);
-  const restartText = { none: null, game: "Restart the game to take effect", app: "Restart OTX to take effect", reboot: "Needs a reboot" }[p.restart];
+  const restartText = { none: null, game: tr("ui.designsystem_kit.restartTheGameToTake"), app: tr("ui.designsystem_kit.restartOtxToTakeEffect"), reboot: tr("ui.designsystem_kit.needsAReboot") }[p.restart];
   return (
     <Glass className={`p-4 ${p.heldBack ? "opacity-60" : ""}`} radius={18}>
       <div className="flex items-start justify-between gap-4">
