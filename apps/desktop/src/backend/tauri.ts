@@ -14,6 +14,8 @@ import { endSession, startSession, stepsFrom, tintFor } from "./gameMode";
 import { useProfiles } from "../store/profiles";
 import type { Adapter, CommunityEntry, Connection, Hop, QualityResult, ShaperRule, TrafficApp, TuneFinding } from "./types";
 import type { MatchRecord, MatchSummary } from "./types";
+import type { CheckupReport } from "./generated/CheckupReport";
+import type { RepairId } from "./generated/RepairId";
 
 interface ProbeStats {
   sent: number;
@@ -494,6 +496,20 @@ export class TauriBackend extends MockBackend {
 
   override async exportSession(id: number, format: "json" | "csv" | "html") {
     return invoke<string>("session_export", { id, format });
+  }
+
+  /* ---------------- PC Checkup (Step 7) ---------------- */
+
+  override async runCheckup(deep: boolean, bufferbloatGrade: string | null) {
+    return invoke<CheckupReport>("checkup_run", { deep, bufferbloatGrade });
+  }
+
+  override async checkupRepair(id: RepairId, dryRun: boolean) {
+    return invoke<ActionResult>("checkup_repair", { repair: id, dryRun });
+  }
+
+  override async setDisplayRefresh(device: string, hz: number) {
+    return invoke<number>("display_refresh_set", { device, hz });
   }
 
   /* ---------------- Library and Game Mode (Phase 5) ---------------- */

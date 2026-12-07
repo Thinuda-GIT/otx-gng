@@ -98,6 +98,8 @@ pub struct CheckupReport {
     pub findings: Vec<Finding>,
     /// The facts behind the findings (the refresh-rate repair needs the display's device name).
     pub facts: Facts,
+    /// The repair catalogue (titles, risk, restart, what each changes), shown before applying.
+    pub repairs: Vec<Repair>,
 }
 
 // ---------------------------------------------------------------------------------------------

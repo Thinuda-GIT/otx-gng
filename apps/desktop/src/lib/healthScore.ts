@@ -1,5 +1,6 @@
 /** PC Health Score: a transparent 0-100 score built from measured factors.
  *  Each factor reports its own score, weight, the measured value and a plain explanation. */
+import { checkupScore } from "./checkup";
 
 export interface HealthInputs {
   ramAvailablePct: number; // available / total * 100
@@ -12,6 +13,8 @@ export interface HealthInputs {
   lossPct: number | null;
   powerPlan: "ultimate" | "high" | "balanced" | "saver" | "unknown";
   startupApps: number;
+  /** Last PC Checkup, without the findings other factors already measure (power plan, startup). */
+  checkup?: { problems: number; canImprove: number } | null;
 }
 
 export interface HealthFactor {
@@ -113,6 +116,17 @@ export function computeHealth(i: HealthInputs): HealthResult {
       explain: "Apps that start with Windows keep running in the background and use memory and CPU.",
     },
   ];
+  if (i.checkup) {
+    const { problems, canImprove } = i.checkup;
+    factors.push({
+      id: "checkup",
+      label: "PC Checkup",
+      weight: 10,
+      score: checkupScore(i.checkup),
+      value: problems + canImprove === 0 ? "Nothing to fix" : `${problems} problem${problems === 1 ? "" : "s"}, ${canImprove} to improve`,
+      explain: "From your last PC Checkup. Power plan and startup apps are scored above, so they don't count twice.",
+    });
+  }
   const total = factors.reduce((a, f) => a + f.weight, 0);
   const score = Math.round(factors.reduce((a, f) => a + f.score * f.weight, 0) / total);
   return { score, factors };
@@ -124,6 +138,7 @@ export function healthFromSample(
   m: import("../backend/types").Metrics,
   sys: import("../backend/types").SystemSnapshot,
   gameRunning: boolean,
+  checkup?: HealthInputs["checkup"],
 ): HealthResult {
   return computeHealth({
     ramAvailablePct: (m.ram.availableMB / m.ram.totalMB) * 100,
@@ -136,5 +151,6 @@ export function healthFromSample(
     lossPct: m.ping?.loss ?? null,
     powerPlan: sys.info.power.plan,
     startupApps: sys.startupApps,
+    checkup,
   });
 }

@@ -1,5 +1,7 @@
 import type { MatchRecord } from "./generated/MatchRecord";
 import type { MatchSummary } from "./generated/MatchSummary";
+import type { CheckupReport } from "./generated/CheckupReport";
+import type { RepairId } from "./generated/RepairId";
 /** The Backend contract between the UI and the system layer.
  *  Phase 1: MockBackend (realistic fake data). Phase 2+: TauriBackend talks to the Core service.
  *  From Phase 2 on these types are generated from the Rust `otx-protocol` crate (ts-rs). */
@@ -345,6 +347,13 @@ export interface Backend {
   deleteSession(id: number): Promise<void>;
   /** Saves an export and returns where it went (a file path, or the download name in the browser). */
   exportSession(id: number, format: "json" | "csv" | "html"): Promise<string>;
+  // PC Checkup (Step 7)
+  /** Read-only scan; deep adds the 60-second driver latency trace. */
+  runCheckup(deep: boolean, bufferbloatGrade: string | null): Promise<CheckupReport>;
+  /** One journaled repair (dry run reports the change only). */
+  checkupRepair(id: RepairId, dryRun: boolean): Promise<ActionResult>;
+  /** Switches a display's refresh rate and returns the previous rate (for the 15 s countdown). */
+  setDisplayRefresh(device: string, hz: number): Promise<number>;
 }
 
 export type { MatchSummary, MatchRecord };

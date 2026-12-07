@@ -133,3 +133,29 @@ Format: date · decision · why · alternatives considered.
 - **VRAM, GPU temperature and CPU-limit data** come from Step 9. Until then those rules only fire in tests, and the
   report shows them as "Not available".
 - **"Why is my game slow?" is gone;** `lib/analyzer.ts` was removed and its tests replaced by the fixtures.
+
+## D-v3-12 — PC Checkup (Step 7)
+- **Who reads what:** the Core (LocalSystem) reads machine facts — registry through `otx_tweaks::Sys`, one
+  PowerShell CIM script (absolute System32 path, script as a single argument), `bcdedit /enum {current}`, the hosts
+  file, and a DNS answer test (two rounds of three queries; any reply counts). The app reads per-user facts — display
+  modes, Wi-Fi band, DirectX user preferences, running overlays and optimizers, game install drives. `Facts::merge`
+  only fills empty fields, so neither side can overwrite the other.
+- **Rules are pure:** `otx_checkup::evaluate(&Facts)` turns facts into findings. Missing facts are "Unknown", never a
+  guess. A test bans FPS promises and "wasted" memory wording in every finding.
+- **Repairs only put back Windows defaults:** TRIM, page file (system managed), Windows Update start type, TCP
+  auto-tuning, power saver → Balanced, automatic DNS, Game Mode, windowed optimizations, refresh rate, and deleting
+  `useplatformclock`. Each is journaled with `ChangeScope::Repair` and can be undone. Security settings (Secure Boot,
+  TPM, VBS/Memory Integrity, DMA protection) are read-only with links.
+- **BCD guard:** the only BCD repair deletes `useplatformclock`. It is Moderate (so never in "Fix all"), refuses when
+  BitLocker protects the OS drive (guidance instead), makes a restore point first and says a restart is needed. The
+  reverter only accepts `true`/`false`/absent values from the journal.
+- **Refresh rate** is not in "Fix all": the user must confirm the picture within 15 s or the old mode comes back
+  (`ChangeDisplaySettingsEx` with `CDS_TEST` first). It is a user setting, so it is not journaled; Windows Settings
+  shows how to change it back.
+- **Driver latency** is a 60 s kernel PerfInfo DPC/ISR trace (ferrisetw, session "OTX.GNG Latency"), marked
+  Experimental. Times are relative to the first event and the clock offset is removed; LatencyMon is linked for a
+  longer test.
+- **Health Score:** one "checkup" factor (weight 10) = 100 − 25·problems − 8·can-improve, without power plan and
+  startup apps, which have their own factors.
+- **Deferred:** games on the integrated GPU and CPU throttling under load need sensors (Step 9); the bufferbloat
+  finding uses the last Network Analyzer grade once it is stored (Step 11).

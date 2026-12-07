@@ -60,9 +60,9 @@ Resume rule: re-read `CLAUDE.md`, the master prompt and this file, then continue
 - [x] Replaces "Why is my game slow?"; synthetic-trace unit tests
 
 ## Step 7 — PC Checkup
-- [ ] Scanner framework (quick/deep), statuses, Fix all safe items
-- [ ] A Power · B Display · C Memory · D Storage · E Drivers/software · F FPS-pack leftovers · G Security/anti-cheat readiness · H Network · I DPC/ISR latency (Experimental)
-- [ ] Repairs round-trip; feeds Health Score without double counting
+- [x] Scanner framework (quick ~4 s / deep +60 s), statuses (OK/Info/Can improve/Problem/Unknown), Fix all safe items (Safe + Documented only, refresh rate excluded) — `otx-checkup` crate; Core gathers machine facts, app gathers user facts
+- [x] A Power · B Display · C Memory · D Storage · E Drivers/software · F FPS-pack leftovers · G Security/anti-cheat readiness (read-only + Appendix D links) · H Network · I DPC/ISR latency (Experimental, kernel ETW). Deferred: games on the integrated GPU and throttling under load → Step 9 (sensors); bufferbloat uses the last Network Analyzer grade once it is stored (Step 11); temp cleanup is guided steps, not a preview list
+- [x] Repairs round-trip (journaled `repair` scope, CI scan + VM manual checks); feeds Health Score as one factor without double counting power plan and startup apps
 
 ## Step 8 — PC Boost 2.0
 - [ ] 8.1 Tweak Cards UI + new tweaks (Appendix A) + presets incl. "Only what works"
@@ -152,4 +152,5 @@ Resume rule: re-read `CLAUDE.md`, the master prompt and this file, then continue
 | 2026-12-06 | Step 3 (measure) | (this commit) | Measured with Thinuda's OK: window idle 384–425 MB (was 518), CPU 2.7–3.4% of one core, GPU-process CPU 1.0% → 0.36%. Autostart unchanged |
 | 2026-12-06 | Step 4 | (this commit) | Boost 2.0 pipeline (BoostEnv + FakeEnv, 10 steps, Win11 power mode, throttling opt-out, memory only under pressure), Home command center, wizard Quick check / Preset / Privacy. Found and fixed: the session calmed the app that started it when its exe was listed; bell label axe finding |
 | 2026-12-06 | Step 5 | (this commit) | otx-sessions crate (Appendix B stats, correlation, detection rules, SQLite store, export), app recorder + detection 2.0, test game, Sessions page, Home last-session card. Found and fixed: NaN frame times shifted every later frame; LiveChart threw on hex colour tokens (StatTile sparklines since Step 3); scrollable timeline not keyboard-reachable. Test game on this PC: every present occluded by other windows, so cap numbers are only meaningful on CI (MANUAL_CHECKS G1) |
-| 2026-12-06 | Step 6 | (this commit) | Bottleneck Analyzer: shared Rust/TS rules checked against 18 fixtures, confidence, "How we decided", missing data; live in Usage Monitor and the active game card, saved in match reports and HTML export. Old analyzer removed. VRAM/thermal/CPU-limit inputs wait for Step 9 (D-v3-11) |
+| 2026-12-06 | Step 6 | f600b2d | Bottleneck Analyzer: shared Rust/TS rules checked against 18 fixtures, confidence, "How we decided", missing data; live in Usage Monitor and the active game card, saved in match reports and HTML export. Old analyzer removed. VRAM/thermal/CPU-limit inputs wait for Step 9 (D-v3-11) |
+| 2026-12-07 | Step 7 | (this commit) | PC Checkup: otx-checkup rules (9 categories, wording ban test), Core facts (registry, one CIM script, bcdedit, hosts, DNS answer test, DPC/ISR trace), app user facts (displays, Wi-Fi band, DirectX prefs, overlays, games on HDD), 10 repairs incl. refresh rate with 15 s keep/revert, page + Home card + Health Score factor. Read-only real scan on this PC (elevated, with OK for measurements): 4 s quick. Found and fixed: PowerShell unrolls one-item arrays (memory/chassis came back empty), stdin scripts break multi-line blocks, a single DNS timeout gave a false Problem; mock checkup data moved out of the entry bundle |

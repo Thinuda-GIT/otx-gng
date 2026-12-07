@@ -13,6 +13,8 @@ import { setGameTint } from "../lib/dom";
 import { formatGB, formatMs, timeAgo } from "../lib/format";
 import { healthFromSample } from "../lib/healthScore";
 import { sessionLabel } from "../lib/sessions";
+import { summarize } from "../lib/checkup";
+import { useCheckup } from "../store/checkup";
 import { analyzeBottleneck, liveWindow } from "../lib/bottleneck";
 import { VerdictCard } from "../components/VerdictCard";
 import type { MatchSummary } from "../backend/generated/MatchSummary";
@@ -127,12 +129,14 @@ export function Home() {
     }
   };
 
+  const checkupLast = useCheckup((s) => s.last);
+  const checkupCounts = useMemo(() => (checkupLast ? summarize(checkupLast.findings, true) : null), [checkupLast]);
   const health = useMemo(() => {
     if (!latest || !system) return null;
-    return healthFromSample(latest, system, !!running);
+    return healthFromSample(latest, system, !!running, checkupCounts);
     // Recompute every 5 samples so the ring is calm, not jittery
     // eslint-disable-next-line react-hooks/exhaustive-deps -- deliberately keyed on every 5th sample, not on `latest`
-  }, [Math.floor(history.length / 5), system, running]);
+  }, [Math.floor(history.length / 5), system, running, checkupCounts]);
 
   const findings = useMemo(() => topFindings(health), [health]);
   // Live verdict for the active game card, recomputed every 5 samples like the Health Score.
@@ -364,6 +368,7 @@ export function Home() {
         </Panel>
       </div>
 
+      <CheckupCard />
       <LastSession />
 
       {/* Changes + activity */}
@@ -540,6 +545,40 @@ function BoostOrb({ state, freed, onClick }: { state: OrbState; freed: number; o
 }
 
 /** Last session card (Step 5): the newest saved report, with a link to Sessions. */
+/** PC Checkup on Home (Step 7): what the last scan found, or an invitation to run one. */
+function CheckupCard() {
+  const last = useCheckup((s) => s.last);
+  const go = useUi((s) => s.go);
+  const counts = last ? summarize(last.findings) : null;
+  const toFix = counts ? counts.problems + counts.canImprove : 0;
+  return (
+    <Panel
+      title="PC Checkup"
+      className="mt-5"
+      right={
+        <GlassButton size="sm" onClick={() => go("checkup")}>
+          {last ? "Open PC Checkup" : "Run a checkup"}
+        </GlassButton>
+      }
+    >
+      {!last || !counts ? (
+        <p className="text-t2">A read-only scan of power, display, memory, storage, drivers, leftovers from other tweak packs, security and network. It changes nothing.</p>
+      ) : (
+        <div className="flex flex-wrap items-center gap-x-8 gap-y-3">
+          <div>
+            <div className="font-medium text-t1">{toFix === 0 ? "Nothing to fix" : `${toFix} item${toFix === 1 ? "" : "s"} to look at`}</div>
+            <div className="text-[13px] text-t2">Scanned {timeAgo(last.finishedUnix * 1000)}</div>
+          </div>
+          <Stat label="Problems" value={String(counts.problems)} />
+          <Stat label="Can improve" value={String(counts.canImprove)} />
+          <Stat label="OK" value={String(counts.ok)} />
+          <Stat label="Unknown" value={String(counts.unknown)} />
+        </div>
+      )}
+    </Panel>
+  );
+}
+
 function LastSession() {
   const version = useLive((s) => s.sessionsVersion);
   const go = useUi((s) => s.go);

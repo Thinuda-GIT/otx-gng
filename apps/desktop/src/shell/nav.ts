@@ -10,6 +10,7 @@ import {
   Rocket,
   Settings,
   Split,
+  Stethoscope,
   Timer,
   Waypoints,
   type LucideIcon,
@@ -29,10 +30,10 @@ export interface NavGroup {
   items: NavItem[];
 }
 
-/** Sidebar groups (MASTER_PROMPT Step 3). PC Checkup joins OPTIMIZE in Step 7, when it exists. */
+/** Sidebar groups (MASTER_PROMPT Step 3). PC Checkup joined OPTIMIZE in Step 7. */
 export const NAV_GROUPS: NavGroup[] = [
   { id: "play", items: [{ id: "home", icon: Home }, { id: "library", icon: Library }, { id: "sessions", icon: History, isNew: true }] },
-  { id: "optimize", items: [{ id: "boost", icon: Rocket }, { id: "benchmark", icon: Timer }] },
+  { id: "optimize", items: [{ id: "checkup", icon: Stethoscope, isNew: true }, { id: "boost", icon: Rocket }, { id: "benchmark", icon: Timer }] },
   { id: "monitor", items: [{ id: "usage", icon: Activity }, { id: "network", icon: Network }] },
   {
     id: "networkTools",

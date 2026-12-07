@@ -39,3 +39,12 @@ Record each run in `PROGRESS.md` with date, Windows build and result.
 | G4 | Session report with a real game | Play a game for 5+ minutes with OTX.GNG in the tray | A report with average FPS, 1% low, stutters and ping ("game server" or "ISP hop") |
 | G5 | Benchmark Lab during a session | Run a Benchmark Lab capture while a game session records | The session report says frame data is missing because Benchmark Lab used the capture |
 
+
+## PC Checkup (Step 7)
+
+| # | Check | How | Expected |
+|---|---|---|---|
+| C1 | Refresh-rate keep/revert | On a monitor set below its highest rate, Checkup → Refresh rate → Switch and confirm; once press Keep, once do nothing | Keep: stays at the new rate. Nothing: back to the old rate after 15 s, toast "Back to N Hz" |
+| C2 | Deep scan | Run OTX.GNG with the Core installed, Deep scan | After ~60 s the Driver latency finding lists driver names and µs values; "Experimental" badge shown |
+| C3 | Repairs on a VM | In Windows Sandbox or a VM: `fsutil behavior set DisableDeleteNotify 1`, `netsh int tcp set global autotuninglevel=disabled`, Windows Update service Disabled, `bcdedit /set useplatformclock true`; scan, Fix all safe items, fix the platform clock on its own, then undo each from Home → What OTX.GNG changed | Each item turns OK after the fix and back to the broken value after undo; the platform-clock fix asks for a restart and made a restore point |
+| C4 | BitLocker guard | On a VM with BitLocker on the OS drive and `useplatformclock` set | The fix is refused with guidance; BCD unchanged |

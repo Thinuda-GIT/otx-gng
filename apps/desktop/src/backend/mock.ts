@@ -28,6 +28,7 @@ import type {
   TweakApplyResult,
 } from "./types";
 import { MOCK_SESSIONS } from "./mockSessions";
+import type { RepairId } from "./generated/RepairId";
 import { useSettings } from "../store/settings";
 import {
   MOCK_ADAPTERS,
@@ -586,6 +587,36 @@ export class MockBackend implements Backend {
     const c = MOCK_COMMUNITY.find((x) => x.id === id);
     if (!c || !c.signatureOk || c.kind === "dns") return null;
     return c.region === "Asia" ? jitter(190, 0.1) : jitter(24, 0.15);
+  }
+
+  /* ---------------- PC Checkup (Step 7) ---------------- */
+
+  private checkupFixed = new Set<RepairId>();
+
+  async runCheckup(deep: boolean, _bufferbloatGrade: string | null) {
+    await sleep(deep ? 2500 : 900);
+    const { mockCheckupReport } = await import("./mockCheckup");
+    return mockCheckupReport(deep, this.checkupFixed);
+  }
+
+  async checkupRepair(id: RepairId, dryRun: boolean): Promise<ActionResult> {
+    await sleep(300);
+    const { mockRepair } = await import("./mockCheckup");
+    const r = mockRepair(id);
+    const changes = [r.explain];
+    if (!dryRun) {
+      this.checkupFixed.add(id);
+      if (r.reboot) changes.push("Takes effect after a restart");
+    }
+    return { dryRun, changes, changeId: dryRun ? null : `mock-${id}` };
+  }
+
+  async setDisplayRefresh(_device: string, hz: number): Promise<number> {
+    await sleep(200);
+    const prev = this.checkupFixed.has("refreshRate") ? 144 : 60;
+    if (hz === 144) this.checkupFixed.add("refreshRate");
+    else this.checkupFixed.delete("refreshRate");
+    return prev;
   }
 
   /* ---------------- Sessions (Step 5) ---------------- */

@@ -207,6 +207,7 @@ pub async fn checkup_run(
         duration_ms: started.elapsed().as_millis() as u64,
         findings,
         facts: f,
+        repairs: otx_checkup::repairs(),
     })
 }
 

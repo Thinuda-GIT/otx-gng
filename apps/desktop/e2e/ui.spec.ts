@@ -6,6 +6,7 @@ const PAGES = [
   "Home",
   "Library",
   "Sessions",
+  "PC Checkup",
   "PC Boost",
   "Benchmark Lab",
   "Usage Monitor",
@@ -252,4 +253,36 @@ test("bottleneck analyzer: live in Usage Monitor and on Home", async ({ page }) 
   await expect(dlg.getByText(/confidence/)).toBeVisible();
   await expectAccessible(page, "analyzer");
   await page.screenshot({ path: "test-results/shots/analyzer.png" });
+});
+
+/** Step 7: PC Checkup scan, Fix all safe items, the refresh-rate keep/revert countdown, and Home. */
+test("pc checkup: scan, fix safe items, refresh countdown, home card", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await boot(page, "full");
+  await open(page, "PC Checkup");
+  await page.getByRole("button", { name: "Run a quick scan" }).click();
+  await expect(page.getByRole("status").filter({ hasText: /^Quick scan/ })).toBeVisible({ timeout: 5_000 });
+  await expect(page.getByRole("listitem", { name: "SSD TRIM: Problem" })).toBeVisible();
+  await expectAccessible(page, "checkup");
+  await page.screenshot({ path: "test-results/shots/checkup.png" });
+
+  const fixAll = page.getByRole("button", { name: /^Fix all safe items \(\d+\)$/ });
+  await fixAll.click();
+  const dlg = page.getByRole("dialog", { name: /^Fix \d+ safe items\?$/ });
+  await expect(dlg.getByText(/Re-enable SSD TRIM/).first()).toBeVisible();
+  await dlg.getByRole("button", { name: "Fix all" }).click();
+  await expect(page.getByRole("button", { name: "Fix all safe items (0)" })).toBeDisabled({ timeout: 10_000 });
+  await page.getByRole("radio", { name: "All checks" }).click();
+  await expect(page.getByRole("listitem", { name: "SSD TRIM: OK" })).toBeVisible({ timeout: 10_000 });
+
+  // Refresh rate: no answer within 15 s switches back.
+  await page.getByRole("listitem", { name: /^Refresh rate/ }).getByRole("button", { name: "Switch and confirm" }).click();
+  const keep = page.getByRole("dialog", { name: "Keep these display settings?" });
+  await expect(keep.getByRole("timer")).toContainText("60 Hz");
+  await page.screenshot({ path: "test-results/shots/checkup-keep.png" });
+  await keep.getByRole("button", { name: "Keep 144 Hz" }).click();
+  await expect(page.getByRole("listitem", { name: /^Refresh rate.*: OK$/ })).toBeVisible({ timeout: 5_000 });
+
+  await open(page, "Home");
+  await expect(page.getByRole("button", { name: "Open PC Checkup" })).toBeVisible();
 });
