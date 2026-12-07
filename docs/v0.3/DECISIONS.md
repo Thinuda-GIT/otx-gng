@@ -351,8 +351,7 @@ Format: date · decision · why · alternatives considered.
   and feedback for what they clicked is shown at once.
 - **Critical = something was undone or couldn't be done** (Game Mode failed and was put back, Boost couldn't start
   or end). Shown as a silent toast that goes straight to the notification centre while the user is busy
-  (`ToastNotification.SuppressPopup`), plus the tray tooltip until the icon is clicked. No balloon tips (they can
-  take focus on older systems) and no window activation.
+  (`ToastNotification.SuppressPopup`), plus the tray tooltip until the icon is clicked. No window activation.
 - **No focus stealing:** the window is only activated when the user asked: the tray icon or menu, or the first
   launch. A second launch while a game is in front is ignored (logged). The only focus call in the app is the
   window's `set_focus` in `show_main` (Tauri uses `SetForegroundWindow` for it), behind `may_activate`; there is no
@@ -363,8 +362,32 @@ Format: date · decision · why · alternatives considered.
 - **Tray Boost runs in Rust** with the running game's profile (or the default profile) so it works with the window
   closed; the old "Restore normal internet" tray item moved to its hotkey and the command palette (the spec's tray
   menu has five items).
+- **The Benchmark Lab hotkey has no switch of its own:** it is registered only while a test the user started runs,
+  which counts as the user enabling it; it is unregistered when the test ends.
 - **AUMID (Experimental until E3 passes):** toasts of an unpackaged app need an AppUserModelID that a Start menu
   shortcut carries. The app sets `io.github.otxgng.app` (the bundle identifier) for its process; whether the Tauri NSIS
   installer gives its shortcut the same id was not verified here (no installer source or official doc checked
   offline), so manual check E3 decides, and Step 18's installer work adds the id to the shortcut if it is missing. If
   no toast can be shown, the tray tooltip still carries the message.
+
+## 2026-12-07 — D-v3-25: Step 14 review decisions
+- **Tray lock:** menu setters wait for the main thread, so `tray::refresh` clones the items out of the lock first
+  (the review found a freeze when a background thread and the HUD hotkey refreshed at once).
+- **Boost state follows the Core's answers:** `report.active` (a dry run is not a boost), the session's game is
+  remembered, a closing game clears the state only if the boost was for it, and a boosted process that exits
+  undetected is noticed from the process list (no handles). Tray Boost and automatic Game Mode follow the Dry run
+  switch, the profile's "close during play" apps and the keep-untouched list; End boost reopens what was closed. The
+  Home BOOST's per-boost choices (its own close list) stay on Home.
+- **Quit always possible:** if the Core can't end the boost, a second question offers to quit anyway (the Core still
+  reverts when the boosted game, or for a game-less boost this app, is gone, or when the service stops). One dialog at a
+  time, on top.
+- **Tray actions run in Rust:** Revert everything (Core and user-scope changes) and the restore hotkey work with the
+  window closed; the UI only reports what happened.
+- **Settings kept on disk for the tray:** the automation settings (`automation.json`) and the enabled hotkeys
+  (`hotkeys.json`) are saved in `%LOCALAPPDATA%\OTX.GNG` when the UI pushes them and loaded at start, so automatic
+  Game Mode, the Mini HUD and hotkeys work after an autostart into the tray. Local files only.
+- **Held messages wait to be seen:** after the session ends they show when the user next looks at the window, and
+  each one is also written to Recent activity when held. With the window closed to the tray there is no UI to queue
+  in; critical messages still go through Windows and the tooltip.
+- **Critical toasts never pop a banner while a game runs,** even before its window is in front.
+- **Mini HUD tray item** is greyed out unless the running game's profile allows the HUD.

@@ -169,6 +169,17 @@ const CHOICES: Partial<Record<keyof Settings, readonly string[]>> = {
   hudStyle: ["minimal", "neon"],
 };
 
+/** Persisted settings from an older version (v1 → v2 adds restoreShortcut; v2 → v3, Step 14:
+ *  hotkeys are off until turned on, and the old two-modifier restart default moves to three).
+ *  Missing keys fall back to defaults. */
+export function migrateSettings(persisted: unknown, version: number): Settings {
+  const p = { ...DEFAULT_SETTINGS, ...(persisted as Partial<Settings>) };
+  if (version < 3 && p.restartShortcut === OLD_RESTART) p.restartShortcut = DEFAULT_SETTINGS.restartShortcut;
+  return p;
+}
+
+const OLD_RESTART = "Shift+Ctrl+Q";
+
 export function sanitizeImport(raw: unknown): Partial<Settings> {
   if (!raw || typeof raw !== "object") return {};
   const out: Record<string, unknown> = {};
@@ -185,6 +196,8 @@ export function sanitizeImport(raw: unknown): Partial<Settings> {
       out[k] = v;
     }
   }
+  // A file exported before Step 14 carries the old two-modifier default.
+  if (out.restartShortcut === OLD_RESTART) out.restartShortcut = DEFAULT_SETTINGS.restartShortcut;
   return out as Partial<Settings>;
 }
 
@@ -213,13 +226,7 @@ export const useSettings = create<SettingsStore>()(
     {
       name: "otx-gng.settings",
       version: 3,
-      // v1 → v2 adds restoreShortcut; missing keys fall back to defaults. v2 → v3 (Step 14): hotkeys
-      // are off until turned on, and the old two-modifier restart default moves to three.
-      migrate: (persisted, version) => {
-        const p = { ...DEFAULT_SETTINGS, ...(persisted as Partial<Settings>) };
-        if (version < 3 && p.restartShortcut === "Shift+Ctrl+Q") p.restartShortcut = DEFAULT_SETTINGS.restartShortcut;
-        return p;
-      },
+      migrate: (persisted, version) => migrateSettings(persisted, version) as SettingsStore,
       storage: createJSONStorage(() => localStorage),
       partialize: (s) => {
         const { set: _s, reset: _r, importJson: _i, ...rest } = s;
@@ -237,5 +244,5 @@ export function exportSettings(): string {
   void _s;
   void _r;
   void _i;
-  return JSON.stringify({ app: "OTX.GNG", version: 1, settings: rest }, null, 2);
+  return JSON.stringify({ app: "OTX.GNG", version: 3, settings: rest }, null, 2);
 }

@@ -38,6 +38,7 @@ export function useGameWatcher(): void {
   const runningExe = useLive((s) => s.runningGame?.exe ?? null);
   const hudCorner = useSettings((s) => s.hudCorner);
   const hudStyle = useSettings((s) => s.hudStyle);
+  const dryRun = useSettings((s) => s.dryRun);
 
   // Push automation settings to Rust whenever they change.
   useEffect(() => {
@@ -53,9 +54,9 @@ export function useGameWatcher(): void {
     const defClose = closeListFor(DEFAULT_PROFILE);
     if (defClose.length) extras.default = { close: defClose, record: null, hud: false };
     const hud = { corner: hudCorner, style: hudStyle };
-    const config = { autoGameMode, profiles: map, userMarks, recordSessions, sessionsMax, sessionsMaxMb, extras, keep: keepUntouched, hud };
+    const config = { autoGameMode, profiles: map, userMarks, recordSessions, sessionsMax, sessionsMaxMb, extras, keep: keepUntouched, hud, dryRun };
     void invoke("set_automation", { config }).catch(() => undefined);
-  }, [autoGameMode, allow, profiles, userMarks, recordSessions, sessionsMax, sessionsMaxMb, keepUntouched, closeDuringPlay, pauseServices, pauseNetwork, hudCorner, hudStyle]);
+  }, [autoGameMode, allow, profiles, userMarks, recordSessions, sessionsMax, sessionsMaxMb, keepUntouched, closeDuringPlay, pauseServices, pauseNetwork, hudCorner, hudStyle, dryRun]);
 
   // Focus mode: tell the Core which game runs, so its rules (and launchers') are held back even
   // without a Boost session, and come back when it closes.

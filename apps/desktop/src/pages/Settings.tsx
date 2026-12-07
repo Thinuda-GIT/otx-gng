@@ -52,15 +52,20 @@ function ShortcutRow(p: {
   const combo = useSettings((s) => s[p.keyName]);
   const on = useSettings((s) => s[p.onKey]);
   const set = useSettings((s) => s.set);
+ // Another OTX.GNG hotkey with the same keys (Windows would refuse the second one).
+  const twin = useSettings((s) => {
+    const others = (["restartShortcut", "restoreShortcut", "hudShortcut", "benchShortcut"] as const).filter((k) => k !== p.keyName);
+    return on && others.some((k) => s[k] === combo);
+  });
   const taken = on && p.failures.includes(combo);
-  const hint = p.capturing === p.keyName ? t("settings.shortcutHint") : taken ? t("settings.shortcutTaken") : !on ? [p.hint, t("settings.shortcutOff")].filter(Boolean).join(" ") : p.hint;
+  const hint = p.capturing === p.keyName ? t("settings.shortcutHint") : twin ? t("settings.shortcutTwin") : taken ? t("settings.shortcutTaken") : !on ? [p.hint, t("settings.shortcutOff")].filter(Boolean).join(" ") : p.hint;
   return (
     <Row label={p.label} hint={hint} badge={taken ? <GlassBadge tone="warn">{t("settings.shortcutTakenBadge")}</GlassBadge> : undefined}>
       <div className="flex items-center gap-3">
         <GlassButton size="sm" icon={<Keyboard size={14} />} onClick={() => p.setCapturing(p.keyName)} aria-live="polite" disabled={!on}>
           {p.capturing === p.keyName ? "Press keys…" : combo}
         </GlassButton>
-        <GlassToggle label={`${p.label}: on`} checked={on} onChange={(v) => set(p.onKey, v)} />
+        <GlassToggle label={`${p.label}: register this hotkey`} checked={on} onChange={(v) => set(p.onKey, v)} />
       </div>
     </Row>
   );

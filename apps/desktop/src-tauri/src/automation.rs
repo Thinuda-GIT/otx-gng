@@ -42,6 +42,8 @@ pub struct AutoConfig {
     pub keep: Vec<String>,
     /// Mini HUD look (Step 13); whether it shows is per game (`GameExtras::hud`).
     pub hud: HudLook,
+    /// The UI's Dry run switch: automatic Game Mode and the tray Boost only simulate.
+    pub dry_run: bool,
 }
 
 #[derive(Clone, Copy, Default, serde::Deserialize)]
@@ -73,6 +75,7 @@ impl Default for AutoConfig {
             extras: HashMap::new(),
             keep: Vec::new(),
             hud: HudLook::default(),
+            dry_run: false,
         }
     }
 }
@@ -87,9 +90,38 @@ pub struct Running {
     pub reason: String,
 }
 
+/// The last settings the UI pushed, kept on disk so automation, the tray and the Mini HUD follow
+/// them after an autostart into the tray (no web view runs then).
+fn config_path() -> Option<std::path::PathBuf> {
+    let dir = std::path::PathBuf::from(std::env::var_os("LOCALAPPDATA")?).join("OTX.GNG");
+    std::fs::create_dir_all(&dir).ok()?;
+    Some(dir.join("automation.json"))
+}
+
+/// Loads the saved settings (at start); defaults when there are none or they don't parse.
+pub fn load_saved(state: &AppState) {
+    let saved = config_path()
+        .and_then(|p| std::fs::read(p).ok())
+        .and_then(|b| serde_json::from_slice::<AutoConfig>(&b).ok());
+    if let Some(c) = saved {
+        *state.automation.config.lock().unwrap_or_else(|p| p.into_inner()) = c;
+    }
+}
+
 #[tauri::command]
-pub fn set_automation(state: tauri::State<'_, AppState>, config: AutoConfig) {
-    *state.automation.config.lock().unwrap_or_else(|p| p.into_inner()) = config;
+pub fn set_automation(state: tauri::State<'_, AppState>, config: serde_json::Value) -> Result<(), String> {
+    let parsed: AutoConfig = serde_json::from_value(config.clone()).map_err(|e| e.to_string())?;
+    *state.automation.config.lock().unwrap_or_else(|p| p.into_inner()) = parsed;
+    if let Some(p) = config_path() {
+        let tmp = p.with_extension("json.tmp");
+        if std::fs::write(&tmp, config.to_string())
+            .and_then(|_| std::fs::rename(&tmp, &p))
+            .is_err()
+        {
+            tracing::warn!("couldn't save the automation settings");
+        }
+    }
+    Ok(())
 }
 
 #[tauri::command]
@@ -252,6 +284,7 @@ pub fn spawn(app: AppHandle) {
                 .collect();
             let cfg = st.automation.config.lock().unwrap_or_else(|p| p.into_inner()).clone();
             let prev = st.automation.current.lock().unwrap_or_else(|p| p.into_inner()).clone();
+            crate::tray::check_boost_game(&app);
             let now = detect(&library, &cfg.user_marks, prev.as_ref(), &st.automation.probed, &|t| {
                 probe_fps(&st, t)
             });
@@ -262,8 +295,8 @@ pub fn spawn(app: AppHandle) {
             if let Some(old) = prev {
                 crate::recorder::stop(&app);
                 // The Core's own watchdog reverts the session; just tell the UI.
+                crate::tray::game_closed(&app, old.process);
                 let _ = app.emit("game-closed", old);
-                crate::tray::set_boost(&app, false);
             }
             if let Some(g) = now {
                 let _ = app.emit("game-started", g.clone());
@@ -277,7 +310,7 @@ pub fn spawn(app: AppHandle) {
                         extras.close.clone(),
                         cfg.keep.clone(),
                         Some(g.exe.clone()),
-                        false,
+                        cfg.dry_run,
                     ));
                     for c in r.unwrap_or_default() {
                         tracing::info!(?c, "profile: close during play");
@@ -293,7 +326,7 @@ pub fn spawn(app: AppHandle) {
                     let r = tauri::async_runtime::block_on(st.core.call(Request::StartSession {
                         game: Some(g.process),
                         profile,
-                        dry_run: false,
+                        dry_run: cfg.dry_run,
                     }));
                     match r {
                         Ok(Response::Session(report)) => {
@@ -307,8 +340,9 @@ pub fn spawn(app: AppHandle) {
                                     s.detail.as_deref().map(|d| format!(" ({d})")).unwrap_or_default()
                                 ));
                             }
+                            let active = report.active;
                             let _ = app.emit("game-mode-started", (g.exe.clone(), report));
-                            crate::tray::set_boost(&app, true);
+                            crate::tray::set_boost(&app, active, Some(g.process));
                         }
                         Ok(_) => {}
                         Err(e) => {

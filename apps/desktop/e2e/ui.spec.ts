@@ -544,7 +544,7 @@ test("game-time etiquette: hotkeys are off until turned on (Step 14)", async ({ 
   await hud.scrollIntoViewIfNeeded();
   await expect(hud).toBeDisabled();
   await expect(page.getByText("Turn it on to register it with Windows", { exact: false }).first()).toBeVisible();
-  await page.getByRole("switch", { name: "Show/hide shortcut: on" }).click();
+  await page.getByRole("switch", { name: "Show/hide shortcut: register this hotkey" }).click();
   await expect(hud).toBeEnabled();
   await expect(page.getByRole("button", { name: "Shift+Ctrl+Alt+Q" })).toBeVisible();
   await expectAccessible(page, "hotkey switches");

@@ -43,8 +43,14 @@ interface UiStore {
   toasts: Toast[];
   /** Step 14: messages held while the user plays, shown when the session ends. */
   held: Omit<Toast, "id">[];
+  /** How many were held since the last flush (the list keeps only the newest). */
+  heldCount: number;
   gate: Gate;
   setGate: (g: Gate) => void;
+  /** Shows held messages once the gate is open and the user is looking at the window. */
+  flushHeld: () => void;
+  /** Whether the user is looking at OTX.GNG's window (replaceable in tests). */
+  isSeen: () => boolean;
   /** Hotkeys Windows refused (already used by another app), by accelerator. */
   shortcutFailures: string[];
   setShortcutFailures: (f: string[]) => void;
@@ -73,14 +79,20 @@ export const useUi = create<UiStore>()((set, get) => ({
   paletteOpen: false,
   toasts: [],
   held: [],
+  heldCount: 0,
   gate: OPEN_GATE,
+  isSeen: windowFocused,
   setGate: (gate) => {
-    const was = get().gate.queue;
     set({ gate });
-    if (!was || gate.queue) return;
-    const { shown, more } = flushHeld(get().held);
-    set({ held: [] });
-    if (more > 0) get().toast({ tone: "info", title: `${more + shown.length} messages while you played`, body: "The latest are below; all of them are in Recent activity." });
+    get().flushHeld();
+  },
+  flushHeld: () => {
+    const s = get();
+    if (s.gate.queue || s.held.length === 0 || !s.isSeen()) return;
+    const { shown } = flushHeld(s.held);
+    const more = s.heldCount - shown.length;
+    set({ held: [], heldCount: 0 });
+    if (more > 0) get().toast({ tone: "info", title: `${s.heldCount} messages while you played`, body: "The latest are below; all of them are in Recent activity." });
     shown.forEach((t) => get().toast(t));
   },
   shortcutFailures: [],
@@ -92,8 +104,9 @@ export const useUi = create<UiStore>()((set, get) => ({
   toggleSidebar: () => set((s) => ({ sidebarCollapsed: !s.sidebarCollapsed })),
   setPalette: (paletteOpen) => set({ paletteOpen }),
   toast: (t) => {
-    if (routeToast(get().gate, !!t.critical, windowFocused()) === "hold") {
-      set((s) => ({ held: [...s.held, t].slice(-HELD_MAX) }));
+    if (routeToast(get().gate, !!t.critical, get().isSeen()) === "hold") {
+      set((s) => ({ held: [...s.held, t].slice(-HELD_MAX), heldCount: s.heldCount + 1 }));
+      get().logActivity(t.title); // every held message stays in Recent activity
       return;
     }
     const id = ++seq;

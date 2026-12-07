@@ -43,8 +43,9 @@ pub struct AppState {
     pub recorder: recorder::Recorder,
     pub bench: bench::Bench,
     pub hud: hud::HudState,
-    /// A Boost session is active (started from the UI, the tray or automatic Game Mode).
-    pub boost_active: AtomicBool,
+    /// The Boost session as the Core last reported it (started from the UI, the tray or
+    /// automatic Game Mode).
+    pub boost: tray::Boost,
     tray: Mutex<Option<tray::Items>>,
     /// Unprivileged live monitor (no handles to other processes are opened).
     monitor: std::sync::Arc<Mutex<Option<otx_monitor::Monitor>>>,
@@ -265,10 +266,26 @@ fn set_close_to_tray(state: tauri::State<'_, AppState>, enabled: bool) {
     state.close_to_tray.store(enabled, Ordering::Relaxed);
 }
 
-/// Registers the global hotkeys. `bindings` maps an action id to an accelerator such as
-/// "Shift+Ctrl+Q". Returns the bindings that could not be registered (taken by another app).
+fn hotkeys_path() -> Option<std::path::PathBuf> {
+    let dir = std::path::PathBuf::from(std::env::var_os("LOCALAPPDATA")?).join("OTX.GNG");
+    std::fs::create_dir_all(&dir).ok()?;
+    Some(dir.join("hotkeys.json"))
+}
+
+/// Registers the global hotkeys the user turned on (Step 14; `RegisterHotKey` through the
+/// global-shortcut plugin). `bindings` maps an action id to an accelerator such as
+/// "Shift+Ctrl+Alt+Q". Returns the accelerators Windows refused (in use by another app, or not a
+/// valid combination). Kept on disk, so they work after an autostart into the tray.
 #[tauri::command]
-fn set_shortcuts(app: AppHandle, state: tauri::State<'_, AppState>, bindings: Vec<(String, String)>) -> Vec<String> {
+fn set_shortcuts(app: AppHandle, bindings: Vec<(String, String)>) -> Vec<String> {
+    if let Some(p) = hotkeys_path() {
+        let _ = std::fs::write(p, serde_json::to_vec(&bindings).unwrap_or_default());
+    }
+    register_shortcuts(&app, bindings)
+}
+
+fn register_shortcuts(app: &AppHandle, bindings: Vec<(String, String)>) -> Vec<String> {
+    let state = app.state::<AppState>();
     let gs = app.global_shortcut();
     let _ = gs.unregister_all();
     let mut registered = Vec::new();
@@ -283,7 +300,22 @@ fn set_shortcuts(app: AppHandle, state: tauri::State<'_, AppState>, bindings: Ve
     failed
 }
 
+/// The restore hotkey, handled here so it works with the window closed.
+fn restore_internet(app: AppHandle) {
+    std::thread::spawn(move || {
+        let Some(st) = app.try_state::<AppState>() else { return };
+        match tauri::async_runtime::block_on(st.core.call(Request::RestoreInternet)) {
+            Ok(_) => {
+                let _ = app.emit("internet-restored", ());
+            }
+            Err(e) => etiquette::critical(&app, "Normal internet couldn't be restored", &e.message),
+        }
+    });
+}
+
 pub fn run() {
+    // Before any window exists: toasts are attributed by this id (Step 14).
+    etiquette::set_app_id();
     tauri::Builder::default()
         // Must be first: a second launch focuses the running window instead of starting again.
         .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| show_main(app, false)))
@@ -307,8 +339,10 @@ pub fn run() {
                         .map(|(_, a)| a.clone());
                     if let Some(a) = action {
                         // Handled here, so it works while the window is closed to the tray.
-                        if a == "hudToggle" {
-                            hud::toggle(app);
+                        match a.as_str() {
+                            "hudToggle" => hud::toggle(app),
+                            "restoreInternet" => restore_internet(app.clone()),
+                            _ => {}
                         }
                         let _ = app.emit("shortcut", a);
                     }
@@ -394,8 +428,16 @@ pub fn run() {
             recorder::session_export
         ])
         .setup(|app| {
-            etiquette::set_app_id();
+            automation::load_saved(&app.state::<AppState>());
             tray::build(app)?;
+            let saved: Vec<(String, String)> = hotkeys_path()
+                .and_then(|p| std::fs::read(p).ok())
+                .and_then(|b| serde_json::from_slice(&b).ok())
+                .unwrap_or_default();
+            let refused = register_shortcuts(app.handle(), saved);
+            if !refused.is_empty() {
+                tracing::warn!(?refused, "hotkeys refused at start");
+            }
             // Started by autostart with --minimized: stay in the tray.
             let minimized = std::env::args().any(|a| a == "--minimized");
             if let Some(w) = app.get_webview_window("main") {

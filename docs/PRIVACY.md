@@ -5,7 +5,9 @@ OTX.GNG — Built and performed by Thinuda.
 - **No account, no ads, no telemetry.** There is no OTX.GNG server. The "share anonymous usage
   statistics" switch exists for the future, is off by default, and sends nothing in this version.
 - **Everything stays on your PC:** system facts, process lists, network counters, settings,
-  game profiles, relay tokens and the change journal.
+  game profiles, relay tokens and the change journal. The settings the tray needs after an autostart
+  (automation and enabled hotkeys) are kept in `%LOCALAPPDATA%\OTX.GNG`; notifications are shown by Windows
+  on this PC only.
 - **Network requests OTX.GNG makes, only when you start them:**
   - DNS Optimizer: DNS queries for random names under `example.com` to the resolvers you test.
   - Bufferbloat test: pings to your target; downloads ~25 MB from and uploads ~10 MB to

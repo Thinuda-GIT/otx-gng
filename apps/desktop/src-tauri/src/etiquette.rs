@@ -21,7 +21,8 @@ use windows::Win32::UI::Shell::{
 
 /// The app's AppUserModelID (the bundle identifier). Windows shows a desktop app's toast only when
 /// a Start menu shortcut carries the same id; that the installer's shortcut does is checked by
-/// manual check E3 (D-v3-24). Without it the toast fails and the tray tooltip still has the message.
+/// manual check E3 (D-v3-24). Without it Windows usually accepts the toast without an error but
+/// shows nothing, so the tray tooltip always carries the message too.
 pub const AUMID: &str = "io.github.otxgng.app";
 
 /// Windows' answer to "may I interrupt the user?" (SHQueryUserNotificationState).
@@ -30,7 +31,7 @@ pub const AUMID: &str = "io.github.otxgng.app";
 pub enum UserState {
     /// Screen saver running, the PC locked, or fast user switching.
     NotPresent,
-    /// A full-screen application, or a borderless one covering the screen.
+    /// A full-screen application is running (by Windows' own heuristics).
     Busy,
     /// A Direct3D game in exclusive full screen.
     D3dFullScreen,
@@ -122,7 +123,7 @@ pub fn game_in_front(app: &AppHandle) -> bool {
 /// A game runs (detected) or a boost is active.
 pub fn in_session(app: &AppHandle) -> bool {
     app.try_state::<AppState>().is_some_and(|st| {
-        st.boost_active.load(std::sync::atomic::Ordering::Acquire)
+        st.boost.active.load(std::sync::atomic::Ordering::Acquire)
             || st.automation.current.lock().unwrap_or_else(|p| p.into_inner()).is_some()
     })
 }
@@ -135,9 +136,12 @@ pub fn notify_gate(app: AppHandle) -> Gate {
 /// A message that can't wait: a quiet toast (never takes focus; only the notification centre
 /// while the user is busy) and the tray tooltip. The UI shows it too when its window is open.
 pub fn critical(app: &AppHandle, title: &str, body: &str) {
-    // A banner only when it can't cover a game or a full-screen app; otherwise straight to the
-    // notification centre.
-    let g = gate(user_state(), game_in_front(app), false);
+    // A banner only when no game runs and nothing full-screen is in front (a game that just
+    // started may not be in front yet); otherwise straight to the notification centre.
+    let playing = app
+        .try_state::<AppState>()
+        .is_some_and(|st| st.automation.current.lock().unwrap_or_else(|p| p.into_inner()).is_some());
+    let g = gate(user_state(), game_in_front(app), playing);
     if let Err(e) = toast(title, body, g.queue) {
         tracing::info!("toast not shown ({e}); tray tooltip only");
     }
@@ -145,6 +149,9 @@ pub fn critical(app: &AppHandle, title: &str, body: &str) {
 }
 
 fn xml_escape(s: &str) -> String {
+    // Characters XML 1.0 doesn't allow (control characters in an error text) would make the whole
+    // toast fail to load.
+    let s: String = s.chars().filter(|&c| matches!(c, '\t' | '\n' | '\r') || c >= ' ').collect();
     s.replace('&', "&amp;")
         .replace('<', "&lt;")
         .replace('>', "&gt;")
@@ -218,6 +225,9 @@ mod tests {
             assert!(!may_activate(false, s, false), "{s:?}");
         }
         assert!(may_activate(false, AcceptsNotifications, false));
+        assert!(may_activate(false, QuietTime, false));
+        assert!(may_activate(false, Unknown, false));
+        assert!(!may_activate(false, QuietTime, true));
     }
 
     #[test]
@@ -226,5 +236,6 @@ mod tests {
         assert!(x.contains("Boost &lt;ended&gt;"));
         assert!(x.contains("R&amp;D &quot;lab&quot;"));
         assert!(x.contains(r#"<audio silent="true"/>"#));
+        assert!(toast_xml("a\u{1b}b", "c\u{0}d").contains("<text>ab</text><text>cd</text>"));
     }
 }

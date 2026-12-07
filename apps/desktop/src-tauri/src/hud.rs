@@ -51,9 +51,17 @@ pub fn toggle(app: &AppHandle) {
     crate::tray::refresh(app);
 }
 
-/// Not hidden with the hotkey or the tray menu.
-pub fn shown(app: &AppHandle) -> bool {
-    app.try_state::<AppState>().is_some_and(|st| !st.hud.hidden.load(Ordering::Acquire))
+/// For the tray item: (a running game allows the HUD, not hidden with the hotkey or the tray).
+pub fn tray_state(app: &AppHandle) -> (bool, bool) {
+    let Some(st) = app.try_state::<AppState>() else {
+        return (false, false);
+    };
+    let allowed = {
+        let game = st.automation.current.lock().unwrap_or_else(|p| p.into_inner()).clone();
+        let cfg = st.automation.config.lock().unwrap_or_else(|p| p.into_inner());
+        game.is_some_and(|g| allowed_for(&cfg, &g.game_id))
+    };
+    (allowed, !st.hud.hidden.load(Ordering::Acquire))
 }
 
 fn allowed_for(cfg: &crate::automation::AutoConfig, game_id: &str) -> bool {
@@ -155,6 +163,7 @@ pub fn spawn(app: AppHandle) {
         let mut active: Option<Active> = None;
         let mut peeking = false;
         let mut last_game: Option<ProcessRef> = None;
+        let mut last_allowed = false;
         loop {
             std::thread::sleep(if active.is_some() { TICK } else { IDLE });
             let Some(st) = app.try_state::<AppState>() else { continue };
@@ -175,6 +184,10 @@ pub fn spawn(app: AppHandle) {
                 let cfg = st.automation.config.lock().unwrap_or_else(|p| p.into_inner());
                 (game.as_ref().is_some_and(|g| allowed_for(&cfg, &g.game_id)), cfg.hud)
             };
+            if allowed != last_allowed {
+                last_allowed = allowed; // the tray's Mini HUD item follows the profile's allow
+                crate::tray::refresh(&app);
+            }
             let wanted = game.filter(|_| allowed && !st.hud.hidden.load(Ordering::Acquire));
             let Some(g) = wanted else {
                 if peeking {

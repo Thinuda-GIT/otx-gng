@@ -385,9 +385,7 @@ pub async fn session_start(
 ) -> Result<SessionReport, String> {
     match state.core.call(Request::StartSession { game, profile, dry_run }).await {
         Ok(Response::Session(r)) => {
-            if !dry_run {
-                crate::tray::set_boost(&app, true);
-            }
+            crate::tray::set_boost(&app, r.active, game);
             Ok(r)
         }
         Ok(_) => Err("unexpected reply from the Core".into()),
@@ -402,7 +400,7 @@ pub async fn session_start(
 pub async fn session_end(app: tauri::AppHandle, state: tauri::State<'_, AppState>) -> Result<SessionReport, String> {
     match state.core.call(Request::EndSession).await {
         Ok(Response::Session(r)) => {
-            crate::tray::set_boost(&app, false);
+            crate::tray::set_boost(&app, false, None);
             Ok(r)
         }
         Ok(_) => Err("unexpected reply from the Core".into()),
