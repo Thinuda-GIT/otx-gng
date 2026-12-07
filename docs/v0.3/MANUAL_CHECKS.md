@@ -48,3 +48,10 @@ Record each run in `PROGRESS.md` with date, Windows build and result.
 | C2 | Deep scan | Run OTX.GNG with the Core installed, Deep scan | After ~60 s the Driver latency finding lists driver names and µs values; "Experimental" badge shown |
 | C3 | Repairs on a VM | In Windows Sandbox or a VM: `fsutil behavior set DisableDeleteNotify 1`, `netsh int tcp set global autotuninglevel=disabled`, Windows Update service Disabled, `bcdedit /set useplatformclock true`; scan, Fix all safe items, fix the platform clock on its own, then undo each from Home → What OTX.GNG changed | Each item turns OK after the fix and back to the broken value after undo; the platform-clock fix asks for a restart and made a restore point |
 | C4 | BitLocker guard | On a VM with BitLocker on the OS drive and `useplatformclock` set | The fix is refused with guidance; BCD unchanged |
+
+## PC Boost tweaks (Step 8.1)
+
+| # | Check | How | Expected |
+|---|---|---|---|
+| B1 | Windowed optimizations | Windows 11 VM: turn the tweak on, open Settings → Display → Graphics → Default graphics settings; then undo | The switch shows On and other options are unchanged; after undo it is back to its old state |
+| B2 | Delivery Optimization and active hours | VM: turn on the three tweaks, open Settings → Windows Update | "Managed by your organization" notes; active hours 8:00–2:00; after undo the notes are gone and the old values are back |

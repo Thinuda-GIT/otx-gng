@@ -159,3 +159,18 @@ Format: date · decision · why · alternatives considered.
   startup apps, which have their own factors.
 - **Deferred:** games on the integrated GPU and CPU throttling under load need sensors (Step 9); the bufferbloat
   finding uses the last Network Analyzer grade once it is stored (Step 11).
+
+## D-v3-13 — New PC Boost tweaks (Step 8.1)
+- **Documented keys only.** Microsoft documents Delivery Optimization and active hours only as policies
+  (`HKLM\SOFTWARE\Policies\Microsoft\Windows\DeliveryOptimization`: `DODownloadMode` 0 = HTTP only,
+  `DOPercentageMaxBackgroundBandwidth`; `...\WindowsUpdate`: `SetActiveHours`, `ActiveHoursStart`, `ActiveHoursEnd`).
+  The `S-1-5-20` and `WindowsUpdate\UX\Settings` values that Settings writes are undocumented, so OTX uses the
+  policies and each card says Settings will show "managed by your organization" until the tweak is undone.
+- **Active hours are fixed at 8 AM to 2 AM** (18 hours, the documented maximum), so update restarts can only happen
+  from 2 AM to 8 AM. Picking hours from the user's session history needs a validated parameter in the Core protocol;
+  it waits for Profiles 2.0 (Step 10).
+- **`DxPref` op:** changes one entry of `DirectXUserGlobalSettings`, keeps the others, and undoes only that entry
+  (removing it if it was absent). Entry names and values must be plain words or numbers, also when read from the
+  journal, so undo data can't add entries. PC Checkup's repair uses the same op.
+- **Session items stay in Boost:** power mode, services pause and close apps are greyed cards on System Tweaks that say
+  where they are set; they are not persistent switches.
