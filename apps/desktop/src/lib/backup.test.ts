@@ -38,3 +38,28 @@ describe("backups (Step 16)", () => {
     expect(checkEvidence({ ...result, headline: "x".repeat(301) })).toBeNull();
   });
 });
+
+describe("restore checks (Step 16 review)", () => {
+  it("settings: limits, fixed words, game marks and no prototype tricks", async () => {
+    const { sanitizeImport } = await import("../store/settings");
+    const out = sanitizeImport(JSON.parse('{"uiScale":0,"sessionsMax":50,"accent":"pink","windowSize":"1600x900","userMarks":{"game.exe":true,"../x":true,"a.exe":"yes"},"__proto__":{"dryRun":false},"closeDuringPlay":[{"exe":"discord.exe","force":true,"relaunch":false,"x":1},{"exe":1}]}'));
+    expect(out.uiScale).toBeUndefined();
+    expect(out.sessionsMax).toBe(50);
+    expect(out.accent).toBeUndefined();
+    expect(out.windowSize).toBe("1600x900");
+    expect(out.userMarks).toEqual({ "game.exe": true });
+    expect(out.closeDuringPlay).toEqual([{ exe: "discord.exe", force: true, relaunch: false }]);
+    expect(Object.getPrototypeOf(out)).toBe(Object.prototype);
+    expect((out as Record<string, unknown>).dryRun).toBeUndefined();
+  });
+
+  it("backups: names relays that can't come back and privacy switches they turn on", async () => {
+    const b = makeBackup({ relays: [{ id: "r", address: "relay.example.org:51888", token: "t" }], idlePing: true }, {}, {});
+    const r = await readBackup(JSON.stringify(b), allowAll);
+    expect(r.notes.some((n) => /relay/i.test(n))).toBe(true);
+    expect(r.notes.some((n) => n.includes("Live ping when no game runs"))).toBe(true);
+    const evil = JSON.stringify(b).replace('"evidence":{}', '"evidence":{"__proto__":' + JSON.stringify({ ...result, cardId: "__proto__" }) + "}");
+    const r2 = await readBackup(evil, allowAll);
+    expect(Object.keys(r2.evidence)).toEqual([]);
+  });
+});

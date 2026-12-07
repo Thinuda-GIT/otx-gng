@@ -180,7 +180,45 @@ const CHOICES: Partial<Record<keyof Settings, readonly string[]>> = {
   hudCorner: ["topLeft", "topRight", "bottomLeft", "bottomRight"],
   hudStyle: ["minimal", "neon"],
   language: ["en-US", "pseudo"],
+  windowSize: ["1280x720", "1440x810", "1600x900", "1920x1080"],
+  accuracy: ["low", "medium", "high"],
+  redirectionMethod: ["auto", "firewall-qos", "wireguard"],
+  glassQuality: ["auto", "full", "lite", "off"],
+  reduceTransparency: ["system", "on", "off"],
+  reduceMotion: ["system", "on", "off"],
+  accent: ["green", "cyan", "violet", "red", "amber"],
+  preferredPreset: ["onlyWhatWorks", "default", "high", "custom"],
+  updateChannel: ["stable", "beta"],
 };
+
+/** Numbers an imported file may set, with the same limits as the controls that set them. */
+const RANGES: Partial<Record<keyof Settings, [number, number]>> = {
+  uiScale: [1, 2],
+  sessionsMax: [5, 1000],
+  sessionsMaxMb: [20, 5000],
+  ramEveryHours: [1, 24],
+  sensorBridgePort: [1024, 65535],
+};
+
+const EXE = /^[a-z0-9][a-z0-9 ._()+-]{0,63}\.exe$/i;
+
+/** Values with their own shape: game marks are exe → true/false; close rules are checked here. */
+function special(k: string, v: unknown): unknown {
+  if (k === "userMarks") {
+    if (!v || typeof v !== "object" || Array.isArray(v)) return undefined;
+    const out: Record<string, boolean> = {};
+    for (const [exe, mark] of Object.entries(v).slice(0, 2000)) if (EXE.test(exe) && typeof mark === "boolean") out[exe.toLowerCase()] = mark;
+    return out;
+  }
+  if (k === "closeDuringPlay") {
+    if (!Array.isArray(v)) return undefined;
+    return v
+      .filter((r): r is { exe: string; force: boolean; relaunch: boolean } => !!r && typeof r === "object" && typeof r.exe === "string" && EXE.test(r.exe) && typeof r.force === "boolean" && typeof r.relaunch === "boolean")
+      .slice(0, 200)
+      .map((r) => ({ exe: r.exe, force: r.force, relaunch: r.relaunch }));
+  }
+  return null; // not special
+}
 
 /** Persisted settings from an older version (v1 → v2 adds restoreShortcut; v2 → v3, Step 14:
  *  hotkeys are off until turned on, and the old two-modifier restart default moves to three).
@@ -195,23 +233,31 @@ const OLD_RESTART = "Shift+Ctrl+Q";
 
 export function sanitizeImport(raw: unknown): Partial<Settings> {
   if (!raw || typeof raw !== "object") return {};
-  const out: Record<string, unknown> = {};
+  // No prototype: a key like "__proto__" can never re-parent the result.
+  const out: Record<string, unknown> = Object.create(null) as Record<string, unknown>;
   for (const [k, v] of Object.entries(raw as Record<string, unknown>)) {
-    if (!(k in DEFAULT_SETTINGS)) continue;
+    if (!Object.hasOwn(DEFAULT_SETTINGS, k)) continue;
+    const sp = special(k, v);
+    if (sp !== null) {
+      if (sp !== undefined) out[k] = sp;
+      continue;
+    }
     const choices = CHOICES[k as keyof Settings];
     if (choices && !(typeof v === "string" && choices.includes(v))) continue;
+    const range = RANGES[k as keyof Settings];
+    if (range && !(typeof v === "number" && Number.isFinite(v) && v >= range[0] && v <= range[1])) continue;
     const def = (DEFAULT_SETTINGS as unknown as Record<string, unknown>)[k];
     if (Array.isArray(def)) {
-      if (Array.isArray(v) && v.every((x) => typeof x === "string")) out[k] = v;
+      if (Array.isArray(v) && v.length <= 500 && v.every((x) => typeof x === "string" && x.length <= 260)) out[k] = v;
     } else if (def === null) {
-      if (v === null || typeof v === "string") out[k] = v;
-    } else if (typeof v === typeof def) {
+      if (v === null || (typeof v === "string" && v.length <= 260)) out[k] = v;
+    } else if (typeof v === typeof def && (typeof v !== "string" || v.length <= 260)) {
       out[k] = v;
     }
   }
   // A file exported before Step 14 carries the old two-modifier default.
   if (out.restartShortcut === OLD_RESTART) out.restartShortcut = DEFAULT_SETTINGS.restartShortcut;
-  return out as Partial<Settings>;
+  return { ...out } as Partial<Settings>;
 }
 
 export const useSettings = create<SettingsStore>()(

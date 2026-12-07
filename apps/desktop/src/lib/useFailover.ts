@@ -34,7 +34,7 @@ export function useFailover(): void {
         try {
           await backend.preferAdapter(to.id);
           useUi.getState().toast({ tone: "warn", title: tr("ui.lib_useFailover.switchedTo", { name: to.name }), body: tr("ui.lib_useFailover.stoppedReachingTheInternet", { v: current?.name ?? "The previous connection" }) });
-          useUi.getState().logActivity(`Failover to ${to.name}`);
+          useUi.getState().logActivity(tr("ui.lib_useFailover.failoverTo", { name: to.name }));
         } catch {
           /* the Multi Internet page shows the reason when opened */
         }

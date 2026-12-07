@@ -9,6 +9,14 @@ describe("diagnostics redaction (Step 16)", () => {
     expect(redact(String.raw`"C:\\Users\\alice\\Downloads"`, opts)).toBe(String.raw`"C:\\Users\\<user>\\Downloads"`);
     expect(redact("d:/users/Bob Smith/x", opts)).toBe("d:/users/<user>/x");
     expect(redact(String.raw`C:\Users\Public\Desktop`, opts)).toBe(String.raw`C:\Users\Public\Desktop`);
+    // Review fixes: a spaced name at the end, UNC paths, SIDs.
+    expect(redact(String.raw`path C:\Users\Joe Bloggs`, { ...opts, userName: "joe" })).toBe(String.raw`path C:\Users\<user>`);
+    expect(redact(String.raw`\\pc\c$\Users\alice\x`, opts)).toBe(String.raw`\\pc\c$\Users\<user>\x`);
+    expect(redact("user = S-1-5-21-1004336348-1177238915-682003330-1001 ok", opts)).toBe("user = <sid> ok");
+  });
+
+  it("removes an address at the end of a sentence", () => {
+    expect(redact("Connected to 8.8.4.4.", opts)).toBe("Connected to <public-ip>.");
   });
 
   it("replaces the user and PC names as whole words, any case", () => {

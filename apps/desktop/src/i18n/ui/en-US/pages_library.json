@@ -126,5 +126,6 @@
   "addedManually": "Added manually",
   "steam": "Steam",
   "gogGalaxy": "GOG Galaxy",
-  "eaApp": "EA app"
+  "eaApp": "EA app",
+  "playedFromLibrary": "Played {{name}} from Library"
 }

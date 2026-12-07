@@ -23,16 +23,16 @@ export async function cleanRamAuto(trigger: "boost" | "status" | "schedule") {
   const st = await backend.getRamStatus();
   const methods = autoRamMethods(st.status);
   if (methods.length === 0) {
-    ui().logActivity(`RAM cleanup skipped (${trigger}): memory is healthy`);
+    ui().logActivity(tr("ui.lib_actions.ramCleanupSkippedMemoryIs", { trigger: trigger }));
     return null;
   }
   const r = await backend.cleanRam(methods, trigger);
   ui().toast({
     tone: r.freedMB > 0 ? "ok" : "info",
     title: r.freedMB > 0 ? tr("ui.lib_actions.mbMoreMemoryAvailable", { freedMB: r.freedMB }) : tr("ui.lib_actions.noMeasurableChange"),
-    body: tr("ui.lib_actions.availableGbGbMeasuredBefore", { v: (r.availableBeforeMB / 1024).toFixed(1), v2: (r.availableAfterMB / 1024).toFixed(1) }),
+    body: tr("ui.lib_actions.availableGbGbMeasuredBefore", { beforeGb: (r.availableBeforeMB / 1024).toFixed(1), afterGb: (r.availableAfterMB / 1024).toFixed(1) }),
   });
-  ui().logActivity(`RAM cleaned (${trigger}): ${r.freedMB} MB`);
+  ui().logActivity(tr("ui.lib_actions.ramCleanedMb", { trigger: trigger, freedMB: r.freedMB }));
   return r;
 }
 
@@ -44,17 +44,17 @@ export function openRamCleaner() {
 export async function restoreInternet() {
   await backend.restoreInternet();
   ui().toast({ tone: "ok", title: tr("ui.lib_actions.normalInternetRestored"), body: tr("ui.lib_actions.allOtxGngFirewallRules") });
-  ui().logActivity("Restored normal internet");
+  ui().logActivity(tr("ui.lib_actions.restoredNormalInternet"));
 }
 
 export async function revertEverything() {
   await backend.revertAll();
   ui().toast({ tone: "ok", title: tr("ui.lib_actions.everythingReverted"), body: tr("ui.lib_actions.allOtxGngChangesWere") });
-  ui().logActivity("Reverted everything to the snapshot");
+  ui().logActivity(tr("ui.lib_actions.revertedEverythingToTheSnapshot"));
 }
 
 export async function setFocus(on: boolean) {
   await backend.setFocusMode(on);
   ui().toast({ tone: on ? "ok" : "info", title: on ? tr("ui.lib_actions.focusModeOn") : tr("ui.lib_actions.focusModeOff") });
-  ui().logActivity(on ? "Focus mode on" : "Focus mode off");
+  ui().logActivity(on ? tr("ui.lib_actions.focusModeOn") : tr("ui.lib_actions.focusModeOff"));
 }

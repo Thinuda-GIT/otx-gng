@@ -106,5 +106,6 @@
   "sessionsB": "Sessions B",
   "baselineNoBoost": "Baseline (no Boost)",
   "boostedGameModeOn": "Boosted (Game Mode on)",
-  "recordedSessions": "Recorded sessions"
+  "recordedSessions": "Recorded sessions",
+  "theGameIsnTRunning": "The game isn't running, and the Boost session needs it."
 }

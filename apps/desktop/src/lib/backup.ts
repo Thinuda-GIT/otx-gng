@@ -1,6 +1,8 @@
 /** Backups (Step 16): settings, game profiles and Benchmark Lab evidence in one file. Every part
  *  is checked on the way in, the same way as a single profile or settings import; relay tokens are
  *  never written to a backup. */
+import { NETWORK_REQUESTS } from "./privacy";
+import "../i18n/ui/pages_settings_privacyPanel";
 import { tr } from "../i18n";
 import "../i18n/ui/lib_backup";
 import type { GameProfile } from "../backend/types";
@@ -58,6 +60,8 @@ export interface RestoredBackup {
   notes: string[];
 }
 
+const UNSAFE_KEYS = new Set(["__proto__", "constructor", "prototype"]);
+
 /** Reads a backup file. Throws with a plain message when it isn't one. */
 export async function readBackup(text: string, vet: (exes: string[]) => Promise<(string | null)[]>): Promise<RestoredBackup> {
   let raw: unknown;
@@ -69,9 +73,10 @@ export async function readBackup(text: string, vet: (exes: string[]) => Promise<
   const b = raw as Partial<Backup> | null;
   if (!b || b.format !== BACKUP_FORMAT || b.version !== 1) throw new Error(tr("ui.lib_backup.thisIsnTAnOtx"));
   const notes: string[] = [];
-  const profiles: Record<string, GameProfile> = {};
+  // Maps without a prototype, and the names that could reach one are refused outright.
+  const profiles = Object.create(null) as Record<string, GameProfile>;
   for (const [id, p] of Object.entries(b.profiles ?? {})) {
-    if (!/^[a-z0-9._:-]{1,80}$/i.test(id)) {
+    if (!/^[a-z0-9._:-]{1,80}$/i.test(id) || UNSAFE_KEYS.has(id)) {
       notes.push(tr("ui.lib_backup.skippedAProfileWithAn"));
       continue;
     }
@@ -83,13 +88,18 @@ export async function readBackup(text: string, vet: (exes: string[]) => Promise<
       notes.push(`${id}: ${String((e as Error).message ?? e)}`);
     }
   }
-  const evidence: Record<string, CardResult> = {};
+  const evidence = Object.create(null) as Record<string, CardResult>;
   let dropped = 0;
   for (const v of Object.values(b.evidence ?? {})) {
     const r = checkEvidence(v);
-    if (r) evidence[r.cardId] = r;
+    if (r && !UNSAFE_KEYS.has(r.cardId)) evidence[r.cardId] = r;
     else dropped++;
   }
   if (dropped) notes.push(tr("ui.lib_backup.testResultSWereNot", { dropped: dropped }));
-  return { settings: b.settings && typeof b.settings === "object" ? (b.settings as Record<string, unknown>) : {}, profiles, evidence, notes };
+  const settings = b.settings && typeof b.settings === "object" && !Array.isArray(b.settings) ? (b.settings as Record<string, unknown>) : {};
+  // Relays travel without their tokens, so they can't be restored; say so instead of dropping them quietly.
+  if (Array.isArray(settings.relays) && settings.relays.length > 0) notes.push(tr("ui.lib_backup.relaysNotRestored", { count: settings.relays.length }));
+  // Optional network requests the backup would turn on are named, never switched on silently.
+  for (const r of NETWORK_REQUESTS) if (r.setting && settings[r.setting] === true) notes.push(tr("ui.lib_backup.turnsOn", { name: tr(`ui.pages_settings_privacyPanel.${r.id}`) }));
+  return { settings, profiles: { ...profiles }, evidence: { ...evidence }, notes };
 }

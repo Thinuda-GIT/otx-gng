@@ -86,13 +86,13 @@ export function routerGuide(
   const up = sqmLimit(r.upMbps);
   const limits =
     down && up
-      ? `Set the download limit to about ${down} Mbps and the upload limit to about ${up} Mbps (about 90% of what this test measured).`
-      : "Set the download and upload limits to about 90% of your measured speeds (a full speed test gives better numbers than this short test).";
+      ? tr("ui.lib_bufferbloat.setLimitsTo", { down, up })
+      : tr("ui.lib_bufferbloat.setLimitsToAbout90");
   return [
-    "Open your router's admin page: usually http://192.168.0.1 or http://192.168.1.1, or the address on the label under the router. Some routers are managed from the provider's app instead.",
-    'Look for "SQM", "Smart Queue Management", "Smart QoS", "Adaptive QoS", "fq_codel" or "CAKE" (often under QoS, Traffic control or Advanced). Turn it on. Not every router has it; if yours doesn\'t, a router that does, or your provider, is the fix.',
+    tr("ui.lib_bufferbloat.openYourRouterSAdmin"),
+    tr("ui.lib_bufferbloat.lookForSqmSmartQueue"),
     limits,
-    "Save, then run this test again. If the grade improved but your speed dropped a lot, raise the limits in small steps (about 5%). If the grade is still poor, lower them a little.",
+    tr("ui.lib_bufferbloat.saveThenRunThisTest"),
   ];
 }
 

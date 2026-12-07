@@ -1,7 +1,5 @@
 import { tr } from "../../i18n";
 import "../../i18n/ui/pages_settings_privacyPanel";
-import { useEffect } from "react";
-import { backend } from "../../backend";
 import { Panel } from "../../components/ui";
 import { GlassBadge, GlassToggle } from "../../design-system";
 import { NETWORK_REQUESTS } from "../../lib/privacy";
@@ -10,8 +8,7 @@ import { useSettings } from "../../store/settings";
 /** Settings → Privacy (Step 16): every request, who gets it, when, and its switch if optional. */
 export function PrivacyPanel() {
   const s = useSettings();
-  const crash = s.crashReports;
-  useEffect(() => void backend.setCrashReports(crash).catch(() => undefined), [crash]);
+  // App.tsx sends the crash-report switch to Rust at start and on every change.
   return (
     <Panel title={tr("ui.pages_settings_privacyPanel.title")} help={tr("ui.pages_settings_privacyPanel.help")}>
       <p className="mb-3 text-[13px] text-t2">{tr("ui.pages_settings_privacyPanel.noTelemetry")}</p>

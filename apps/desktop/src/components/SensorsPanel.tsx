@@ -10,7 +10,7 @@ import { Panel } from "./ui";
 import { GlassToggle } from "../design-system";
 import { useSettings } from "../store/settings";
 
-const NR = "Not reported by your GPU driver";
+const NR = tr("ui.components_sensorsPanel.notReportedByYourGpu");
 const n0 = (v: number) => Math.round(v).toLocaleString();
 
 function Row({ label, value, hint }: { label: string; value: string | null; hint?: string }) {
@@ -80,22 +80,22 @@ export function SensorsPanel({ active }: { active: boolean }) {
             <dl className="divide-y divide-white/[0.06] text-[13px]">
               <Row
                 label={tr("ui.components_sensorsPanel.clockEffective")}
-                value={cpu?.effectiveMhz == null ? "Not available on this PC" : `${n0(cpu.effectiveMhz)} MHz${cpu.baseMhz ? ` (base ${n0(cpu.baseMhz)})` : ""}`}
+                value={cpu?.effectiveMhz == null ? tr("ui.components_sensorsPanel.notAvailableOnThisPc") : (cpu.baseMhz ? tr("ui.components_sensorsPanel.mhzWithBase", { mhz: n0(cpu.effectiveMhz), base: n0(cpu.baseMhz) }) : tr("ui.components_sensorsPanel.mhz", { mhz: n0(cpu.effectiveMhz) }))}
               />
-              <Row label={tr("ui.components_sensorsPanel.cores")} value={cores.length ? `${n0(Math.min(...cores))}–${n0(Math.max(...cores))} MHz across ${cores.length}` : "Not available on this PC"} />
+              <Row label={tr("ui.components_sensorsPanel.cores")} value={cores.length ? tr("ui.components_sensorsPanel.coreRange", { low: n0(Math.min(...cores)), high: n0(Math.max(...cores)), count: cores.length }) : tr("ui.components_sensorsPanel.notAvailableOnThisPc")} />
               <Row
                 label={tr("ui.components_sensorsPanel.throttling")}
-                value={limit == null ? "Not available on this PC" : limit < 99.5 ? `Held to ${limit.toFixed(0)} % (power, heat or platform limit)` : "None right now"}
+                value={limit == null ? tr("ui.components_sensorsPanel.notAvailableOnThisPc") : limit < 99.5 ? tr("ui.components_sensorsPanel.heldToPowerHeatOr", { pct: limit.toFixed(0) }) : tr("ui.components_sensorsPanel.noneRightNow")}
               />
               {s.bridge ? (
                 <>
-                  <Row label={tr("ui.components_sensorsPanel.temperature")} value={s.bridge.cpuTemperatureC == null ? "Not reported" : `${s.bridge.cpuTemperatureC.toFixed(0)} °C (from ${s.bridge.source})`} />
-                  {s.bridge.cpuPackagePowerW != null && <Row label={tr("ui.components_sensorsPanel.packagePower")} value={`${s.bridge.cpuPackagePowerW.toFixed(0)} W (from ${s.bridge.source})`} />}
+                  <Row label={tr("ui.components_sensorsPanel.temperature")} value={s.bridge.cpuTemperatureC == null ? tr("ui.components_sensorsPanel.notReported") : tr("ui.components_sensorsPanel.tempFrom", { celsius: s.bridge.cpuTemperatureC.toFixed(0), source: s.bridge.source })} />
+                  {s.bridge.cpuPackagePowerW != null && <Row label={tr("ui.components_sensorsPanel.packagePower")} value={tr("ui.components_sensorsPanel.wattsFrom", { watts: s.bridge.cpuPackagePowerW.toFixed(0), source: s.bridge.source })} />}
                 </>
               ) : (
                 <Row
                   label={tr("ui.components_sensorsPanel.temperature")}
-                  value="Needs a sensor tool"
+                  value={tr("ui.components_sensorsPanel.needsASensorTool")}
                   hint={tr("ui.components_sensorsPanel.readingCpuTemperatureNeedsA")}
                 />
               )}

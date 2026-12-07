@@ -14,5 +14,6 @@
   "fromYourLastPcCheckup": "From your last PC Checkup. Power plan and startup apps are scored above, so they don't count twice.",
   "memoryValue": "{{available}}% available, commit {{commit}}%",
   "startupValue": "{{count}} apps start with Windows",
-  "cpuTimeUsedByApps": "CPU time used by apps other than your game competes for cores and can lower 1% lows."
+  "cpuTimeUsedByApps": "CPU time used by apps other than your game competes for cores and can lower 1% lows.",
+  "powerSaverCapsCpuClocks": "Power saver caps CPU clocks. Balanced is fine on most desktops; High performance helps some laptops when plugged in."
 }

@@ -87,12 +87,12 @@ export function useDesktopIntegration(): void {
       onDesktopEvent("reverted-all", () => {
         useLive.getState().setBoostSince(null);
         useUi.getState().toast({ tone: "ok", title: tr("ui.lib_useDesktopIntegration.everythingReverted"), body: tr("ui.lib_useDesktopIntegration.allOtxGngChangesWere") });
-        useUi.getState().logActivity("Reverted everything to the snapshot (tray)");
+        useUi.getState().logActivity(tr("ui.lib_useDesktopIntegration.revertedEverythingToTheSnapshot"));
       }),
       onDesktopEvent<string>("reverted-all-failed", (msg) => useUi.getState().toast({ tone: "error", title: tr("ui.lib_useDesktopIntegration.revertEverythingDidnTFinish"), body: msg, critical: true })),
       onDesktopEvent("internet-restored", () => {
         useUi.getState().toast({ tone: "ok", title: tr("ui.lib_useDesktopIntegration.normalInternetRestored"), body: tr("ui.lib_useDesktopIntegration.everyOtxGngFirewallRule") });
-        useUi.getState().logActivity("Restored normal internet (hotkey)");
+        useUi.getState().logActivity(tr("ui.lib_useDesktopIntegration.restoredNormalInternetHotkey"));
       }),
       // The Mini HUD hotkey is handled in Rust (it works with the window closed); this only says
       // why nothing appeared.

@@ -111,7 +111,7 @@ export function Home() {
       setBoostSince(Date.now());
       setNow(Date.now());
       toast({ tone: "ok", title: g ? tr("ui.pages_home.boostActiveFor", { name: g.name }) : tr("ui.pages_home.tuneUpActive"), body: tr("ui.pages_home.everythingRevertsWhenTheSession") });
-      logActivity(g ? `Boost applied for ${g.name}` : "Quick tune-up");
+      logActivity(g ? tr("ui.pages_home.boostAppliedFor", { name: g.name }) : tr("ui.pages_home.quickTuneUp"));
     } catch (e) {
       fire("failed");
       toast({ tone: "error", title: tr("ui.pages_home.boostCouldNotStart"), body: String(e) });
@@ -122,7 +122,7 @@ export function Home() {
     fire("end");
     try {
       await backend.endBoost();
-      logActivity("Boost ended: session changes reverted");
+      logActivity(tr("ui.pages_home.boostEndedSessionChangesReverted"));
     } finally {
       setBoostSince(null);
       fire("reverted");
@@ -326,7 +326,7 @@ export function Home() {
               )}
               <div className="grid grid-cols-2 gap-4">
                 <div className="glass glass--clear p-3" style={{ ["--radius" as string]: "16px" }}>
-                  <Stat label={tr("ui.pages_home.fpsAvg")} value={latest.fps ? latest.fps.avg.toFixed(0) : "Capture off"} sub={tr("ui.pages_home.benchmarkCapture")} />
+                  <Stat label={tr("ui.pages_home.fpsAvg")} value={latest.fps ? latest.fps.avg.toFixed(0) : tr("ui.pages_home.captureOff")} sub={tr("ui.pages_home.benchmarkCapture")} />
                   <Sparkline values={history.map((m) => m.fps?.avg ?? 0)} color="var(--rgb-green)" />
                 </div>
                 <div className="glass glass--clear p-3" style={{ ["--radius" as string]: "16px" }}>
@@ -414,7 +414,7 @@ export function Home() {
                             onClick={() =>
                               void backend.revertChange(c.id).then(() => {
                                 refreshChanges();
-                                logActivity(`Reverted: ${c.title}`);
+                                logActivity(tr("ui.pages_home.reverted", { title: c.title }));
                               })
                             }
                           >
@@ -568,7 +568,7 @@ function CheckupCard() {
       ) : (
         <div className="flex flex-wrap items-center gap-x-8 gap-y-3">
           <div>
-            <div className="font-medium text-t1">{toFix === 0 ? tr("ui.pages_home.nothingToFix") : tr("ui.pages_home.itemToLookAt", { toFix: toFix, toFix1s: toFix === 1 ? "" : "s" })}</div>
+            <div className="font-medium text-t1">{toFix === 0 ? tr("ui.pages_home.nothingToFix") : tr("ui.pages_home.itemToLookAt", { count: toFix })}</div>
             <div className="text-[13px] text-t2">{tr("ui.pages_home.scanned")}{" "}{timeAgo(last.finishedUnix * 1000)}</div>
           </div>
           <Stat label={tr("ui.pages_home.problems")} value={String(counts.problems)} />
@@ -605,7 +605,7 @@ function LastSession() {
           <div className="text-[13px] text-t2">{sessionLabel(last)}</div>
         </div>
         <Stat label={tr("ui.pages_home.averageFps")} value={last.avgFps === null ? "-" : last.avgFps.toFixed(0)} />
-        <Stat label={tr("ui.pages_home.n1Low")} value={last.low1Fps === null ? "Not enough frames" : last.low1Fps.toFixed(0)} />
+        <Stat label={tr("ui.pages_home.n1Low")} value={last.low1Fps === null ? tr("ui.pages_home.notEnoughFrames") : last.low1Fps.toFixed(0)} />
         <Stat label={tr("ui.pages_home.stutters")} value={String(last.stutters)} />
         <Stat label={tr("ui.pages_home.ping")} value={last.pingMedianMs === null ? "-" : formatMs(last.pingMedianMs)} />
       </div>

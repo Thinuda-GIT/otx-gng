@@ -75,7 +75,7 @@ export function useGameWatcher(): void {
     const offs = [
       onDesktopEvent<RunningGame>("game-started", (g) => {
         if (!sameGame(useLive.getState().runningGame, g)) useLive.getState().setRunningGame(g);
-        ui().logActivity(`${g.exe} started`);
+        ui().logActivity(tr("ui.lib_useGameWatcher.started", { exe: g.exe }));
       }),
       onDesktopEvent<RunningGame>("game-closed", (g) => {
         useLive.getState().setRunningGame(null);
@@ -84,7 +84,7 @@ export function useGameWatcher(): void {
           void backend.setFocusMode(false).catch(() => undefined);
         }
         ui().toast({ tone: "info", title: tr("ui.lib_useGameWatcher.closed", { exe: g.exe }), body: tr("ui.lib_useGameWatcher.gameModeChangesWereReverted") });
-        ui().logActivity(`${g.exe} closed: session reverted`);
+        ui().logActivity(tr("ui.lib_useGameWatcher.closedSessionReverted", { exe: g.exe }));
       }),
       onDesktopEvent<[string, SessionReport]>("game-mode-started", ([exe, r]) => {
         useLive.getState().setBoostSince(Date.now());
@@ -104,7 +104,7 @@ export function useGameWatcher(): void {
       }),
       onDesktopEvent<MatchSummary>("session-recorded", (m) => {
         ui().toast({ tone: "info", title: tr("ui.lib_useGameWatcher.sessionSaved", { name: m.name }), body: m.avgFps !== null ? tr("ui.lib_useGameWatcher.fpsAverageStuttersOpenSessions", { avgFps: Math.round(m.avgFps), stutters: m.stutters }) : tr("ui.lib_useGameWatcher.openSessionsForTheReport") });
-        ui().logActivity(`${m.name} session saved`);
+        ui().logActivity(tr("ui.lib_useGameWatcher.sessionSaved2", { name: m.name }));
         useLive.getState().bumpSessions();
       }),
       onDesktopEvent<[string, string]>("game-mode-failed", ([exe, msg]) => ui().toast({ tone: "error", title: tr("ui.lib_useGameWatcher.gameModeCouldNotStart", { exe: exe }), body: msg, critical: true })),

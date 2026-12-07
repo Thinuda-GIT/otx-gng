@@ -30,7 +30,7 @@ export function DiagnosticsPanel() {
       ]);
       const settings = (JSON.parse(exportSettings()) as { settings: unknown }).settings;
       const activity = useUi.getState().activity.map((a) => `${new Date(a.at).toISOString()} ${a.text}`);
-      if (ctx.lastCrash) activity.push("", "Last crash report:", ctx.lastCrash);
+      if (ctx.lastCrash) activity.push("", tr("ui.pages_settings_diagnosticsPanel.lastCrash"), ctx.lastCrash);
       setInputs({
         user: ctx.userName,
         pc: ctx.computerName,
@@ -60,9 +60,15 @@ export function DiagnosticsPanel() {
 
   const save = async () => {
     if (!inputs) return;
+    // A fixed ASCII file name (the Rust side accepts only plain names).
     const name = `OTX.GNG diagnostics ${inputs.i.createdAt.toISOString().slice(0, 10)}.zip`;
+    const bytes = zip(files, inputs.i.createdAt);
+    if (bytes.length > 32 * 1024 * 1024) {
+      toast({ tone: "error", title: tr("ui.pages_settings_diagnosticsPanel.failed"), body: tr("ui.pages_settings_diagnosticsPanel.tooLarge") });
+      return;
+    }
     try {
-      const where = await backend.saveDiagnostics(name, zip(files, inputs.i.createdAt));
+      const where = await backend.saveDiagnostics(name, bytes);
       toast({ tone: "ok", title: tr("ui.pages_settings_diagnosticsPanel.saved"), body: where });
       setInputs(null);
     } catch (e) {
@@ -85,11 +91,11 @@ export function DiagnosticsPanel() {
         <ul className="max-h-[50vh] space-y-1 overflow-auto" aria-label={tr("ui.pages_settings_diagnosticsPanel.files")}>
           {files.map((f) => (
             <li key={f.name}>
-              <button type="button" className="num w-full text-left text-[13px] text-t1 hover:text-accent" aria-expanded={open === f.name} onClick={() => setOpen(open === f.name ? null : f.name)}>
+              <button type="button" id={`diag-${f.name}`} className="num w-full text-left text-[13px] text-t1 hover:text-accent" aria-expanded={open === f.name} onClick={() => setOpen(open === f.name ? null : f.name)}>
                 {f.name} <span className="text-t2">({new TextEncoder().encode(f.text).length.toLocaleString()} B)</span>
               </button>
               {open === f.name && (
-                <pre className="num mt-1 max-h-64 overflow-auto whitespace-pre-wrap rounded-md bg-black/30 p-2 text-[11px] text-t2" tabIndex={0} aria-label={f.name}>
+                <pre className="num mt-1 max-h-64 overflow-auto whitespace-pre-wrap rounded-md bg-black/30 p-2 text-[11px] text-t2" tabIndex={0} aria-labelledby={`diag-${f.name}`}>
                   {f.text}
                 </pre>
               )}

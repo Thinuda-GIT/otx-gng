@@ -474,3 +474,27 @@ Format: date · decision · why · alternatives considered.
   import (no Realtime priority, no HUD turned on, no protected processes, known result fields only).
 - **Budget follow-up:** after moving lib/store strings, the startup chunk is 625 KB raw / 206 KB gzip; budgets 632 KB /
   208 KB, all JS 1,150 KB.
+
+## 2026-12-08 — D-v3-29: Step 16 independent review (2.10)
+No blockers; 9 should-fix findings and 3 nits, all fixed:
+- **Crash-report switch holds from the start:** stored as a marker file read before the panic hook is installed; the
+  UI also sends it at start (App.tsx). The last crash goes into an export only while the switch is on. File names
+  carry nanoseconds; Rust-side redaction covers `/`, the doubled `\` of Debug output, UNC paths and the user name.
+- **Privacy list completed:** session-recording ping (with the window hidden too), the provider-router search
+  (short-TTL echoes toward 1.1.1.1 that stop at routers on the way), the Startup tab's Bing search, and an honest
+  "Update check: nothing is sent in this build". PRIVACY.md matches.
+- **Diagnostics:** "saved to your Downloads folder" (no picker in 0.3), never over an older export, 32 MB checked
+  before sending; redaction adds SIDs, UNC/driveless profile paths, spaced names at the end of a text and addresses
+  followed by a full stop. The Core's `GetLogTail` reads at most the last 512 KB, caps lines at 2,000 characters and
+  the reply at 256 KB, so a huge log can't drop the pipe connection.
+- **Translations:** the extractor now scans `backend/` (mock data excluded as data), `value=` sentences, `heldBack`,
+  `logActivity(…)`, sentence constants, `new Error` in pages and arrays returned from helpers; plurals use i18next
+  `_one`/`_other`; English fragments inside placeholders became whole sentences; the cited `{{v}}` placeholders got
+  names. Remaining `{{v}}`-style names are noted for translators in TRANSLATING.md.
+- **Restore checks:** fixed words for every choice setting, ranges matching the controls (UI scale 1–2, sessions
+  5–1,000, …), game marks and close rules checked field by field, prototype-free maps, notes for relays that can't
+  come back and for privacy switches a backup turns on.
+- **Modal focus** no longer jumps when state changes inside a dialog (`onClose` kept in a ref).
+- **Pseudo-locale** offered only in development builds; the diagnostics `<pre>` is labelled by its file button.
+- Budgets unchanged: startup chunk 630.7 KB raw / 207.7 KB gzip (limits 632 / 208).
+

@@ -1,6 +1,8 @@
 /** TauriBackend (Phase 2): system facts and Core status are REAL; everything else still comes
  *  from the mock until its phase lands. Each method moves from MockBackend to a real Tauri
  *  command as phases complete, so the UI never changes shape. */
+import { tr } from "../i18n";
+import "../i18n/ui/backend_tauri";
 import { invoke } from "@tauri-apps/api/core";
 import { MockBackend } from "./mock";
 import type { StartupItem } from "./generated/StartupItem";
@@ -213,7 +215,7 @@ export class TauriBackend extends MockBackend {
         errors.push(String(e));
       }
     }
-    if (changes.length === 0) throw new Error(errors[0] ?? "Nothing was changed.");
+    if (changes.length === 0) throw new Error(errors[0] ?? tr("ui.backend_tauri.nothingWasChanged"));
     if (errors.length) changes.push(`${errors.length} process(es) skipped: ${errors[0]}`);
     return { dryRun, changes, changeId: null };
   }
@@ -348,9 +350,9 @@ export class TauriBackend extends MockBackend {
 
   override async applyDns(serverId: string): Promise<void> {
     const s = (await this.getDnsServers()).find((x) => x.id === serverId);
-    if (!s) throw new Error("Unknown DNS server");
+    if (!s) throw new Error(tr("ui.backend_tauri.unknownDnsServer"));
     const r = await invoke<ActionResult>("dns_set", { servers: [...s.v4, ...s.v6], dryRun: useSettings.getState().dryRun });
-    if (r.dryRun) throw new Error(`Dry run: ${r.changes.join("; ")}`);
+    if (r.dryRun) throw new Error(tr("ui.backend_tauri.dryRun", { changes: r.changes.join("; ") }));
   }
 
   override async resetDns(): Promise<void> {
@@ -611,30 +613,30 @@ export class TauriBackend extends MockBackend {
     const sys = useLive.getState().system?.info;
     const vpn = await invoke<string | null>("net_vpn").catch(() => null);
     if (vpn) {
-      out.push({ id: "vpn", title: `${vpn} is carrying all your traffic`, detail: `Every route, ping and DNS result reflects ${vpn}, not your ISP directly. To compare, pause it and run the Quality Test again.`, severity: "warn", evidence: "documented" });
+      out.push({ id: "vpn", title: tr("ui.backend_tauri.isCarryingAllYourTraffic", { vpn: vpn }), detail: tr("ui.backend_tauri.everyRoutePingAndDns", { vpn: vpn }), severity: "warn", evidence: "documented" });
     }
     const kind = sys?.network?.kind;
-    if (kind === "wifi") out.push({ id: "link", title: "You are on Wi-Fi", detail: "Wi-Fi adds jitter compared with a cable. Use Ethernet for ranked games when you can.", severity: "info", evidence: "documented" });
-    else if (kind === "ppp" || kind === "mobile") out.push({ id: "link", title: "You are on a mobile or PPP connection", detail: "Mobile links vary with signal and tower load; expect more jitter than fixed broadband.", severity: "info", evidence: "documented" });
-    else if (kind === "ethernet") out.push({ id: "link", title: "You are on Ethernet", detail: "The most stable link type for games.", severity: "ok", evidence: "documented" });
+    if (kind === "wifi") out.push({ id: "link", title: tr("ui.backend_tauri.youAreOnWiFi"), detail: tr("ui.backend_tauri.wiFiAddsJitterCompared"), severity: "info", evidence: "documented" });
+    else if (kind === "ppp" || kind === "mobile") out.push({ id: "link", title: tr("ui.backend_tauri.youAreOnAMobile"), detail: tr("ui.backend_tauri.mobileLinksVaryWithSignal"), severity: "info", evidence: "documented" });
+    else if (kind === "ethernet") out.push({ id: "link", title: tr("ui.backend_tauri.youAreOnEthernet"), detail: tr("ui.backend_tauri.theMostStableLinkType"), severity: "ok", evidence: "documented" });
 
     const mtu = await invoke<number | null>("net_mtu", { target: "1.1.1.1" }).catch(() => null);
-    if (mtu === null) out.push({ id: "mtu", title: "Path MTU could not be measured", detail: "The test target did not answer ICMP.", severity: "info", evidence: "documented" });
-    else if (mtu >= 1400) out.push({ id: "mtu", title: `Path MTU ${mtu} works end to end`, detail: "No fragmentation problems to the test target.", severity: "ok", evidence: "documented" });
-    else out.push({ id: "mtu", title: `Path MTU is ${mtu}`, detail: "Lower than the usual 1500, typical of VPN tunnels and some mobile networks. Windows adapts automatically; no change needed unless games disconnect.", severity: "info", evidence: "documented" });
+    if (mtu === null) out.push({ id: "mtu", title: tr("ui.backend_tauri.pathMtuCouldNotBe"), detail: tr("ui.backend_tauri.theTestTargetDidNot"), severity: "info", evidence: "documented" });
+    else if (mtu >= 1400) out.push({ id: "mtu", title: tr("ui.backend_tauri.pathMtuWorksEndTo", { mtu: mtu }), detail: tr("ui.backend_tauri.noFragmentationProblemsToThe"), severity: "ok", evidence: "documented" });
+    else out.push({ id: "mtu", title: tr("ui.backend_tauri.pathMtuIs", { mtu: mtu }), detail: tr("ui.backend_tauri.lowerThanTheUsual1500"), severity: "info", evidence: "documented" });
 
     const dns = await invoke<string[]>("dns_current").catch(() => [] as string[]);
-    if (dns.some((d) => d.startsWith("127.") || d === "::1")) out.push({ id: "dns", title: "DNS is handled by a local app", detail: "A VPN or DNS app answers lookups on this PC. DNS only affects how fast connections start, not in-game ping.", severity: "info", evidence: "documented" });
-    else out.push({ id: "dns", title: "DNS", detail: "Compare resolvers in PC Boost → DNS Optimizer. DNS only affects how fast connections start, not in-game ping.", severity: "info", evidence: "documented" });
+    if (dns.some((d) => d.startsWith("127.") || d === "::1")) out.push({ id: "dns", title: tr("ui.backend_tauri.dnsIsHandledByA"), detail: tr("ui.backend_tauri.aVpnOrDnsApp"), severity: "info", evidence: "documented" });
+    else out.push({ id: "dns", title: "DNS", detail: tr("ui.backend_tauri.compareResolversInPcBoost"), severity: "info", evidence: "documented" });
 
     const tweaks = await invoke<{ id: string; state: string; reason: string | null }[]>("tweaks_status").catch(() => []);
     const nic = tweaks.find((t) => t.id === "nic-power");
-    if (nic?.state === "applied") out.push({ id: "power", title: "Adapter power saving is off", detail: "The adapter will not sleep between packets.", severity: "ok", evidence: "documented" });
-    else if (nic?.state === "unsupported") out.push({ id: "power", title: "Adapter power saving", detail: nic.reason ?? "Not available for this connection.", severity: "info", evidence: "documented" });
-    else if (nic) out.push({ id: "power", title: "Adapter power saving is on", detail: "Windows may let the adapter sleep between packets, which can add small lag spikes.", severity: "warn", evidence: "documented", fixLabel: "Turn off power saving", fixTweak: "nic-power" });
+    if (nic?.state === "applied") out.push({ id: "power", title: tr("ui.backend_tauri.adapterPowerSavingIsOff"), detail: tr("ui.backend_tauri.theAdapterWillNotSleep"), severity: "ok", evidence: "documented" });
+    else if (nic?.state === "unsupported") out.push({ id: "power", title: tr("ui.backend_tauri.adapterPowerSaving"), detail: nic.reason ?? tr("ui.backend_tauri.notAvailableForThisConnection"), severity: "info", evidence: "documented" });
+    else if (nic) out.push({ id: "power", title: tr("ui.backend_tauri.adapterPowerSavingIsOn"), detail: tr("ui.backend_tauri.windowsMayLetTheAdapter"), severity: "warn", evidence: "documented", fixLabel: tr("ui.backend_tauri.turnOffPowerSaving"), fixTweak: "nic-power" });
 
-    out.push({ id: "bloat", title: "Bufferbloat", detail: "Run the Quality Test: it measures latency while downloading and uploading. A big rise means upload or download is saturating the link; capping background apps in Traffic Shaper usually fixes it.", severity: "info", evidence: "documented" });
-    out.push({ id: "nagle", title: "TCP acknowledgement tweaks", detail: "Most shooters use UDP, so Nagle/ACK changes are not expected to help them.", severity: "info", evidence: "experimental" });
+    out.push({ id: "bloat", title: tr("ui.backend_tauri.bufferbloat"), detail: tr("ui.backend_tauri.runTheQualityTestIt"), severity: "info", evidence: "documented" });
+    out.push({ id: "nagle", title: tr("ui.backend_tauri.tcpAcknowledgementTweaks"), detail: tr("ui.backend_tauri.mostShootersUseUdpSo"), severity: "info", evidence: "experimental" });
     return out;
   }
 
@@ -653,7 +655,7 @@ export class TauriBackend extends MockBackend {
       kind: "relay",
       name: r.name,
       address: r.address,
-      region: "Added by you",
+      region: tr("ui.backend_tauri.addedByYou"),
       pingMs: null,
       favorite: false,
       signatureOk: true,
@@ -812,7 +814,7 @@ export class TauriBackend extends MockBackend {
     const running = useLive.getState().runningGame;
     const target = running && (gameId === null || running.gameId === gameId) ? running : null;
     const profile = useProfiles.getState().get(target?.gameId ?? gameId ?? "default");
-    onStep([{ id: "start", label: "Applying Game Mode…", status: "running" }]);
+    onStep([{ id: "start", label: tr("ui.backend_tauri.applyingGameMode"), status: "running" }]);
     // Close during play runs here, in your session (the Core can't see your windows).
     const s = useSettings.getState();
     await invoke<boolean>("keep_set", { exes: s.keepUntouched }).catch(() => false);

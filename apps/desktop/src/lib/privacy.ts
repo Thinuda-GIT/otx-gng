@@ -13,11 +13,13 @@ export interface NetRequest {
 }
 
 export const NETWORK_REQUESTS: NetRequest[] = [
-  { id: "updateCheck", host: "github.com", when: "click" },
+  { id: "updateCheck", host: "-", when: "never" },
   { id: "dbip", host: "download.db-ip.com", when: "click" },
   { id: "communityList", host: "raw.githubusercontent.com", when: "click", setting: "communityLists" },
   { id: "gameArt", host: "-", when: "never" },
   { id: "livePingGame", host: "-", when: "auto" },
+  { id: "sessionPing", host: "-", when: "auto" },
+  { id: "ispHop", host: "-", when: "auto" },
   { id: "livePingIdle", host: "1.1.1.1", when: "auto", setting: "idlePing" },
   { id: "relayPing", host: "-", when: "click" },
   { id: "relayProbe", host: "-", when: "click" },
@@ -26,6 +28,6 @@ export const NETWORK_REQUESTS: NetRequest[] = [
   { id: "icmpProbes", host: "-", when: "click" },
   { id: "hudPing", host: "-", when: "auto" },
   { id: "benchPing", host: "-", when: "click" },
-  { id: "lookUpOnline", host: "-", when: "click" },
+  { id: "lookUpOnline", host: "www.bing.com", when: "click" },
   { id: "crashReports", host: "-", when: "never", setting: "crashReports" },
 ];

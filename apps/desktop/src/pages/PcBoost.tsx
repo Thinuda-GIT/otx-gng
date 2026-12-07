@@ -159,7 +159,7 @@ function SystemTweaks() {
     setPreset(p);
     if (!r.ok) toast({ tone: "warn", title: tr("ui.pages_pcBoost.someTweaksDidnTApply"), body: r.error });
     else toast({ tone: "ok", title: tr("ui.pages_pcBoost.applied", { label: PRESET_VIEW[p].label }), body: r.changes.length === 0 ? tr("ui.pages_pcBoost.nothingNeededToChange") : tr("ui.pages_pcBoost.valuesChangedEachOneIs", { length: r.changes.length }) });
-    logActivity(`Preset applied: ${PRESET_VIEW[p].label}`);
+    logActivity(tr("ui.pages_pcBoost.presetApplied", { label: PRESET_VIEW[p].label }));
     load();
   };
 
@@ -232,7 +232,7 @@ function SystemTweaks() {
                   doesNotHelpWhen={card?.doesNotHelpWhen ?? []}
                   sideEffects={card?.sideEffects ?? []}
                   restart={card?.restart ?? (t.requiresReboot ? "reboot" : "none")}
-                  heldBack={t.supported ? undefined : (t.unsupportedReason ?? "Not available on this PC")}
+                  heldBack={t.supported ? undefined : (t.unsupportedReason ?? tr("ui.pages_pcBoost.notAvailableOnThisPc"))}
                   state={busy === t.id ? "pending" : t.enabled ? "applied" : "off"}
                   disabled={busy === "preset"}
                   onToggle={(v) => void toggle(t, v)}
@@ -408,7 +408,7 @@ function RamCleaner() {
       title: r.freedMB > 0 ? tr("ui.pages_pcBoost.mbMoreMemoryAvailable", { freedMB: r.freedMB }) : tr("ui.pages_pcBoost.noMeasurableChange"),
       body: tr("ui.pages_pcBoost.measuredAvailableMemory", { availableBeforeMB: formatGB(r.availableBeforeMB), availableAfterMB: formatGB(r.availableAfterMB) }),
     });
-    logActivity(`RAM cleaned: ${r.freedMB} MB`);
+    logActivity(tr("ui.pages_pcBoost.ramCleanedMb", { freedMB: r.freedMB }));
     refresh();
   };
 
@@ -657,7 +657,7 @@ function DnsOptimizer() {
     setApplying(null);
     setActive(s.id);
     toast({ tone: "ok", title: tr("ui.pages_pcBoost.dnsSetTo", { name: s.name }), body: tr("ui.pages_pcBoost.appliedToTheActiveAdapter") });
-    logActivity(`DNS set to ${s.name}`);
+    logActivity(tr("ui.pages_pcBoost.dnsSetTo", { name: s.name }));
   };
 
   const ipValid = isValidIPv4(newIp);

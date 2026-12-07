@@ -15,6 +15,8 @@ const ROOT = join(__dirname, "..");
 const ui: Tree = {};
 for (const f of readdirSync(join(__dirname, "ui", "en-US"))) ui[f.replace(/\.json$/, "")] = JSON.parse(readFileSync(join(__dirname, "ui", "en-US", f), "utf8"));
 const ALL = new Set([...keys(en as Tree), ...keys(ui, "ui.")]);
+/** A key exists as itself or as i18next plural forms (`_one` / `_other`). */
+const has = (k: string) => ALL.has(k) || (ALL.has(`${k}_one`) && ALL.has(`${k}_other`));
 
 function sources(dir: string): string[] {
   return readdirSync(dir).flatMap((f) => {
@@ -29,7 +31,7 @@ describe("translations (Step 16)", () => {
     const missing: string[] = [];
     for (const file of sources(ROOT)) {
       const src = readFileSync(file, "utf8");
-      for (const m of src.matchAll(/\b(?:tr|t|i18n\.t)\(\s*"([a-zA-Z0-9_.]+)"/g)) if (!ALL.has(m[1]!)) missing.push(`${file.slice(ROOT.length)}: ${m[1]}`);
+      for (const m of src.matchAll(/\b(?:tr|t|i18n\.t)\(\s*"([a-zA-Z0-9_.]+)"/g)) if (!has(m[1]!)) missing.push(`${file.slice(ROOT.length)}: ${m[1]}`);
     }
     expect(missing).toEqual([]);
   });
@@ -50,6 +52,14 @@ describe("translations (Step 16)", () => {
     }
     for (const c of ["high", "medium", "low"]) expect(ALL.has(`ui.components_verdictCard.confidence_${c}`)).toBe(true);
     for (const a of ["allow", "block", "limit"]) expect(ALL.has(`ui.pages_trafficShaper.action_${a}`)).toBe(true);
+    for (const w of ["frames1k", "frames10k", "ping"]) expect(ALL.has(`ui.lib_benchStats.notMeasured_${w}`)).toBe(true);
+  });
+
+  it("plurals use i18next forms", async () => {
+    const { tr } = await import(".");
+    await import("./ui/pages_home");
+    expect(tr("ui.pages_home.itemToLookAt", { count: 1 })).toBe("1 item to look at");
+    expect(tr("ui.pages_home.itemToLookAt", { count: 3 })).toBe("3 items to look at");
   });
 
   it("the pseudo-locale accents text, keeps placeholders and tags, and is about 30% longer", () => {

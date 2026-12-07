@@ -166,7 +166,8 @@ export function Settings() {
               }}
               options={[
                 { value: "en-US", label: tr("ui.pages_settings.englishEnUs") },
-                { value: "pseudo", label: tr("ui.pages_settings.pseudoLocale") },
+                // The layout-test locale is for development builds (and stays reachable if chosen).
+                ...(import.meta.env.DEV || s.language === "pseudo" ? [{ value: "pseudo" as const, label: tr("ui.pages_settings.pseudoLocale") }] : []),
               ]}
             />
             <GlassSelect

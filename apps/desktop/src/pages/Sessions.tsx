@@ -165,7 +165,7 @@ function Report({
   const ping = rec.samples.map((x) => (lastPing = x.pingMs ?? lastPing));
   const hasGpu = rec.samples.some((x) => x.gpu !== null);
   const hasPing = rec.samples.some((x) => x.pingMs !== null);
-  const notEnough = "Not enough frames";
+  const notEnough = tr("ui.pages_sessions.notEnoughFrames");
 
   return (
     <div className="min-w-0 space-y-5">

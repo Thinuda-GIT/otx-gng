@@ -73,5 +73,6 @@
   "recordGameSessions": "Record game sessions",
   "frameTimesCpuGpuMemory": "Frame times, CPU, GPU, memory, disk, ping and background activity. Stored only on this PC.",
   "keepTheNewest": "Keep the newest",
-  "andAtMost": "and at most"
+  "andAtMost": "and at most",
+  "notEnoughFrames": "Not enough frames"
 }

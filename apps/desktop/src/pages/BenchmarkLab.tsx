@@ -274,7 +274,7 @@ async function applySide(p: Progress, s: Side): Promise<boolean> {
       return true;
     }
     const g = useLive.getState().runningGame;
-    if (!g) throw new Error("The game isn't running, and the Boost session needs it.");
+    if (!g) throw new Error(tr("ui.pages_benchmarkLab.theGameIsnTRunning"));
     await startSession(g.process, useProfiles.getState().get(g.gameId));
     return true;
   }

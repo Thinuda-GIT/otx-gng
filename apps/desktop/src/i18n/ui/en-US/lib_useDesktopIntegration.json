@@ -14,5 +14,7 @@
   "miniHudIsOffFor": "Mini HUD is off for this game",
   "allowItInLibraryThe": "Allow it in Library → the game → Profile.",
   "restartConnections": "Restart connections",
-  "relayConnectionsArriveInPhase": "Relay connections arrive in Phase 9. Nothing to restart yet."
+  "relayConnectionsArriveInPhase": "Relay connections arrive in Phase 9. Nothing to restart yet.",
+  "revertedEverythingToTheSnapshot": "Reverted everything to the snapshot (tray)",
+  "restoredNormalInternetHotkey": "Restored normal internet (hotkey)"
 }

@@ -58,12 +58,15 @@ export interface Closed {
 
 /** The Game Mode step for "Close during play". */
 export function closeStep(r: Closed[], dry: boolean): BoostStep {
-  const label = "Close apps during play";
+  const label = tr("ui.lib_background.closeAppsDuringPlay");
   const closed = r.filter((x) => x.closed);
   const left = r.filter((x) => !x.closed && x.note !== "Not running");
   const parts: string[] = [];
-  if (closed.length) parts.push(`${dry ? "Would close" : "Closed"} ${closed.map((x) => x.exe + (x.forced ? " (ended)" : "")).join(", ")}`);
+  if (closed.length) {
+    const apps = closed.map((x) => (x.forced ? tr("ui.lib_background.appEnded", { exe: x.exe }) : x.exe)).join(", ");
+    parts.push(dry ? tr("ui.lib_background.wouldClose", { apps }) : tr("ui.lib_background.closed", { apps }));
+  }
   if (left.length) parts.push(left.map((x) => `${x.exe}: ${x.note}`).join("; "));
-  if (!parts.length) parts.push("None of them is running");
+  if (!parts.length) parts.push(tr("ui.lib_background.noneOfThemIsRunning"));
   return { id: "close", label, status: closed.length ? "done" : left.length ? "failed" : "skipped", detail: parts.join("; ") };
 }

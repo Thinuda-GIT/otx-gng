@@ -126,7 +126,7 @@ export function analyzeBottleneck(w: BnWindow): Verdict {
     if (cluster >= CAP_CLUSTER_SHARE && target !== null && gpuOk) {
       matched.push("capped");
       how.push(
-        tr("ui.lib_bottleneck.ofFrameTimesAreWithin", { v: (cluster * 100).toFixed(0), v2: target.toFixed(2), v3: (1000 / target).toFixed(0), CAP_GPU_BELOW: CAP_GPU_BELOW }),
+        tr("ui.lib_bottleneck.ofFrameTimesAreWithin", { sharePct: (cluster * 100).toFixed(0), frameMs: target.toFixed(2), fps: (1000 / target).toFixed(0), gpuBelowPct: CAP_GPU_BELOW }),
       );
     }
   }
@@ -171,7 +171,7 @@ export function analyzeBottleneck(w: BnWindow): Verdict {
     if (ram < RAM_AVAILABLE_BELOW) how.push(tr("ui.lib_bottleneck.availableRamWasMedianRam", { v: ram.toFixed(0), RAM_AVAILABLE_BELOW: RAM_AVAILABLE_BELOW }));
     if (faultHit)
       how.push(
-        tr("ui.lib_bottleneck.aroundStuttersWindowsReadPages", { v: faultsStutter.toFixed(0), v2: (faultsStutter / Math.max(faultsAll ?? 1, 1)).toFixed(1) }),
+        tr("ui.lib_bottleneck.aroundStuttersWindowsReadPages", { pagesPerSec: faultsStutter.toFixed(0), times: (faultsStutter / Math.max(faultsAll ?? 1, 1)).toFixed(1) }),
       );
   }
 
@@ -198,7 +198,7 @@ export function analyzeBottleneck(w: BnWindow): Verdict {
     if (gpu < CPU_GPU_BELOW && (core >= CPU_CORE_BUSY || cpu >= CPU_CORE_BUSY) && !matched.includes("capped")) {
       matched.push("cpuLimited");
       how.push(
-        tr("ui.lib_bottleneck.gpuMedianWhileTheBusiest", { v: gpu.toFixed(0), CPU_GPU_BELOW: CPU_GPU_BELOW, v2: core.toFixed(0), v3: cpu.toFixed(0), CPU_CORE_BUSY: CPU_CORE_BUSY }),
+        tr("ui.lib_bottleneck.gpuMedianWhileTheBusiest", { gpuPct: gpu.toFixed(0), gpuBelowPct: CPU_GPU_BELOW, corePct: core.toFixed(0), cpuPct: cpu.toFixed(0), coreBusyPct: CPU_CORE_BUSY }),
       );
     }
   }
@@ -225,7 +225,7 @@ export function analyzeBottleneck(w: BnWindow): Verdict {
     evidence.push([tr("ui.lib_bottleneck.jitterWithWithoutOtherUploads"), `${jb.toFixed(1)} / ${jq.toFixed(1)} ms`]);
     if ((jb >= JITTER_RISE_MIN_MS && jb >= RATIO * jq) || lb - lq >= LOSS_RISE_PP) {
       matched.push("network");
-      how.push(tr("ui.lib_bottleneck.whileOtherAppsUsedThe", { v: jb.toFixed(1), v2: jq.toFixed(1), v3: lb.toFixed(1), v4: lq.toFixed(1) }));
+      how.push(tr("ui.lib_bottleneck.whileOtherAppsUsedThe", { jitterBusyMs: jb.toFixed(1), jitterQuietMs: jq.toFixed(1), lossBusyPct: lb.toFixed(1), lossQuietPct: lq.toFixed(1) }));
     }
   } else if (pings < MIN_SAMPLES) missing.push(tr("ui.lib_bottleneck.pingToTheGameServer"));
 
@@ -233,7 +233,7 @@ export function analyzeBottleneck(w: BnWindow): Verdict {
     if (gpu !== null) {
       matched.push("noClearLimit");
       how.push(
-        tr("ui.lib_bottleneck.gpuMedianAndBusiestCore", { v: gpu.toFixed(0), v2: core.toFixed(0), GPU_LIMITED: GPU_LIMITED, CPU_GPU_BELOW: CPU_GPU_BELOW, CPU_CORE_BUSY: CPU_CORE_BUSY }),
+        tr("ui.lib_bottleneck.gpuMedianAndBusiestCore", { gpuPct: gpu.toFixed(0), corePct: core.toFixed(0), gpuLimitedPct: GPU_LIMITED, gpuBelowPct: CPU_GPU_BELOW, coreBusyPct: CPU_CORE_BUSY }),
       );
     } else {
       matched.push("unknown");

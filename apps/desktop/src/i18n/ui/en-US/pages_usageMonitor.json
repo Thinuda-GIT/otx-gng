@@ -77,5 +77,6 @@
   "high": "High",
   "app": "App",
   "category": "Category",
-  "priority2": "Priority"
+  "priority2": "Priority",
+  "processChanged": "Process changed"
 }

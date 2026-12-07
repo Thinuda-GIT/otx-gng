@@ -70,6 +70,12 @@ pub fn is_change(r: &Request) -> bool {
 
 /// The last `lines` (≤ 500) lines of the newest `core.*.log`, redacted again on the way out.
 pub fn log_tail(dir: &std::path::Path, lines: u16) -> Vec<String> {
+    use std::io::{Read, Seek, SeekFrom};
+    /// Only the end of the file is read, each line is capped and the whole reply stays far below
+    /// the pipe's frame limit, so a huge log can't drop the app's connection (review finding).
+    const READ_BYTES: u64 = 512 * 1024;
+    const LINE_CHARS: usize = 2_000;
+    const REPLY_BYTES: usize = 256 * 1024;
     let newest = std::fs::read_dir(dir)
         .into_iter()
         .flatten()
@@ -81,16 +87,51 @@ pub fn log_tail(dir: &std::path::Path, lines: u16) -> Vec<String> {
                 .is_some_and(|n| n.starts_with("core.") && n.ends_with(".log"))
         })
         .max(); // core.YYYY-MM-DD.log: the name sorts by date
-    let Some(text) = newest.and_then(|p| std::fs::read(p).ok()) else {
+    let Some(mut f) = newest.and_then(|p| std::fs::File::open(p).ok()) else {
         return Vec::new();
     };
-    let text = String::from_utf8_lossy(&text);
-    let all: Vec<&str> = text.lines().collect();
+    let len = f.metadata().map_or(0, |m| m.len());
+    let start = len.saturating_sub(READ_BYTES);
+    let mut buf = Vec::new();
+    if f.seek(SeekFrom::Start(start)).is_err() || f.take(READ_BYTES).read_to_end(&mut buf).is_err() {
+        return Vec::new();
+    }
+    let text = String::from_utf8_lossy(&buf);
+    let mut all: Vec<&str> = text.lines().collect();
+    if start > 0 && !all.is_empty() {
+        all.remove(0); // probably cut in the middle
+    }
     let n = usize::from(lines.min(500));
-    all[all.len().saturating_sub(n)..]
-        .iter()
-        .map(|l| crate::security::redact(l))
-        .collect()
+    let mut out: Vec<String> = Vec::new();
+    let mut total = 0;
+    for l in all[all.len().saturating_sub(n)..].iter().rev() {
+        let mut line = redact_sids(&crate::security::redact(l));
+        if line.chars().count() > LINE_CHARS {
+            line = line.chars().take(LINE_CHARS).collect::<String>() + " …";
+        }
+        total += line.len();
+        if total > REPLY_BYTES {
+            break;
+        }
+        out.push(line);
+    }
+    out.reverse();
+    out
+}
+
+/// Account SIDs (`S-1-5-21-…`) identify the user and the PC; the export shows `<sid>` instead.
+fn redact_sids(text: &str) -> String {
+    let mut out = String::with_capacity(text.len());
+    let mut rest = text;
+    while let Some(pos) = rest.find("S-1-5-21-") {
+        out.push_str(&rest[..pos]);
+        let tail = &rest[pos + "S-1-5-21-".len()..];
+        let end = tail.find(|c: char| !(c.is_ascii_digit() || c == '-')).unwrap_or(tail.len());
+        out.push_str("<sid>");
+        rest = &tail[end..];
+    }
+    out.push_str(rest);
+    out
 }
 
 fn create_instance(name: &str, sd: &SecurityDescriptor, first: bool) -> std::io::Result<NamedPipeServer> {
@@ -397,6 +438,23 @@ mod tests {
         assert!(tail[0].starts_with("line 8"), "{tail:?}");
         assert!(tail.iter().all(|l| l.contains("<user>") && !l.contains("alice")), "{tail:?}");
         assert!(log_tail(&d.path().join("missing"), 10).is_empty());
+    }
+
+    #[test]
+    fn log_tail_is_bounded_and_hides_sids() {
+        let d = tempfile::tempdir().unwrap();
+        let long = "x".repeat(5_000);
+        let mut text = String::new();
+        for i in 0..2_000 {
+            text.push_str(&format!("{i} {long}\n"));
+        }
+        text.push_str("pipe client user = S-1-5-21-1004336348-1177238915-682003330-1001 ok\n");
+        std::fs::write(d.path().join("core.2026-12-07.log"), text).unwrap();
+        let tail = log_tail(d.path(), 500);
+        let bytes: usize = tail.iter().map(String::len).sum();
+        assert!(bytes <= 256 * 1024, "{bytes}");
+        assert!(tail.iter().all(|l| l.chars().count() <= 2_002));
+        assert_eq!(tail.last().unwrap(), "pipe client user = <sid> ok");
     }
 
     async fn send(c: &mut NamedPipeClient, raw: &[u8]) {

@@ -1,6 +1,6 @@
 {
   "title": "Diagnostics",
-  "help": "For bug reports. Made only when you ask, saved only where you choose, never sent.",
+  "help": "For bug reports. Made only when you ask, saved to your Downloads folder, never sent.",
   "intro": "A ZIP with app and Core versions, the Windows build, a hardware summary, the Core's recent log, the change journal, your settings without tokens, the last PC Checkup and recent activity. User and PC names are replaced; you see every file before saving.",
   "create": "Create diagnostics…",
   "previewTitle": "Diagnostics: check before saving",
@@ -10,5 +10,7 @@
   "cancel": "Cancel",
   "save": "Save ZIP",
   "saved": "Diagnostics saved",
-  "failed": "Diagnostics could not be created"
+  "failed": "Diagnostics could not be created",
+  "lastCrash": "Last crash report:",
+  "tooLarge": "The export is larger than 32 MB."
 }

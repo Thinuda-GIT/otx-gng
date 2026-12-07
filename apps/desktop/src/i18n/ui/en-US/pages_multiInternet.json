@@ -26,5 +26,6 @@
   "wiFi": "Wi-Fi",
   "mobile": "Mobile",
   "other": "Other",
-  "pppDialUp": "PPP / dial-up"
+  "pppDialUp": "PPP / dial-up",
+  "connectionPreferenceChanged": "Connection preference changed"
 }

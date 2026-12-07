@@ -64,7 +64,6 @@
   "runACheckup": "Run a checkup",
   "aReadOnlyScanOf": "A read-only scan of power, display, memory, storage, drivers, leftovers from other tweak packs, security and network. It changes nothing.",
   "nothingToFix": "Nothing to fix",
-  "itemToLookAt": "{{toFix}} item{{toFix1s}} to look at",
   "scanned": "Scanned",
   "problems": "Problems",
   "canImprove": "Can improve",
@@ -82,5 +81,13 @@
   "undoingChanges": "Undoing changes…",
   "nothingChanged": "Nothing changed",
   "thisSessionRevertsAutomatically": "This session — reverts automatically",
-  "keptUntilYouUndoThem": "Kept until you undo them"
+  "keptUntilYouUndoThem": "Kept until you undo them",
+  "itemToLookAt_one": "{{count}} item to look at",
+  "itemToLookAt_other": "{{count}} items to look at",
+  "boostAppliedFor": "Boost applied for {{name}}",
+  "quickTuneUp": "Quick tune-up",
+  "boostEndedSessionChangesReverted": "Boost ended: session changes reverted",
+  "captureOff": "Capture off",
+  "reverted": "Reverted: {{title}}",
+  "notEnoughFrames": "Not enough frames"
 }

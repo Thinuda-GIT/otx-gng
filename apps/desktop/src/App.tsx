@@ -143,6 +143,8 @@ export default function App() {
     live.setGlass(glass);
   }, [glass, live]);
   useEffect(() => installTruncationTitles(), []);
+  // The crash-report switch also lives in Rust (a marker file); send it at start so both agree.
+  useEffect(() => void backend.setCrashReports(s.crashReports).catch(() => undefined), [s.crashReports]);
   // Idle: no pointer or keyboard input for IDLE_MS → ambient animations pause until the next input.
   useEffect(() => {
     let timer = 0;

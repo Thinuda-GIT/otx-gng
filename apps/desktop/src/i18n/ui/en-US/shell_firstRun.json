@@ -58,7 +58,7 @@
   "other": "Other",
   "windows": "Windows",
   "build": "{{name}} {{displayVersion}} (build {{build}}.{{ubr}}){{edition}}",
-  "coresThreads": "{{model}} · {{cores}} cores / {{threads}} threads{{efficiencyCoresE}}",
+  "coresThreads": "{{model}} · {{cores}} cores / {{threads}} threads",
   "graphics": "Graphics",
   "notDetected": "Not detected",
   "memory": "Memory",
@@ -74,5 +74,6 @@
   "antiCheatSoftware": "Anti-cheat software",
   "noTelemetry": "No telemetry: OTX.GNG has no server to send anything to.",
   "idlePing": "Show ping when no game runs",
-  "idlePingHint": "One small ICMP echo a second to 1.1.1.1 (Cloudflare) while the window is open. Without it, ping shows once a game is connected."
+  "idlePingHint": "One small ICMP echo a second to 1.1.1.1 (Cloudflare) while the window is open. Without it, ping shows once a game is connected.",
+  "coresThreadsHybrid": "{{model}} · {{cores}} cores / {{threads}} threads · {{pCores}}P + {{eCores}}E"
 }

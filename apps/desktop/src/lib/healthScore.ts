@@ -107,7 +107,7 @@ export function computeHealth(i: HealthInputs): HealthResult {
       weight: 8,
       score: PLAN_SCORE[i.powerPlan],
       value: i.powerPlan === "unknown" ? "Unknown" : i.powerPlan[0]!.toUpperCase() + i.powerPlan.slice(1),
-      explain: "Power saver caps CPU clocks. Balanced is fine on most desktops; High performance helps some laptops when plugged in.",
+      explain: tr("ui.lib_healthScore.powerSaverCapsCpuClocks"),
     },
     {
       id: "startup",

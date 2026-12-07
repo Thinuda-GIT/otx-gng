@@ -243,12 +243,12 @@ export const VERDICT_TEXT: Record<AbVerdict, string> = {
 const runsIn = (r: AbReport) => ({ a: Math.max(0, ...r.metrics.map((m) => m.a.n)), b: Math.max(0, ...r.metrics.map((m) => m.b.n)) });
 
 /** Why a metric can be missing from a run that was measured. */
-const NOT_MEASURED: Partial<Record<Metric, string>> = {
-  low1Fps: "needs at least 1,000 frames per run",
-  low01Fps: "needs at least 10,000 frames per run",
-  pingMs: "needs ping replies",
-  jitterMs: "needs ping replies",
-  lossPct: "needs ping replies",
+const NOT_MEASURED: Partial<Record<Metric, "frames1k" | "frames10k" | "ping">> = {
+  low1Fps: "frames1k",
+  low01Fps: "frames10k",
+  pingMs: "ping",
+  jitterMs: "ping",
+  lossPct: "ping",
 };
 
 /** Plain-language summary of the primary metric, e.g. "1% low +4.1% (5 vs 5 runs, p = 0.008)".
@@ -258,7 +258,8 @@ export function headline(r: AbReport, runs = runsIn(r)): string {
   const enoughRuns = runs.a >= MIN_RUNS && runs.b >= MIN_RUNS;
   if (enoughRuns && (!m || m.verdict === "notEnoughRuns")) {
     const why = NOT_MEASURED[r.primary];
-    return tr("ui.lib_benchStats.wasnTMeasuredInEnough", { ms: METRIC_LABEL[r.primary].replace(/ \((ms|%)\)$/, ""), itwhy: why ? ` (it ${why})` : "" });
+    const metric = METRIC_LABEL[r.primary].replace(/ \((ms|%)\)$/, "");
+    return why ? tr(`ui.lib_benchStats.notMeasured_${why}`, { metric }) : tr("ui.lib_benchStats.wasnTMeasuredInEnough", { metric });
   }
   if (!m) return tr("ui.lib_benchStats.thisMetricWasnTMeasured");
   if (m.verdict === "notEnoughRuns") return tr("ui.lib_benchStats.needsAtLeastRunsPer", { MIN_RUNS: MIN_RUNS });

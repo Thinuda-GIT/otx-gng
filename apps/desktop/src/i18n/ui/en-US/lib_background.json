@@ -8,5 +8,10 @@
   "calm": "Calm",
   "belowNormalPriorityAndEfficiency": "Below Normal priority and efficiency mode while you play; restored afterwards.",
   "leaveRunning": "Leave running",
-  "runsAsUsual": "Runs as usual."
+  "runsAsUsual": "Runs as usual.",
+  "closeAppsDuringPlay": "Close apps during play",
+  "noneOfThemIsRunning": "None of them is running",
+  "appEnded": "{{exe}} (ended)",
+  "wouldClose": "Would close {{apps}}",
+  "closed": "Closed {{apps}}"
 }

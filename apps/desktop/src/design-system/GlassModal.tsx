@@ -27,6 +27,12 @@ export function GlassModal({ open, onClose, title, children, footer, width = 560
   const titleId = useId();
   const panel = useRef<HTMLDivElement>(null);
   const restore = useRef<HTMLElement | null>(null);
+  // Callers often pass a new arrow each render; keeping it in a ref stops the focus effect from
+  // re-running (and jumping focus to the first control) on every state change inside the modal.
+  const closeRef = useRef(onClose);
+  useEffect(() => {
+    closeRef.current = onClose;
+  }, [onClose]);
 
   useEffect(() => {
     if (!open) return;
@@ -35,7 +41,7 @@ export function GlassModal({ open, onClose, title, children, footer, width = 560
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
         e.stopPropagation();
-        onClose();
+        closeRef.current();
       }
       if (e.key === "Tab" && panel.current) {
         const els = [...panel.current.querySelectorAll<HTMLElement>(FOCUSABLE)];
@@ -57,7 +63,7 @@ export function GlassModal({ open, onClose, title, children, footer, width = 560
       window.removeEventListener("keydown", onKey, true);
       restore.current?.focus?.();
     };
-  }, [open, onClose]);
+  }, [open]);
 
   return createPortal(
     <AnimatePresence>

@@ -141,5 +141,8 @@
   "system": "System",
   "input": "Input",
   "power": "Power",
-  "network": "Network"
+  "network": "Network",
+  "presetApplied": "Preset applied: {{label}}",
+  "notAvailableOnThisPc": "Not available on this PC",
+  "ramCleanedMb": "RAM cleaned: {{freedMB}} MB"
 }

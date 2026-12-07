@@ -17,6 +17,9 @@ Each file's strings load with that file's code, so a page's text arrives only wh
 
 - Keep every `{{placeholder}}` exactly as it is (`{{count}}`, `{{name}}` …). You may move it within the sentence.
 - Keep tags such as `<b>` and `</b>`.
+- Plurals use i18next forms: `key_one` and `key_other` (add the forms your language needs, e.g. `_few`, `_many`).
+- Placeholders named `{{v}}`, `{{v2}}` … (from the automatic extraction) are always numbers the app formats; the
+  English text shows what each one is.
 - Don't translate product and brand names (OTX.GNG, Windows, Steam, Cloudflare …) or key names (Shift, Ctrl, Alt).
 - Keep the tone plain and honest: OTX.GNG never promises more FPS or lower ping. Don't add promises a translation
   could imply ("faster", "boosts your FPS").

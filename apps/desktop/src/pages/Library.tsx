@@ -92,7 +92,7 @@ export function Library() {
       await backend.launchGame(g.id);
       if (!isTauri()) setSetting("simulateGameId", g.id); // browser preview: pretend it started
       toast({ tone: "ok", title: tr("ui.pages_library.starting", { name: g.name }), body: tr("ui.pages_library.itsProfileAppliesWhenThe") });
-      logActivity(`Played ${g.name} from Library`);
+      logActivity(tr("ui.pages_library.playedFromLibrary", { name: g.name }));
       go("home");
     } catch (e) {
       toast({ tone: "error", title: tr("ui.pages_library.couldNotStart", { name: g.name }), body: e instanceof Error ? e.message : String(e) });

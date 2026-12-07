@@ -32,7 +32,7 @@ export function MultiInternet() {
     try {
       const r = await backend.preferAdapter(id);
       toast({ tone: "ok", title: r.dryRun ? tr("ui.pages_multiInternet.dryRunNothingChanged") : id ? tr("ui.pages_multiInternet.connectionPreferenceSet") : tr("ui.pages_multiInternet.backToAutomatic"), body: r.changes.join("; ") });
-      if (!r.dryRun) logActivity(r.changes[0] ?? "Connection preference changed");
+      if (!r.dryRun) logActivity(r.changes[0] ?? tr("ui.pages_multiInternet.connectionPreferenceChanged"));
       load();
     } catch (e) {
       toast({ tone: "error", title: tr("ui.pages_multiInternet.notChanged"), body: String(e) });

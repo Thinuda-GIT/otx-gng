@@ -118,7 +118,7 @@ export function UsageMonitor() {
         title: r.dryRun ? tr("ui.pages_usageMonitor.dryRunNothingChanged") : r.changes[0] ?? tr("ui.pages_usageMonitor.done"),
         body: r.dryRun ? r.changes.join("; ") : r.changes.length > 1 ? tr("ui.pages_usageMonitor.processesChangedUndoneFromHome", { length: r.changes.length }) : tr("ui.pages_usageMonitor.undoneFromHomeOrAutomatically"),
       });
-      if (!r.dryRun) logActivity(r.changes[0] ?? "Process changed");
+      if (!r.dryRun) logActivity(r.changes[0] ?? tr("ui.pages_usageMonitor.processChanged"));
       setProcs(await backend.getProcesses());
     } catch (e) {
       toast({ tone: "error", title: tr("ui.pages_usageMonitor.notChanged"), body: e instanceof Error ? e.message : String(e) });

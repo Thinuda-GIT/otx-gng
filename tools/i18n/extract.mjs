@@ -21,7 +21,7 @@ const ROOT = join(process.cwd(), "src");
 const UI = join(ROOT, "i18n", "ui");
 const CHECK = process.argv.includes("--check");
 
-const DIRS = ["pages", "shell", "components", "design-system", "lib", "store"];
+const DIRS = ["pages", "shell", "components", "design-system", "lib", "store", "backend"];
 // Not UI text: design tokens, the dev gallery, the diagnostics file contents (English for bug
 // reports), URL/DOM/Tauri plumbing, search ranking, the boot splash.
 const SKIP_FILES = new Set([
@@ -34,25 +34,35 @@ const SKIP_FILES = new Set([
   "lib/bootSplash.ts",
   "lib/privacy.ts",
   "lib/truncationTitles.ts",
+  // Sample data for the browser preview and tests (English stand-ins for Core data), type-only
+  // modules and the backend switch.
+  "backend/index.ts",
+  "backend/types.ts",
 ]);
+/** Folders never scanned (ts-rs output). */
+const SKIP_DIRS = new Set(["generated"]);
 /** In lib/ and store/ (logic, not markup) also: returned text, thrown errors, notes.push("…"). */
-const LOGIC = (rel) => /^(lib|store)\//.test(rel);
-const PUSH_TARGETS = /(^|\.)(notes|reasons|warnings|why|how|missing|lines|steps|hints|tips|messages|evidence)\.push$/;
+const LOGIC = (rel) => /^(lib|store|backend)\//.test(rel);
+/** Calls whose arguments are shown to the user (the activity log). */
+const CALL_TARGETS = /(^|\.)logActivity$/;
+const PUSH_TARGETS = /(^|\.)(notes|reasons|warnings|why|how|missing|lines|steps|hints|tips|messages|evidence|parts)\.push$/;
 /** Prose in a map or list (`manual: "Added manually"`, `["Kept until you undo them", …]`): starts
  *  with a capital, has a space, and holds no markup or code characters. */
 const prose = (n) => {
   const s = ts.isStringLiteral(n) || ts.isNoSubstitutionTemplateLiteral(n) ? n.text : ts.isTemplateExpression(n) ? n.head.text : null;
-  return s !== null && /^[A-Z][A-Za-z'’-]+[ ,:.(]/.test(s) && /\s/.test(s) && !/[{}<>=;]|^[A-Z][a-z]+\.[a-z]/.test(s);
+  return s !== null && /^[A-Z][A-Za-z'’-]+[ ,:.(]/.test(s) && /\s/.test(s) && !/[{}<>=]|;\S|^[A-Z][a-z]+\.[a-z]/.test(s);
 };
-const TEXT_ATTRS = new Set(["title", "subtitle", "label", "hint", "help", "placeholder", "aria-label", "alt", "text", "description", "caption", "body", "ariaLabel", "emptyText", "confirmLabel", "cancelLabel", "tooltip", "unit", "heading", "detail", "note", "action", "aria-description", "aria-roledescription", "sub", "k", "v", "header"]);
-const TEXT_PROPS = new Set(["title", "body", "label", "hint", "help", "detail", "description", "subtitle", "text", "summary", "note", "caption", "why", "placeholder", "heading", "action", "tooltip", "ariaLabel", "sub", "label2", "header"]);
+const TEXT_ATTRS = new Set(["title", "subtitle", "label", "hint", "help", "placeholder", "aria-label", "alt", "text", "description", "caption", "body", "ariaLabel", "emptyText", "confirmLabel", "cancelLabel", "tooltip", "unit", "heading", "detail", "note", "action", "aria-description", "aria-roledescription", "sub", "k", "v", "header", "heldBack"]);
+const TEXT_PROPS = new Set(["title", "body", "label", "hint", "help", "detail", "description", "subtitle", "text", "summary", "note", "caption", "why", "placeholder", "heading", "action", "tooltip", "ariaLabel", "sub", "label2", "header", "heldBack"]);
 
 function files(dir) {
   const out = [];
   for (const f of readdirSync(dir)) {
     const p = join(dir, f);
-    if (statSync(p).isDirectory()) out.push(...files(p));
-    else if (/\.tsx?$/.test(f) && !/\.test\.tsx?$/.test(f)) out.push(p);
+    if (statSync(p).isDirectory()) {
+      if (!SKIP_DIRS.has(f)) out.push(...files(p));
+    }
+    else if (/\.tsx?$/.test(f) && !/\.test\.tsx?$/.test(f) && !/^mock/.test(f)) out.push(p);
   }
   return out;
 }
@@ -188,6 +198,13 @@ for (const file of DIRS.flatMap((d) => files(join(ROOT, d)))) {
       const name = node.name.getText(sf);
       const init = node.initializer;
       if (!init) return;
+      if (name === "value" && init && (ts.isStringLiteral(init) || (ts.isJsxExpression(init) && init.expression))) {
+        // value= is usually data; only sentences ("Not available on this PC") are text.
+        const ls = ts.isStringLiteral(init) ? [init] : leaves(init.expression);
+        for (const l of ls) if (prose(l) || (ts.isStringLiteral(l) && /^[A-Z][a-z]+ [a-z]/.test(l.text))) replaceLiteral(l, ts.isStringLiteral(init));
+        if (!ts.isStringLiteral(init)) ts.forEachChild(init.expression, visit);
+        return;
+      }
       if (!TEXT_ATTRS.has(name)) {
         ts.forEachChild(node, visit); // e.g. options={[{ value, label: "…" }]}
         return;
@@ -205,11 +222,16 @@ for (const file of DIRS.flatMap((d) => files(join(ROOT, d)))) {
       ts.forEachChild(node.expression, visit);
       return;
     }
+    if (!LOGIC(rel) && ts.isNewExpression(node) && node.expression.getText(sf) === "Error" && node.arguments?.length) {
+      leaves(node.arguments[0]).forEach((l) => replaceLiteral(l, false));
+      return;
+    }
     if (LOGIC(rel)) {
       // (HTML export templates are not UI text: anything starting with "<" is left alone.)
       if (ts.isReturnStatement(node) && node.expression && !/^[`"']\s*</.test(node.expression.getText(sf))) {
         leaves(node.expression).forEach((l) => replaceLiteral(l, false));
-        ts.forEachChild(node.expression, visit);
+        if (ts.isArrayLiteralExpression(node.expression)) visit(node.expression);
+        else ts.forEachChild(node.expression, visit);
         return;
       }
       if (ts.isNewExpression(node) && node.expression.getText(sf) === "Error" && node.arguments?.length) {
@@ -227,6 +249,15 @@ for (const file of DIRS.flatMap((d) => files(join(ROOT, d)))) {
         ts.forEachChild(node.body, visit);
         return;
       }
+    }
+    if (ts.isCallExpression(node) && CALL_TARGETS.test(node.expression.getText(sf))) {
+      node.arguments.forEach((a) => leaves(a).forEach((l) => replaceLiteral(l, false)));
+      return;
+    }
+    // A constant that holds a sentence: const NR = "Not reported by your GPU driver".
+    if (ts.isVariableDeclaration(node) && node.initializer && prose(node.initializer) && ts.isIdentifier(node.name) && /^[A-Z_]+$|^[a-z]/.test(node.name.text) && !/name|file|path|url|key/i.test(node.name.text)) {
+      replaceLiteral(node.initializer, false);
+      return;
     }
     // A label map: every value a string (or null), keys are identifiers → capitalised values are
     // words shown to the user ({ off: "Off", applied: "Applied" }).

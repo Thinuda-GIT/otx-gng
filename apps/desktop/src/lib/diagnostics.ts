@@ -45,12 +45,14 @@ const escapeRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 /** Removes what identifies the person or their connection from one text. */
 export function redact(text: string, opts: RedactOptions): string {
   let out = text;
-  // Profile folders: C:\Users\<name>\… (any slash style, JSON-escaped backslashes too).
-  // A name may hold spaces when a slash follows it ("Bob Smith\Documents"); otherwise it ends at
-  // the first space.
-  out = out.replace(/([A-Za-z]:(?:\\\\|\\|\/)+Users(?:\\\\|\\|\/)+)([^\\/"'\r\n:*?<>|]+?(?=[\\/])|[^\\/"'\s:*?<>|]+)/gi, (m, pre: string, name: string) =>
-    SHARED_PROFILES.has(name.toLowerCase()) ? m : `${pre}<user>`,
+  // Profile folders: …\Users\<name>\… with or without a drive letter (UNC too), any slash style,
+  // JSON-escaped backslashes too. A name may hold spaces; at the end of a text it runs to the end
+  // of the line or a quote, comma or semicolon (hiding more is safer than hiding less).
+  out = out.replace(/((?:\\\\|\\|\/)Users(?:\\\\|\\|\/)+)([^\\/"'\r\n:*?<>|]+?(?=[\\/])|[^\\/"'\r\n:*?<>|,;]+)/gi, (m, pre: string, name: string) =>
+    SHARED_PROFILES.has(name.toLowerCase().trim()) ? m : `${pre}<user>`,
   );
+  // Account SIDs identify the user and the PC.
+  out = out.replace(/S-1-5-21-\d+(?:-\d+)*/g, "<sid>");
   const names: [string | null | undefined, string][] = [
     [opts.userName, "<user>"],
     [opts.computerName, "<pc>"],
@@ -60,7 +62,7 @@ export function redact(text: string, opts: RedactOptions): string {
     out = out.replace(new RegExp(`(?<![A-Za-z0-9])${escapeRe(name.trim())}(?![A-Za-z0-9])`, "gi"), tag);
   }
   if (opts.hidePublicIps) {
-    out = out.replace(/(?<![\d.])(\d{1,3}(?:\.\d{1,3}){3})(?![\d.])/g, (m) => (isPublicV4(m) ? "<public-ip>" : m));
+    out = out.replace(/(?<!\d|\d\.)(\d{1,3}(?:\.\d{1,3}){3})(?!\d|\.\d)/g, (m) => (isPublicV4(m) ? "<public-ip>" : m));
     // IPv6: at least three groups of hex separated by colons (times like 12:30:45 have no "::"
     // and only two colons), or a "::" form.
     out = out.replace(/(?<![0-9a-f:])((?:[0-9a-f]{1,4}:){2,7}[0-9a-f]{1,4}|(?:[0-9a-f]{1,4}:){1,7}:(?:[0-9a-f]{1,4}(?::[0-9a-f]{1,4})*)?|::[0-9a-f]{1,4}(?::[0-9a-f]{1,4})*)(?![0-9a-f:])/gi, (m) => {
