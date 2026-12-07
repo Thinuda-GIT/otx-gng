@@ -259,8 +259,9 @@ export const MOCK_TUNE: TuneFinding[] = [
 ];
 
 export const MOCK_COMMUNITY: CommunityEntry[] = [
-  { id: "dns-list-main", kind: "dns", name: "OTX community DNS list", address: "github.com/otx-gng/community-data (dns.json)", region: "Global", pingMs: null, favorite: true, signatureOk: true, source: "Signed JSON (example)" },
-  { id: "relay-fra", kind: "relay", name: "Example relay: Frankfurt", address: "relay-fra.example.org:51820", region: "EU West", pingMs: null, favorite: false, signatureOk: true, source: "Community list (example)" },
-  { id: "relay-sgp", kind: "relay", name: "Example relay: Singapore", address: "relay-sgp.example.org:51820", region: "Asia", pingMs: null, favorite: false, signatureOk: true, source: "Community list (example)" },
-  { id: "relay-bad", kind: "relay", name: "Unverified relay list", address: "raw.example.net/relays.json", region: "Unknown", pingMs: null, favorite: false, signatureOk: false, source: "Signature check failed: rejected" },
+  { id: "dns-cloudflare", kind: "dns", name: "Cloudflare 1.1.1.1", address: "1.1.1.1, 1.0.0.1", region: "Cloudflare, Inc.", pingMs: null, favorite: true, signatureOk: true, source: "Bundled list v1" },
+  { id: "dns-google", kind: "dns", name: "Google Public DNS", address: "8.8.8.8, 8.8.4.4", region: "Google LLC", pingMs: null, favorite: false, signatureOk: true, source: "Bundled list v1" },
+  { id: "dns-quad9", kind: "dns", name: "Quad9", address: "9.9.9.9, 149.112.112.112", region: "Quad9 Foundation", pingMs: null, favorite: false, signatureOk: true, source: "Bundled list v1" },
+  { id: "relay-fra", kind: "relay", name: "Example relay: Frankfurt", address: "relay-fra.example.org:51888", region: "EU West", pingMs: null, favorite: false, signatureOk: true, source: "Your relay (example)" },
+  { id: "relay-sgp", kind: "relay", name: "Example relay: Singapore", address: "relay-sgp.example.org:51888", region: "Asia", pingMs: null, favorite: false, signatureOk: true, source: "Your relay (example)" },
 ];

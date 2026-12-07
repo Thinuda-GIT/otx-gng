@@ -18,6 +18,14 @@ describe("data files", () => {
     expect(ok).toBe(true);
   });
 
+  it("the bundled community list matches its schema (Step 15)", () => {
+    const schema = load(join("schemas", "community_list.schema.json"));
+    const list = JSON.parse(readFileSync(join(DATA, "../community/servers.v1.json"), "utf8"));
+    const ok = ajv.validate(schema, list);
+    expect(ajv.errors ?? []).toEqual([]);
+    expect(ok).toBe(true);
+  });
+
   it("covers every data file with a schema", () => {
     expect(files.sort()).toEqual(["anticheat.json", "bench_fixtures.json", "bottleneck_fixtures.json", "games.json", "processes.json", "protected.json", "services_pausable.json", "updaters.json"]);
   });

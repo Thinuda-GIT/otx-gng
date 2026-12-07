@@ -9,6 +9,7 @@ mod background;
 mod bench;
 mod boost;
 mod checkup;
+mod community;
 mod core_client;
 mod etiquette;
 mod foreground;
@@ -419,6 +420,9 @@ pub fn run() {
             geo::geo_lookup,
             quality::net_prefer,
             quality::relay_ping,
+            quality::relay_probe,
+            community::community_list,
+            community::community_update,
             ui_visibility,
             automation::set_automation,
             automation::running_game,

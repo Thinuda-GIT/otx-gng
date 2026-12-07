@@ -54,12 +54,17 @@ fn config(args: &[String]) -> Result<Config, String> {
         allow,
         packets_per_s: pps,
         bytes_per_s: bps,
+        icmp: std::sync::Arc::new(otx_relay::icmp::SystemIcmp),
     })
 }
 
 #[tokio::main]
 async fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
+    if args.iter().any(|a| a == "--version") {
+        println!("otx-relay {}", otx_relay::VERSION);
+        return;
+    }
     let cfg = match config(&args) {
         Ok(c) => c,
         Err(e) => {
@@ -68,7 +73,8 @@ async fn main() {
         }
     };
     println!(
-        "OTX Relay listening on {} for {} client(s), {} allowed range(s)",
+        "OTX Relay {} listening on {} for {} client(s), {} allowed range(s)",
+        otx_relay::VERSION,
         cfg.listen,
         cfg.clients.len(),
         cfg.allow.len()

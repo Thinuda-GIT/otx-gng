@@ -37,6 +37,16 @@ function diagnose(hops: Hop[]): string {
   return `Your path looks healthy: ${dest.avgMs.toFixed(0)} ms to the server.${fakeLoss ? ` Hop ${fakeLoss.n} shows ${fakeLoss.lossPct}% loss, but later hops do not, so that router is only deprioritising test replies. It is not real loss.` : ""}`;
 }
 
+/** What the relay's probe means for the estimate. */
+export function probeText(status: string, targetMs: number | null): string | null {
+  if (status === "ok" && targetMs === null) return "The game server doesn't answer the relay's ICMP echoes, so the relay leg can't be measured: the estimate is unavailable.";
+  if (status === "refused") return "The relay refused to probe that address (private or reserved).";
+  if (status === "rateLimited") return "The relay allows one probe a second. Try again.";
+  if (status === "noReply") return "The relay didn't answer the probe (check its client ID and token, or it may be an older relay without the probe).";
+  if (status === "badRequest") return "The relay rejected the probe request.";
+  return null;
+}
+
 export function Connections() {
   const [games, setGames] = useState<Game[]>([]);
   const [game, setGame] = useState("valorant");
@@ -66,6 +76,8 @@ export function Connections() {
   const [relayId, setRelayId] = useState<string | null>(null);
   const [relayMs, setRelayMs] = useState<number | null>(null);
   const [pinging, setPinging] = useState(false);
+  const [relayToTarget, setRelayToTarget] = useState<number | null>(null);
+  const [probeNote, setProbeNote] = useState<string | null>(null);
   useEffect(
     () =>
       void backend
@@ -81,13 +93,23 @@ export function Connections() {
     const id = relayId ?? relays[0]?.id;
     if (!id) return;
     setPinging(true);
+    setRelayToTarget(null);
+    setProbeNote(null);
     try {
-      setRelayMs(await backend.pingCommunity(id));
+      const ms = await backend.pingCommunity(id);
+      setRelayMs(ms);
+      // The relay pings the game server itself (ICMP echo only), when we know which one.
+      const server = hops?.length ? hops[hops.length - 1]!.ip : null;
+      if (ms !== null && server) {
+        const p = await backend.probeRelay(id, server);
+        setRelayToTarget(p.targetMs);
+        setProbeNote(probeText(p.status, p.targetMs));
+      }
     } finally {
       setPinging(false);
     }
   };
-  const est = relayEstimate(directMs, relayMs, null);
+  const est = relayEstimate(directMs, relayMs, relayToTarget);
 
   return (
     <div>
@@ -211,6 +233,7 @@ export function Connections() {
             role="status"
           >
             {est.text}
+            {probeNote && <span className="mt-1 block text-[13px] text-t2">{probeNote}</span>}
           </p>
         )}
         <p className="mt-3 max-w-3xl text-[13px] text-t2">{RELAY_CAVEATS}</p>

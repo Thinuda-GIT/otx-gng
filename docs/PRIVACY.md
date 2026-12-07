@@ -17,7 +17,12 @@ OTX.GNG — Built and performed by Thinuda.
   - Route analysis: ICMP probes toward your target.
   - Live ping: one small ICMP echo per second to the detected game server, or `1.1.1.1`, while
     the window is open.
-  - Relay test: three small UDP pings to relays you added.
+  - Relay test: three small authenticated UDP pings to relays you added.
+  - "Would a relay help?" (Connections): one request to your relay asking it to send up to 4 ICMP
+    echoes to the game server you are analysing. The relay sees that server's address.
+  - Community list: when you select "Check for a newer list", two small files
+    (`servers.v1.json` and its signature) from the official GitHub repository
+    (raw.githubusercontent.com). Never automatic.
   - Mini HUD (only for games you allowed it for): one small ICMP echo per second to the game
     server (or your first internet hop) while an allowed game runs and you haven't hidden the HUD
     with its hotkey.

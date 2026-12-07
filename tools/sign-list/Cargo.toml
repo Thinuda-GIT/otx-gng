@@ -1,0 +1,12 @@
+[package]
+name = "sign-list"
+description = "Signs community/servers.v1.json for OTX.GNG (Step 15). The private key never enters the repository."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+rust-version.workspace = true
+publish = false
+
+[dependencies]
+otx-lists = { version = "0.2.0", path = "../../crates/otx-lists" }

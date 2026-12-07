@@ -8,7 +8,11 @@ use windows::core::{w, HSTRING, PCWSTR};
 use windows::Win32::Networking::WinHttp::*;
 
 /// (host, path prefix) pairs a download may use.
-const ALLOWED: &[(&str, &str)] = &[("download.db-ip.com", "/free/dbip-")];
+const ALLOWED: &[(&str, &str)] = &[
+    ("download.db-ip.com", "/free/dbip-"),
+    // The signed community list (Step 15), from the official repository.
+    ("raw.githubusercontent.com", "/Thinuda-GIT/otx-gng/main/community/"),
+];
 
 /// Splits and checks an `https://host/path` URL against the allow-list.
 pub fn allowed(url: &str) -> Option<(&str, &str)> {
@@ -124,6 +128,13 @@ pub fn get(url: &str, max: usize, progress: &mut dyn FnMut(usize)) -> Result<Vec
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_community_list_is_allowed_from_the_official_repository_only() {
+        assert!(allowed("https://raw.githubusercontent.com/Thinuda-GIT/otx-gng/main/community/servers.v1.json.sig").is_some());
+        assert!(allowed("https://raw.githubusercontent.com/someone-else/otx-gng/main/community/servers.v1.json").is_none());
+        assert!(allowed("https://raw.githubusercontent.com/Thinuda-GIT/otx-gng/main/community/../x").is_none());
+    }
 
     #[test]
     fn only_db_ip_downloads_are_allowed() {

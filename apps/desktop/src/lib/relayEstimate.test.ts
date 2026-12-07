@@ -42,3 +42,22 @@ describe("relay estimate", () => {
     );
   });
 });
+
+describe("relay probe and client IDs (Step 15)", () => {
+  it("explains every probe outcome that leaves the estimate unavailable", async () => {
+    const { probeText } = await import("../pages/Connections");
+    expect(probeText("ok", 12)).toBeNull();
+    expect(probeText("ok", null)).toMatch(/doesn't answer the relay's ICMP/);
+    expect(probeText("refused", null)).toMatch(/private or reserved/);
+    expect(probeText("rateLimited", null)).toMatch(/one probe a second/);
+    expect(probeText("noReply", null)).toMatch(/client ID and token/);
+  });
+  it("accepts only hex client IDs", async () => {
+    const { isValidClientId } = await import("../pages/CommunityServers");
+    expect(isValidClientId("1a2B3c")).toBe(true);
+    expect(isValidClientId("0123456789abcdef")).toBe(true);
+    expect(isValidClientId("0123456789abcdef0")).toBe(false);
+    expect(isValidClientId("xyz")).toBe(false);
+    expect(isValidClientId("")).toBe(false);
+  });
+});

@@ -88,7 +88,8 @@ export interface Settings {
   autoGameMode: boolean;
   multiFailover: boolean;
   /** Relays you added (address + access token), stored only on this PC. */
-  relays: { id: string; name: string; address: string; token: string }[];
+  /** Relays the user added (Step 15: the client ID and token their host gave them). */
+  relays: { id: string; name: string; address: string; clientId?: string; token: string }[];
   // Onboarding
   firstRunDone: boolean;
   // Developer (Phase 1 only): simulates a game in the foreground to test glass auto-degrade

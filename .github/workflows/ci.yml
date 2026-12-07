@@ -17,7 +17,7 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
       - name: Test
-        run: cargo test --locked -p otx-protocol -p otx-sysinfo -p otx-monitor -p otx-tweaks -p otx-net -p otx-games -p otx-sessions -p otx-checkup -p otx-startup -p otx-hud -p otx-testgame -p otx-core -p otx-relay
+        run: cargo test --locked -p otx-protocol -p otx-sysinfo -p otx-monitor -p otx-tweaks -p otx-net -p otx-games -p otx-sessions -p otx-checkup -p otx-startup -p otx-hud -p otx-lists -p sign-list -p otx-testgame -p otx-core -p otx-relay
       - name: Frame capture with the test game (elevated runner)
         run: |
           cargo build --locked -p otx-testgame
@@ -34,6 +34,21 @@ jobs:
         run: git diff --exit-code -- apps/desktop/src/backend/generated
       - name: Hardware detection runs on the CI machine
         run: cargo run --locked -p otx-sysinfo --example sysinfo
+
+  relay-linux:
+    name: OTX Relay on Linux (the Docker image's platform, incl. the ICMP probe)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - name: Test
+        run: |
+          cat /proc/sys/net/ipv4/ping_group_range
+          cargo test --locked -p otx-relay -p otx-lists
+          cargo test --locked -p otx-relay datagram_echo_reaches_loopback -- --ignored --nocapture
+      - name: Docker image builds
+        run: docker build -f crates/otx-relay/Dockerfile -t otx-relay . && docker run --rm --entrypoint otx-relay otx-relay --version
 
   ui:
     name: UI typecheck, tests, build

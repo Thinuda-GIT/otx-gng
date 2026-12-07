@@ -50,7 +50,7 @@ export function relayEstimate(
       verdict: "unknown",
       viaMs: null,
       savingMs: null,
-      text: `Maybe: it could help only if the relay reaches the game server in under ${r0(budget)} ms. Relays can't report their own ping to a game server yet, so this can't be checked.`,
+      text: `Maybe: it could help only if the relay reaches the game server in under ${r0(budget)} ms. The relay's own ping to the game server isn't known (run Analyze route first, or the server ignores ICMP), so this can't be checked.`,
     };
   }
   const via = toRelayMs + relayToTargetMs + RELAY_OVERHEAD_MS;

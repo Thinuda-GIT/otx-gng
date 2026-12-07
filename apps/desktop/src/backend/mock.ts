@@ -1,5 +1,6 @@
 /** MockBackend: realistic fake data so the whole UI can be reviewed before any system code exists.
  *  It never touches the real system. */
+import type { CommunityStatus, RelayProbe } from "./types";
 import { presetPlan } from "../lib/presets";
 import { mockTweaks } from "./mockData";
 import type { StartupItem } from "./generated/StartupItem";
@@ -766,6 +767,23 @@ export class MockBackend implements Backend {
 
   async getCommunity() {
     return MOCK_COMMUNITY.map((c) => ({ ...c }));
+  }
+
+  async getCommunityStatus(): Promise<CommunityStatus> {
+    return { source: "bundled", version: 1, validUntil: 1830211200, keyConfigured: false, rejected: null };
+  }
+
+  async updateCommunityList(): Promise<CommunityStatus> {
+    await sleep(400);
+    return { ...(await this.getCommunityStatus()), rejected: "This version has no list-signing key yet, so lists aren't downloaded. The bundled list is used." };
+  }
+
+  async probeRelay(id: string, target: string): Promise<RelayProbe> {
+    await sleep(700);
+    const c = MOCK_COMMUNITY.find((x) => x.id === id);
+    if (!c || c.kind !== "relay") return { status: "noReply" as const, targetMs: null, sent: 4, lost: 4 };
+    if (/^(10|127|192\.168)\./.test(target)) return { status: "refused" as const, targetMs: null, sent: 4, lost: 4 };
+    return { status: "ok" as const, targetMs: c.region === "Asia" ? jitter(160, 0.1) : jitter(9, 0.2), sent: 4, lost: 0 };
   }
 
   async pingCommunity(id: string) {

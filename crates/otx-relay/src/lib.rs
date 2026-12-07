@@ -7,16 +7,24 @@
 //! `tag` = first 16 bytes of HMAC-SHA256(token, everything before the tag + payload).
 //! Relay → client: "OTXR" | seq-less | src ip (4) | src port (2) | payload (no tag: the client
 //! only accepts replies from the relay address it is talking to).
-//! Ping: "OTXP" | 8 bytes nonce → echoed back unchanged (rate-limited, no auth needed).
+//! Control frames (ping, health/version, ICMP probe): see `control` — authenticated like data.
 //!
 //! Safety properties (all unit/integration tested):
-//! * unknown client ids or bad tags are dropped;
+//! * every endpoint needs the client's token: unknown client ids or bad tags are dropped silently
+//!   (no reply, so the relay can't be used to reflect traffic);
 //! * destinations outside the allow-list are dropped (never an open proxy);
 //! * per-client token-bucket rate limits;
 //! * duplicate `seq` within a window is dropped (dual-path: first copy wins);
-//! * payloads are never logged or stored.
+//! * payloads are never logged or stored;
+//! * the probe sends ICMP echo only, at most 10 per request and 1 request a second per token, never
+//!   to private or reserved addresses.
 
+pub mod control;
+pub mod icmp;
 pub mod server;
+
+/// The relay's version, reported by the health endpoint.
+pub const VERSION: &str = env!("CARGO_PKG_VERSION");
 
 use hmac::{Hmac, Mac};
 use sha2::Sha256;
@@ -24,7 +32,6 @@ use std::net::{Ipv4Addr, SocketAddrV4};
 
 pub const DATA: &[u8; 4] = b"OTX1";
 pub const REPLY: &[u8; 4] = b"OTXR";
-pub const PING: &[u8; 4] = b"OTXP";
 pub const HEADER: usize = 4 + 8 + 4 + 4 + 2 + 16;
 pub const MAX_PAYLOAD: usize = 1400;
 

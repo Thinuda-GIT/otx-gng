@@ -391,3 +391,29 @@ Format: date · decision · why · alternatives considered.
   in; critical messages still go through Windows and the tooltip.
 - **Critical toasts never pop a banner while a game runs,** even before its window is in front.
 - **Mini HUD tray item** is greyed out unless the running game's profile allows the HUD.
+
+## 2026-12-07 — D-v3-26: Signed community lists and relay hardening (Step 15)
+- **Ed25519 with `ring` 0.17.14** (already in the local Cargo cache, so nothing new was downloaded): verify only in
+  the app, sign only in `tools/sign-list`. The signature covers the exact file bytes; the file is never re-serialised
+  before checking.
+- **No key built in yet:** generating the official key is Thinuda's (2.9, secrets). Until the public key is in
+  `crates/otx-lists/keys/official.pub`, the app uses the bundled list and the download button is off. Tests use
+  throwaway keys generated at run time; no private key exists in the repository, and `sign-list keygen` refuses to
+  write inside a git work tree.
+- **What is checked, in order:** signature (any embedded key), schema (`deny_unknown_fields`, https URLs, IP syntax,
+  lengths, unique ids; JSON Schema `data/schemas/community_list.schema.json` for the bundled file), `validUntil` in the
+  future, `version` not below the highest accepted on this PC (stored next to the cached copy; never below the bundled
+  version). A rejected download leaves the previous list in use and says why.
+- **Bundled list trusted without a signature:** it ships inside the (code-signed) app. It holds three public DNS
+  resolvers with their operators' privacy policies and no relays (none has gone through a reviewed pull request yet).
+- **Downloads only on request,** from `raw.githubusercontent.com/Thinuda-GIT/otx-gng/main/community/` (added to the
+  WinHTTP allow-list), at most 256 KB.
+- **Relay: every endpoint authenticated.** The old unauthenticated "OTXP" ping is gone (it was a small reflection
+  vector); ping, health/version and probe are HMAC-tagged control frames with a nonce. Unknown or forged frames get no
+  reply. v0.2 apps can no longer ping a v0.3 relay (documented in RELAY_HOSTING.md).
+- **Probe:** ICMP echo only, ≤ 10 per request, 1 request/s per token, relay-chosen payload, RFC 6890 special ranges
+  refused. Linux uses an unprivileged ICMP datagram socket (no raw socket, no capabilities); Windows uses
+  `IcmpSendEcho`. The Linux path is compiled on Windows too (it only fails at run time there), so it is type-checked
+  here, but it **runs only in the Docker image: Experimental until a Linux CI job or manual check exercises it**.
+- **App:** relays need a client ID and token (as the relay's `clients.txt` already did); the Route Lab estimate uses
+  the probe's median and says "unavailable" when the server ignores ICMP.

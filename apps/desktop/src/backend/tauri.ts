@@ -32,6 +32,16 @@ import type {
   GeoStatus,
 } from "./types";
 import type { MatchRecord, MatchSummary } from "./types";
+import type { CommunityStatus, RelayProbe } from "./types";
+import type { CommunityList } from "./generated/CommunityList";
+
+interface WireCommunity {
+  source: "bundled" | "downloaded";
+  list: CommunityList;
+  keyConfigured: boolean;
+  rejected: string | null;
+}
+const statusOf = (s: WireCommunity): CommunityStatus => ({ source: s.source, version: s.list.version, validUntil: s.list.validUntil, keyConfigured: s.keyConfigured, rejected: s.rejected });
 import type { CheckupReport } from "./generated/CheckupReport";
 import type { RepairId } from "./generated/RepairId";
 import type { BenchRun } from "./generated/BenchRun";
@@ -625,7 +635,12 @@ export class TauriBackend extends MockBackend {
   /* ---------------- Community relays (Phase 9) ---------------- */
 
   override async getCommunity(): Promise<CommunityEntry[]> {
-    return useSettings.getState().relays.map((r) => ({
+    const s = await invoke<WireCommunity>("community_list");
+    const from = s.source === "downloaded" ? `Signed list v${s.list.version}` : `Bundled list v${s.list.version}`;
+    const dns: CommunityEntry[] = s.list.dns.map((d) => ({ id: `dns-${d.id}`, kind: "dns", name: d.name, address: d.ipv4.join(", "), region: d.operator, pingMs: null, favorite: false, signatureOk: true, source: from }));
+    // Relays from the list can be measured once their host gives you a client ID and token.
+    const listed: CommunityEntry[] = s.list.relays.map((r) => ({ id: `list-${r.id}`, kind: "relay", name: r.name, address: r.address, region: r.region, pingMs: null, favorite: false, signatureOk: true, source: `${from} · ${r.operator}` }));
+    const mine: CommunityEntry[] = useSettings.getState().relays.map((r) => ({
       id: r.id,
       kind: "relay",
       name: r.name,
@@ -634,14 +649,34 @@ export class TauriBackend extends MockBackend {
       pingMs: null,
       favorite: false,
       signatureOk: true,
-      source: "Your relay (token stored on this PC)",
+      source: r.clientId ? "Your relay (ID and token stored on this PC)" : "Your relay: add its client ID to test it",
     }));
+    return [...dns, ...mine, ...listed];
+  }
+
+  private relayCreds(id: string) {
+    const r = useSettings.getState().relays.find((x) => x.id === id);
+    return r?.clientId ? { address: r.address, clientIdHex: r.clientId, token: r.token } : null;
   }
 
   override async pingCommunity(id: string): Promise<number | null> {
-    const r = useSettings.getState().relays.find((x) => x.id === id);
-    if (!r) return null;
-    return invoke<number | null>("relay_ping", { address: r.address });
+    const c = this.relayCreds(id);
+    if (!c) return null;
+    return invoke<number | null>("relay_ping", c);
+  }
+
+  override async getCommunityStatus(): Promise<CommunityStatus> {
+    return statusOf(await invoke<WireCommunity>("community_list"));
+  }
+
+  override async updateCommunityList(): Promise<CommunityStatus> {
+    return statusOf(await invoke<WireCommunity>("community_update"));
+  }
+
+  override async probeRelay(id: string, target: string): Promise<RelayProbe> {
+    const c = this.relayCreds(id);
+    if (!c) return { status: "noReply", targetMs: null, sent: 0, lost: 0 };
+    return invoke<RelayProbe>("relay_probe", { ...c, target, count: 4 });
   }
 
   /* ---------------- Sessions (Step 5) ---------------- */

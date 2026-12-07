@@ -355,6 +355,26 @@ export interface CommunityEntry {
   source: string;
 }
 
+/** The community list in use (Step 15). */
+export interface CommunityStatus {
+  source: "bundled" | "downloaded";
+  version: number;
+  validUntil: number;
+  /** This build has a list-signing key; without one, lists aren't downloaded. */
+  keyConfigured: boolean;
+  /** Why the last download, or the saved copy, wasn't used. */
+  rejected: string | null;
+}
+
+/** "Would a relay help?": the relay's own ICMP echoes to the game server (Step 15). */
+export interface RelayProbe {
+  status: "ok" | "refused" | "rateLimited" | "badRequest" | "noReply";
+  /** Median round trip from the relay; null when the target ignores ICMP. */
+  targetMs: number | null;
+  sent: number;
+  lost: number;
+}
+
 export interface TuneFinding {
   id: string;
   title: string;
@@ -447,6 +467,10 @@ export interface Backend {
   getTuneFindings(): Promise<TuneFinding[]>;
   getCommunity(): Promise<CommunityEntry[]>;
   pingCommunity(id: string): Promise<number | null>;
+  getCommunityStatus(): Promise<CommunityStatus>;
+  /** Downloads the signed list (only when the user asks) and returns what is in use now. */
+  updateCommunityList(): Promise<CommunityStatus>;
+  probeRelay(id: string, target: string): Promise<RelayProbe>;
   // Sessions (Step 5)
   listSessions(): Promise<MatchSummary[]>;
   getSession(id: number): Promise<MatchRecord | null>;

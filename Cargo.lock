@@ -2751,9 +2751,11 @@ dependencies = [
  "otx-checkup",
  "otx-games",
  "otx-hud",
+ "otx-lists",
  "otx-monitor",
  "otx-net",
  "otx-protocol",
+ "otx-relay",
  "otx-sessions",
  "otx-startup",
  "otx-sysinfo",
@@ -2780,6 +2782,16 @@ dependencies = [
  "serde_json",
  "ts-rs",
  "windows 0.61.3",
+]
+
+[[package]]
+name = "otx-lists"
+version = "0.2.0"
+dependencies = [
+ "ring",
+ "serde",
+ "serde_json",
+ "ts-rs",
 ]
 
 [[package]]
@@ -2822,7 +2834,9 @@ name = "otx-relay"
 version = "0.2.0"
 dependencies = [
  "hmac",
+ "otx-net",
  "sha2",
+ "socket2",
  "tokio",
 ]
 
@@ -3412,6 +3426,20 @@ dependencies = [
 ]
 
 [[package]]
+name = "ring"
+version = "0.17.14"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "a4689e6c2294d81e88dc6261c768b63bc4fcdb852be6d1352498b114f61383b7"
+dependencies = [
+ "cc",
+ "cfg-if",
+ "getrandom 0.2.17",
+ "libc",
+ "untrusted",
+ "windows-sys 0.52.0",
+]
+
+[[package]]
 name = "rusqlite"
 version = "0.37.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -3764,6 +3792,13 @@ name = "shlex"
 version = "2.0.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "f8fadd59c855ef2080decdef8ff161eb6661b86933c9d82e5ba29dc602a55aba"
+
+[[package]]
+name = "sign-list"
+version = "0.2.0"
+dependencies = [
+ "otx-lists",
+]
 
 [[package]]
 name = "signal-hook-registry"
@@ -4822,6 +4857,12 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "c6f5d3c3b1bf09027a88a6bc961fc00497d651009560b5463668dc81b0fa87a8"
 
 [[package]]
+name = "untrusted"
+version = "0.9.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "8ecb6da28b8a351d773b68d5825ac39017e680750f980f3a1a85cd8dd28a47c1"
+
+[[package]]
 name = "url"
 version = "2.5.8"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -5457,6 +5498,15 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "75283be5efb2831d37ea142365f009c02ec203cd29a3ebecbc093d52315b66d0"
 dependencies = [
  "windows-targets 0.42.2",
+]
+
+[[package]]
+name = "windows-sys"
+version = "0.52.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "282be5f36a8ce781fad8c8ae18fa3f9beff57ec1b52cb3de0789201425d9a33d"
+dependencies = [
+ "windows-targets 0.52.6",
 ]
 
 [[package]]

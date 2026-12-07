@@ -551,3 +551,21 @@ test("game-time etiquette: hotkeys are off until turned on (Step 14)", async ({ 
   const on = await page.evaluate(() => JSON.parse(localStorage.getItem("otx-gng.settings") ?? "{}").state?.hudShortcutOn);
   expect(on).toBe(true);
 });
+
+test("community servers: bundled list, client ID and token needed to add a relay (Step 15)", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await boot(page, "full");
+  await open(page, "Community Servers");
+  await expect(page.getByText("Quad9").first()).toBeVisible();
+  await expect(page.getByText(/List bundled with this version \(v1\)/)).toBeVisible();
+  await expect(page.getByRole("button", { name: "Check for a newer list" })).toBeDisabled();
+  await page.getByLabel("Relay address").fill("relay.example.org:51888");
+  await page.getByLabel("Relay access token").fill("0123456789abcdef0123");
+  const add = page.getByRole("button", { name: "Add relay" });
+  await expect(add).toBeDisabled();
+  await page.getByLabel("Relay client ID").fill("nothex");
+  await expect(add).toBeDisabled();
+  await page.getByLabel("Relay client ID").fill("1a2b3c");
+  await expect(add).toBeEnabled();
+  await expectAccessible(page, "community servers");
+});
