@@ -26,6 +26,14 @@ OTX.GNG never promises FPS gains. Each tweak explains what it changes and how to
 | [Faster TCP acknowledgements](#nagle) | Network | Moderate | Experimental | Works | Reboot |
 | [Multimedia scheduler Games profile](#mmcss-games) | Game | Moderate | Experimental | Works | None |
 | [Timer resolution](#timer-res) | System | Advanced | Experimental | Held back | None |
+| [Optimizations for windowed games](#windowed-optimizations) | Game | Safe | Documented | Works | Game |
+| [Don't upload updates to other PCs](#do-no-peer-upload) | Network | Safe | Documented | Works | None |
+| [Limit background update downloads](#do-bandwidth-limit) | Network | Safe | Documented | Works | None |
+| [Update active hours: 8 AM to 2 AM](#wu-active-hours) | System | Safe | Documented | Works | None |
+| [Power mode: Best performance](#power-mode-best) | Power | Safe | Documented | Works | None |
+| [Pause selected services during play](#services-pause) | System | Moderate | Community-reported | Works | None |
+| [Close chosen apps during play](#close-on-boost) | System | Moderate | Community-reported | Works | None |
+| [Wi-Fi game mode](#wifi-game-mode) | Network | Safe | Experimental | Not available | None |
 
 ## Unreal Engine config tuner <a id="ue-config"></a>
 
@@ -351,3 +359,133 @@ Requests a finer system timer. Windows 10 2004+ and Windows 11 changed how this 
 - **Scope:** Session · **Restart:** None · **Applied from:** PC Boost
 - **Preconditions:** Windows 10 22H2 or Windows 11
 - **Status:** Held back — Hidden until a Benchmark Lab run on this PC shows a measurable gain. On Windows 11 the request has no effect on other apps unless an extra system setting is changed.
+
+## Optimizations for windowed games <a id="windowed-optimizations"></a>
+
+DirectX 10 and 11 games in windowed or borderless mode use the flip model, like fullscreen games do.
+
+- **Problem it solves:** Older DirectX games in a window or borderless mode use a slower presentation path with extra latency.
+- **Mechanism:** Sets SwapEffectUpgradeEnable=1 inside your DirectX graphics preferences string and keeps its other entries (Settings → Display → Graphics → Default graphics settings). ([documentation](https://support.microsoft.com/en-us/article/3f006843-2c7e-4ed0-9a5e-f9389e535952))
+  - `HKCU\Software\Microsoft\DirectX\UserGpuPreferences\DirectXUserGlobalSettings: entry SwapEffectUpgradeEnable=1`
+- **Helps when:** DirectX 10 or 11 games played windowed or borderless; You want Auto HDR or variable refresh rate in windowed games
+- **Does not help when:** Exclusive fullscreen games; DirectX 12 and Vulkan games (they already use the flip model)
+- **Risk:** Safe — side effects: A few older games show overlays or capture tools incorrectly; turn it off for those
+- **Evidence:** Documented — sources: https://support.microsoft.com/en-us/article/3f006843-2c7e-4ed0-9a5e-f9389e535952
+- **Success metric:** Latency — Frame time and input latency in windowed mode. Test plan: Benchmark Lab A/B in borderless mode: 5 runs off vs 5 runs on, same scene; compare P99 frame time and stutters. Restart the game between sides.
+- **Scope:** Persistent · **Restart:** Game · **Applied from:** PC Boost
+- **Preconditions:** Windows 11
+- **Status:** Works
+
+## Don't upload updates to other PCs <a id="do-no-peer-upload"></a>
+
+Windows Update stops sharing downloaded updates with other PCs, so your upload stays free for games.
+
+- **Problem it solves:** Delivery Optimization can upload update files to other PCs, using your upload bandwidth in the background.
+- **Mechanism:** Sets the Delivery Optimization download mode policy to HTTP only (0): updates still download from Microsoft, without peer-to-peer sharing. ([documentation](https://learn.microsoft.com/windows/deployment/do/waas-delivery-optimization-reference))
+  - `HKLM\SOFTWARE\Policies\Microsoft\Windows\DeliveryOptimization\DODownloadMode = 0 (DWORD)`
+- **Helps when:** Your upload speed is low and other PCs on the internet download updates from you
+- **Does not help when:** Peer sharing is already off (Settings → Windows Update → Advanced options → Delivery Optimization); Your organization manages updates
+- **Risk:** Safe — side effects: Settings shows "Some settings are managed by your organization" for Delivery Optimization until you undo it; Several PCs at home each download updates from the internet
+- **Evidence:** Documented — sources: https://learn.microsoft.com/windows/deployment/do/waas-delivery-optimization-reference
+- **Success metric:** Network — Upload used by Delivery Optimization. Test plan: Check Settings → Delivery Optimization → Activity monitor before and after a week; upload to internet PCs should be 0.
+- **Scope:** Persistent · **Restart:** None · **Applied from:** PC Boost
+- **Preconditions:** Windows 10 22H2 or Windows 11
+- **Status:** Works
+
+## Limit background update downloads <a id="do-bandwidth-limit"></a>
+
+Background Windows Update downloads use at most a quarter of your bandwidth.
+
+- **Problem it solves:** A large background update download can fill the line and raise ping while you play.
+- **Mechanism:** Sets the Delivery Optimization policy for background downloads to at most 25% of the measured bandwidth (default 0 = adjusts by itself). ([documentation](https://learn.microsoft.com/windows/deployment/do/waas-delivery-optimization-reference))
+  - `HKLM\SOFTWARE\Policies\Microsoft\Windows\DeliveryOptimization\DOPercentageMaxBackgroundBandwidth = 25 (DWORD)`
+- **Helps when:** Slow or shared connections where update downloads cause lag spikes
+- **Does not help when:** Fast connections with plenty of headroom; Lag caused by other apps or devices on the network
+- **Risk:** Safe — side effects: Background updates take longer to download; Settings shows "Some settings are managed by your organization" for Delivery Optimization until you undo it
+- **Evidence:** Documented — sources: https://learn.microsoft.com/windows/deployment/do/waas-delivery-optimization-reference
+- **Success metric:** Network — Ping and jitter while an update downloads. Test plan: Network Analyzer quality test during a large update download, off vs on; compare ping, jitter and loss.
+- **Scope:** Persistent · **Restart:** None · **Applied from:** PC Boost
+- **Preconditions:** Windows 10 22H2 or Windows 11
+- **Status:** Works
+
+## Update active hours: 8 AM to 2 AM <a id="wu-active-hours"></a>
+
+Windows doesn't restart for updates from 8 AM to 2 AM, the longest window it allows. Updates still install.
+
+- **Problem it solves:** An update restart at the wrong moment ends a game or a match.
+- **Mechanism:** Turns on the active hours policy with 8:00 to 2:00 (18 hours, the maximum). Restarts for updates happen outside these hours. ([documentation](https://learn.microsoft.com/windows/deployment/update/waas-restart))
+  - `HKLM\SOFTWARE\Policies\Microsoft\Windows\WindowsUpdate\SetActiveHours = 1 (DWORD)`
+  - `…\ActiveHoursStart = 8 (DWORD)`
+  - `…\ActiveHoursEnd = 2 (DWORD)`
+- **Helps when:** You play in the evening or at night and updates have restarted the PC
+- **Does not help when:** You already set active hours that cover your gaming time; Your organization manages updates
+- **Risk:** Safe — side effects: You can't change active hours in Settings while this is on (Settings says it's managed); undo it to change them; Updates that need a restart wait for the hours from 2 AM to 8 AM, or for you to restart
+- **Evidence:** Documented — sources: https://learn.microsoft.com/windows/deployment/update/waas-restart
+- **Success metric:** Input — Update restarts during play. Test plan: Not a performance tweak: check the update history in Settings for restarts during play over a month.
+- **Scope:** Persistent · **Restart:** None · **Applied from:** PC Boost
+- **Preconditions:** Windows 10 22H2 or Windows 11
+- **Status:** Works
+
+## Power mode: Best performance <a id="power-mode-best"></a>
+
+Boost switches the Windows 11 power mode to Best performance for the game session and puts it back afterwards.
+
+- **Problem it solves:** Balanced power mode can hold back CPU clocks while a game runs.
+- **Mechanism:** Calls PowerSetUserConfiguredACPowerMode during a Boost session; the previous mode is restored when the session ends. ([documentation](https://learn.microsoft.com/en-us/windows/win32/api/powrprof/nf-powrprof-powersetuserconfiguredacpowermode))
+  - `Windows 11 power mode (plugged in): your mode → Best performance, then back`
+- **Helps when:** CPU-limited games on Windows 11 PCs in Balanced mode
+- **Does not help when:** GPU-limited games; Windows 10 (no power mode API; Boost uses the power plan there)
+- **Risk:** Safe — side effects: More power use and heat while the session runs
+- **Evidence:** Documented — sources: https://learn.microsoft.com/en-us/windows/win32/api/powrprof/nf-powrprof-powersetuserconfiguredacpowermode, https://support.microsoft.com/windows/change-the-power-mode-for-your-windows-pc-c2aff038-22c9-f46d-5ca0-78696fdf2de8
+- **Success metric:** FPS and smoothness — 1% low FPS. Test plan: Benchmark Lab Baseline vs Boosted, 5 runs each, same scene.
+- **Scope:** Session · **Restart:** None · **Applied from:** Game session
+- **Preconditions:** Windows 11
+- **Status:** Works — Part of Boost: applied while a game session runs and put back afterwards (Home → Boost).
+
+## Pause selected services during play <a id="services-pause"></a>
+
+Boost pauses services you picked from a curated list (search indexer, known updaters) and restores them after the session.
+
+- **Problem it solves:** Indexing and updater services can use disk and CPU in the middle of a match.
+- **Mechanism:** Stops only the services you chose from services_pausable.json during a session, then restores their exact state and start type. ([documentation](https://learn.microsoft.com/en-us/windows/win32/services/services))
+  - `The chosen services: Running → Stopped during the session, then back`
+- **Helps when:** Disk or CPU spikes from indexing or updaters during play
+- **Does not help when:** Those services are idle anyway; Games limited by the GPU
+- **Risk:** Moderate — side effects: Search results and app updates wait until the session ends
+- **Evidence:** Community-reported — sources: https://learn.microsoft.com/en-us/windows/win32/services/services
+- **Success metric:** FPS and smoothness — Stutter count. Test plan: Sessions: compare stutters and background disk activity with and without the pause.
+- **Scope:** Session · **Restart:** None · **Applied from:** Game session
+- **Preconditions:** Windows 10 22H2 or Windows 11
+- **Status:** Works — Set up in PC Boost → Background apps & services. Off by default; only a curated list.
+
+## Close chosen apps during play <a id="close-on-boost"></a>
+
+Boost asks the apps you chose to close when a game starts, and can start them again afterwards.
+
+- **Problem it solves:** Some heavy apps keep using CPU, memory or network while you play.
+- **Mechanism:** Sends a normal close request to the app's windows and waits; it is never killed unless you chose "force" for that app. ([documentation](https://learn.microsoft.com/en-us/windows/win32/winmsg/wm-close))
+  - `The chosen apps: closed during the session; optionally started again afterwards`
+- **Helps when:** A known heavy app runs in the background while you play
+- **Does not help when:** Apps you need during play (voice chat, streaming)
+- **Risk:** Moderate — side effects: Unsaved work in a closed app may prompt or be lost if you chose force
+- **Evidence:** Community-reported — sources: https://learn.microsoft.com/en-us/windows/win32/winmsg/wm-close
+- **Success metric:** FPS and smoothness — Background CPU during play. Test plan: Sessions: compare background CPU and stutters with and without closing the app.
+- **Scope:** Session · **Restart:** None · **Applied from:** Game session
+- **Preconditions:** Windows 10 22H2 or Windows 11
+- **Status:** Works — Set up per app in PC Boost → Background apps & services. Off by default.
+
+## Wi-Fi game mode <a id="wifi-game-mode"></a>
+
+Reduces background Wi-Fi scanning while a game runs.
+
+- **Problem it solves:** Background Wi-Fi scans can cause ping spikes every minute or so.
+- **Mechanism:** Would pause background Wi-Fi scanning for the session (WLAN API) and restore it afterwards. ([documentation](https://learn.microsoft.com/en-us/windows/win32/nativewifi/portal))
+  - `Wi-Fi background scan: on → paused during the session`
+- **Helps when:** Regular ping spikes on Wi-Fi
+- **Does not help when:** Wired connections
+- **Risk:** Safe — side effects: Wi-Fi doesn't look for better networks during the session
+- **Evidence:** Experimental — sources: https://learn.microsoft.com/en-us/windows/win32/nativewifi/portal
+- **Success metric:** Network — Ping spikes on Wi-Fi. Test plan: Network Analyzer 10-minute test, off vs on.
+- **Scope:** Session · **Restart:** None · **Applied from:** Game session
+- **Preconditions:** Windows 10 22H2 or Windows 11
+- **Status:** Not available — Not available yet: arrives with Network 2.0 (Wi-Fi Doctor).

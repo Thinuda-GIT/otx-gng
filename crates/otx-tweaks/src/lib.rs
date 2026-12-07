@@ -1,6 +1,7 @@
 //! OTX.GNG tweaks: declarative manifests + one generic engine. See `engine` for the contract.
 
 pub mod card;
+pub mod dx;
 pub mod engine;
 pub mod model;
 pub mod win;

@@ -1,6 +1,5 @@
 /** Static seed data for the MockBackend. Realistic, but every value here is FAKE preview data.
  *  The UI shows a "Preview data" chip while the mock backend is active. */
-import { tweaksFromCards } from "./cards";
 import type {
   Adapter,
   ChangeRecord,
@@ -154,7 +153,10 @@ export const MOCK_GAME_PROCESS = (g: Game): Proc =>
   });
 
 /** PC Boost entries come from the Tweak Cards (crates/otx-tweaks/data/cards.json). */
-export const MOCK_TWEAKS: Omit<Tweak, "enabled" | "notRecommendedIf">[] = tweaksFromCards();
+/** The tweak list from the Tweak Cards, loaded on first use (cards.json stays out of the entry bundle). */
+export async function mockTweaks(): Promise<Omit<Tweak, "enabled" | "notRecommendedIf">[]> {
+  return (await import("./cards")).tweaksFromCards();
+}
 
 /** Rules are evaluated against MOCK_SYSTEM by the mock. */
 export const MOCK_NOT_RECOMMENDED: Record<string, { label: string; when: (s: SystemInfo) => boolean }[]> = {

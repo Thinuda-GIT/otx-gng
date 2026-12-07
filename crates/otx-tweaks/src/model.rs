@@ -78,6 +78,11 @@ pub enum Op {
         setting: SpiSetting,
         value: Vec<u32>,
     },
+    /// One entry of the per-user DirectX preferences string (see `dx`); user scope only.
+    DxPref {
+        entry: String,
+        value: String,
+    },
 }
 
 /// The value an operation found before it ran (the snapshot used for revert).
@@ -106,6 +111,11 @@ pub enum Prev {
     Spi {
         setting: SpiSetting,
         value: Vec<u32>,
+    },
+    /// The entry's previous value; `None` = the entry was absent.
+    DxPref {
+        entry: String,
+        value: Option<String>,
     },
 }
 

@@ -1,6 +1,7 @@
 /** MockBackend: realistic fake data so the whole UI can be reviewed before any system code exists.
  *  It never touches the real system. */
 import { presetPlan } from "../lib/presets";
+import { mockTweaks } from "./mockData";
 import { ramStatusFrom } from "../lib/ramPolicy";
 import type {
   Backend,
@@ -47,7 +48,6 @@ import {
   MOCK_SYSTEM,
   MOCK_TUNE,
   MOCK_TWEAK_CHANGES,
-  MOCK_TWEAKS,
   WINDOWS_DEFAULT_ON,
 } from "./mockData";
 import { clamp } from "../lib/format";
@@ -62,9 +62,11 @@ export class MockBackend implements Backend {
   readonly kind: "mock" | "tauri" = "mock";
 
   private gameRunning: Game | null = null;
-  private tweakState = new Map<string, boolean>(
-    MOCK_TWEAKS.map((t) => [t.id, WINDOWS_DEFAULT_ON.has(t.id) || t.id === "nic-power" || t.id === "game-dvr"]),
-  );
+  /** Tweak on/off; unset ids start in the sample state below. */
+  private tweakState = new Map<string, boolean>();
+  private tweakOn(id: string): boolean {
+    return this.tweakState.get(id) ?? (WINDOWS_DEFAULT_ON.has(id) || id === "nic-power" || id === "game-dvr");
+  }
   private changes: ChangeRecord[] = [...MOCK_CHANGES];
   private ramHistory: RamCleanResult[] = [];
   private usedMB = 11_880;
@@ -231,16 +233,16 @@ export class MockBackend implements Backend {
 
   async getTweaks(): Promise<Tweak[]> {
     await sleep(100);
-    return MOCK_TWEAKS.map((t) => ({
+    return (await mockTweaks()).map((t) => ({
       ...t,
-      enabled: this.tweakState.get(t.id) ?? false,
+      enabled: this.tweakOn(t.id),
       notRecommendedIf: (MOCK_NOT_RECOMMENDED[t.id] ?? []).map((r) => ({ label: r.label, matches: r.when(MOCK_SYSTEM.info) })),
     }));
   }
 
   async setTweak(id: string, enabled: boolean, dryRun: boolean): Promise<TweakApplyResult> {
     await sleep(dryRun ? 120 : 380);
-    const t = MOCK_TWEAKS.find((x) => x.id === id);
+    const t = (await mockTweaks()).find((x) => x.id === id);
     if (!t) return { ok: false, dryRun, changes: [], error: "Unknown tweak id" };
     if (!t.supported) return { ok: false, dryRun, changes: [], error: t.unsupportedReason };
     const changes = (MOCK_TWEAK_CHANGES[id] ?? []).map((c) => (enabled ? c : `Revert: ${c}`));
@@ -255,10 +257,10 @@ export class MockBackend implements Backend {
   async applyPreset(preset: Exclude<TweakPreset, "custom">, dryRun: boolean): Promise<TweakApplyResult> {
     const changes: string[] = [];
     if (preset === "default") {
-      for (const t of MOCK_TWEAKS) {
+      for (const t of await mockTweaks()) {
         if (!t.supported) continue;
         const want = WINDOWS_DEFAULT_ON.has(t.id);
-        if ((this.tweakState.get(t.id) ?? false) !== want) changes.push(...(await this.setTweak(t.id, want, dryRun)).changes);
+        if (this.tweakOn(t.id) !== want) changes.push(...(await this.setTweak(t.id, want, dryRun)).changes);
       }
       return { ok: true, dryRun, changes };
     }
@@ -377,7 +379,7 @@ export class MockBackend implements Backend {
     await sleep(300);
     const c = this.changes.find((x) => x.id === id);
     if (!c) return;
-    const t = MOCK_TWEAKS.find((x) => x.title === c.title);
+    const t = (await mockTweaks()).find((x) => x.title === c.title);
     if (t) this.tweakState.set(t.id, WINDOWS_DEFAULT_ON.has(t.id));
     if (c.kind === "dns") this.activeDns = null;
     this.changes = this.changes.filter((x) => x.id !== id);
@@ -385,7 +387,7 @@ export class MockBackend implements Backend {
 
   async revertAll() {
     await sleep(700);
-    for (const t of MOCK_TWEAKS) this.tweakState.set(t.id, WINDOWS_DEFAULT_ON.has(t.id));
+    for (const t of await mockTweaks()) this.tweakState.set(t.id, WINDOWS_DEFAULT_ON.has(t.id));
     this.changes = [];
     this.activeDns = null;
     this.priorities.clear();

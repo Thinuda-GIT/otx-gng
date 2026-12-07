@@ -5,44 +5,13 @@
 use crate::AppState;
 use otx_checkup::*;
 use otx_protocol::{ActionResult, Request, Response};
+use otx_tweaks::dx;
 use otx_tweaks::model::{Op, RegValue, Root};
 use otx_tweaks::{win::WinSys, Scope, Sys};
 use std::time::{Duration, Instant};
 
 const GAMEBAR_KEY: &str = r"Software\Microsoft\GameBar";
-const DX_KEY: &str = r"Software\Microsoft\DirectX\UserGpuPreferences";
-const DX_VALUE: &str = "DirectXUserGlobalSettings";
-const DX_SWAP: &str = "SwapEffectUpgradeEnable";
 const WINDOWED_LEDGER_ID: &str = "repair-windowed-optimizations";
-
-/// Value of one entry in the `DirectXUserGlobalSettings` string ("Key=Value;Key=Value;").
-pub fn dx_get(s: &str, key: &str) -> Option<String> {
-    s.split(';').find_map(|e| {
-        let (k, v) = e.split_once('=')?;
-        k.trim().eq_ignore_ascii_case(key).then(|| v.trim().to_string())
-    })
-}
-
-/// Sets one entry and keeps every other entry and their order (Appendix A: "preserve its other
-/// entries").
-pub fn dx_set(s: &str, key: &str, value: &str) -> String {
-    let mut found = false;
-    let mut parts: Vec<String> = s
-        .split(';')
-        .filter(|e| !e.trim().is_empty())
-        .map(|e| match e.split_once('=') {
-            Some((k, _)) if k.trim().eq_ignore_ascii_case(key) => {
-                found = true;
-                format!("{key}={value}")
-            }
-            _ => e.to_string(),
-        })
-        .collect();
-    if !found {
-        parts.push(format!("{key}={value}"));
-    }
-    format!("{};", parts.join(";"))
-}
 
 /// Tools that change the same settings as OTX (process name → display name).
 const OPTIMIZERS: &[(&str, &str)] = &[
@@ -126,8 +95,8 @@ fn user_facts() -> Facts {
         Ok(None) => Some(true),
         _ => None,
     };
-    f.power.windowed_optimizations = match sys.reg_get(Root::Hkcu, DX_KEY, DX_VALUE) {
-        Ok(Some(RegValue::Sz(s))) => Some(dx_get(&s, DX_SWAP).as_deref() == Some("1")),
+    f.power.windowed_optimizations = match sys.reg_get(Root::Hkcu, dx::KEY, dx::VALUE) {
+        Ok(Some(RegValue::Sz(s))) => Some(dx::get(&s, dx::SWAP_EFFECT_UPGRADE).as_deref() == Some("1")),
         Ok(None) => Some(false),
         _ => None,
     };
@@ -232,15 +201,9 @@ pub async fn checkup_repair(state: tauri::State<'_, AppState>, repair: RepairId,
                 (m.id, m.ops)
             }
             RepairId::WindowedOptimizations => {
-                let cur = match sys.reg_get(Root::Hkcu, DX_KEY, DX_VALUE)? {
-                    Some(RegValue::Sz(s)) => s,
-                    _ => String::new(),
-                };
-                let ops = vec![Op::Reg {
-                    root: Root::Hkcu,
-                    key: DX_KEY.into(),
-                    name: DX_VALUE.into(),
-                    value: RegValue::Sz(dx_set(&cur, DX_SWAP, "1")),
+                let ops = vec![Op::DxPref {
+                    entry: dx::SWAP_EFFECT_UPGRADE.into(),
+                    value: "1".into(),
                 }];
                 (WINDOWED_LEDGER_ID.to_string(), ops)
             }
@@ -491,24 +454,6 @@ mod win {
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn dx_string_keeps_other_entries() {
-        assert_eq!(
-            dx_get("SwapEffectUpgradeEnable=1;VRROptimizeEnable=0;", DX_SWAP).as_deref(),
-            Some("1")
-        );
-        assert_eq!(dx_get("VRROptimizeEnable=0;", DX_SWAP), None);
-        assert_eq!(dx_set("", DX_SWAP, "1"), "SwapEffectUpgradeEnable=1;");
-        assert_eq!(
-            dx_set("VRROptimizeEnable=0;AutoHDREnable=1;", DX_SWAP, "1"),
-            "VRROptimizeEnable=0;AutoHDREnable=1;SwapEffectUpgradeEnable=1;"
-        );
-        assert_eq!(
-            dx_set("SwapEffectUpgradeEnable=0;VRROptimizeEnable=1;", DX_SWAP, "1"),
-            "SwapEffectUpgradeEnable=1;VRROptimizeEnable=1;"
-        );
-    }
 
     #[test]
     fn tools_and_games_on_hdd() {

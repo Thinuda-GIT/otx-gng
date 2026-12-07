@@ -70,6 +70,7 @@ fn op_applied(sys: &dyn Sys, op: &Op) -> Result<bool, String> {
         }
         Op::Scheme { guid } => sys.active_scheme()?.eq_ignore_ascii_case(guid),
         Op::Spi { setting, value } => sys.spi_get(*setting)? == *value,
+        Op::DxPref { entry, value } => crate::dx::get(&dx_string(sys)?, entry).as_deref() == Some(value.as_str()),
     })
 }
 
@@ -144,7 +145,40 @@ fn snapshot(sys: &dyn Sys, op: &Op) -> Result<Prev, String> {
             setting: *setting,
             value: sys.spi_get(*setting)?,
         },
+        Op::DxPref { entry, .. } => Prev::DxPref {
+            entry: entry.clone(),
+            value: crate::dx::get(&dx_string(sys)?, entry),
+        },
     })
+}
+
+/// The DirectX preferences string (empty when Windows has none yet).
+fn dx_string(sys: &dyn Sys) -> Result<String, String> {
+    if sys.scope() != crate::model::Scope::User {
+        return Err("DirectX graphics preferences are per user".into());
+    }
+    Ok(match sys.reg_get(crate::model::Root::Hkcu, crate::dx::KEY, crate::dx::VALUE)? {
+        Some(crate::model::RegValue::Sz(s)) => s,
+        _ => String::new(),
+    })
+}
+
+/// Writes one entry (`None` removes it); removes the value when nothing is left.
+fn dx_write(sys: &dyn Sys, entry: &str, value: Option<&str>) -> Result<(), String> {
+    if !crate::dx::valid_part(entry) || value.is_some_and(|v| !crate::dx::valid_part(v)) {
+        return Err("refused: unexpected DirectX preference data".into());
+    }
+    let next = crate::dx::set(&dx_string(sys)?, entry, value);
+    if next.is_empty() {
+        sys.reg_delete(crate::model::Root::Hkcu, crate::dx::KEY, crate::dx::VALUE)
+    } else {
+        sys.reg_set(
+            crate::model::Root::Hkcu,
+            crate::dx::KEY,
+            crate::dx::VALUE,
+            &crate::model::RegValue::Sz(next),
+        )
+    }
 }
 
 fn describe(op: &Op, prev: &Prev) -> String {
@@ -160,6 +194,12 @@ fn describe(op: &Op, prev: &Prev) -> String {
         (Op::PerformanceScheme, Prev::Scheme { scheme }) => format!("Power plan: {scheme} → high-performance plan"),
         (Op::Scheme { guid }, Prev::Scheme { scheme }) => format!("Power plan: {scheme} → {guid}"),
         (Op::Spi { setting, value }, Prev::Spi { value: old, .. }) => format!("{setting:?}: {old:?} → {value:?}"),
+        (Op::DxPref { entry, value }, Prev::DxPref { value: old, .. }) => format!(
+            "HKCU\\{}\\{} entry {entry}: {} → {value}",
+            crate::dx::KEY,
+            crate::dx::VALUE,
+            old.as_deref().unwrap_or("not set")
+        ),
         _ => "change".into(),
     }
 }
@@ -184,6 +224,7 @@ fn write(sys: &dyn Sys, op: &Op, prev: &Prev) -> Result<(), String> {
         }
         (Op::Scheme { guid }, _) => sys.set_active_scheme(guid),
         (Op::Spi { setting, value }, _) => sys.spi_set(*setting, value),
+        (Op::DxPref { entry, value }, _) => dx_write(sys, entry, Some(value)),
         _ => Err("internal: snapshot does not match operation".into()),
     }
 }
@@ -212,6 +253,7 @@ pub fn restore(sys: &dyn Sys, prev: &Prev) -> Result<(), String> {
         } => sys.set_power_ac(scheme, subgroup, setting, *value),
         Prev::Scheme { scheme } => sys.set_active_scheme(scheme),
         Prev::Spi { setting, value } => sys.spi_set(*setting, value),
+        Prev::DxPref { entry, value } => dx_write(sys, entry, value.as_deref()),
     }
 }
 
@@ -281,6 +323,9 @@ pub fn prev_matches_manifest(id: &str, prev: &[Prev]) -> Result<(), String> {
             ) => subgroup.eq_ignore_ascii_case(s2) && setting.eq_ignore_ascii_case(t2),
             (Op::PerformanceScheme | Op::Scheme { .. }, Prev::Scheme { scheme }) => is_guid(scheme),
             (Op::Spi { setting, .. }, Prev::Spi { setting: s2, .. }) => setting == s2,
+            (Op::DxPref { entry, .. }, Prev::DxPref { entry: e2, value }) => {
+                entry.eq_ignore_ascii_case(e2) && value.as_deref().is_none_or(crate::dx::valid_part)
+            }
             _ => false,
         });
         if !ok {
