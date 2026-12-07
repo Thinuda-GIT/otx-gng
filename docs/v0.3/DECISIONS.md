@@ -500,13 +500,12 @@ No blockers; 9 should-fix findings and 3 nits, all fixed:
 
 ## 2026-12-08 — D-v3-30: Installer, CI and release pipeline (Step 17)
 - **Uninstall policy in NSIS.** Tauri's hooks can't add a checkbox page, so the uninstaller asks one Yes/No
-  question listing the kept repairs and startup choices (`otx-core kept`, at most 12 lines; default **No** =
+  question listing the kept repairs and startup choices (`otx-core kept`, at most 8 lines (D-v3-31); default **No** =
   keep them); tweaks and session changes are always undone (`revert-all`). Then `otx-core cleanup` removes every
-  OTX.GNG firewall rule and QoS policy even without a journal entry, the service is removed, and a second
-  question (default **Yes** = keep) covers sessions, settings and logs. A silent uninstall keeps repairs,
+  OTX.GNG firewall rule and QoS policy even without a journal entry, the service is removed, and data follows
+  Tauri's "Delete the application data" checkbox (D-v3-31; first a second question). A silent uninstall keeps repairs,
   choices and data. OTX.GNG creates no scheduled tasks, so there are none to remove; the CI job checks that.
-- **Upgrade detection** stays the `/UPDATE` flag Tauri passes to the old uninstaller (unverified until manual
-  check I2; the CI job proves data survives a reinstall).
+- **Upgrade detection**: superseded by D-v3-31 (the `/UPDATE` assumption was wrong).
 - **Core idle CPU** is measured inside the installer job (the real installed service, 60 s after 20 s of
   settling, budget 0.5 % of one core) rather than in a separate job that would install the service twice.
 - **Pinned toolchain 1.99.0** (`rust-toolchain.toml`). On a PC with only `stable` installed, set
@@ -528,4 +527,31 @@ No blockers; 9 should-fix findings and 3 nits, all fixed:
 - **Version info on otx-core.exe** through `tauri-winres` (already a Tauri dependency): product name
   "OTX.GNG", the workspace version, "OTX.GNG Core service".
 - **Windows Sandbox** file `tools/sandbox/otx-installer.wsb` maps the built installer read-only.
+
+## 2026-12-08 — D-v3-31: Step 17 review fixes
+- **Firewall sweep.** The rule enumerator returns VT_DISPATCH items and windows-rs only converts VT_UNKNOWN to
+  `IUnknown`, so the sweep found nothing. It now goes through `IDispatch` (IUnknown kept as a fallback), names are
+  de-duplicated, and a read-only test checks that the enumerator returns this PC's rules.
+- **Upgrade detection** (read from Tauri 2.12's NSIS template): the updater's `/UPDATE` never runs the old
+  uninstaller, a silent install over an old version never runs it either, and an interactive upgrade runs it *in
+  place* (`uninstall.exe _?=<dir>`), while a normal uninstall copies itself to %TEMP%. So "in place"
+  (`$EXEDIR == $INSTDIR`) or `/UPDATE` means upgrade: only stop the Core. The CI round trip now runs that exact
+  in-place call and checks that the service registration, an active firewall rule and the data survive, then
+  reinstalls. Upgrading from the unreleased v0.2.0 still runs v0.2's own uninstaller (manual check I2 notes it).
+- **Order against the app check.** Tauri checks that the app is closed after PREUNINSTALL, and a cancel aborts
+  there. PREUNINSTALL now only stops the Core and copies `otx-core.exe` to `$PLUGINSDIR`; questions, `revert-all`,
+  `cleanup` and the service removal run in POSTUNINSTALL from that copy. A cancel leaves every change in place.
+- **One data control.** The separate keep-data question is gone: OTX.GNG's data follows Tauri's "Delete the
+  application data" checkbox (unticked by default and in silent mode), so users aren't asked twice. Folders are
+  resolved for the signed-in user (`SetShellVarContext current`).
+- **`otx-core kept`** is read-only (no data folder created or re-secured) and lists at most 8 lines of 60
+  characters, below NSIS's 1024-character string limit.
+- **Release workflow.** The build job has a read-only token, `persist-credentials: false` and no caches; a
+  separate `draft` job (the only one with `contents: write`) downloads the artifacts and runs
+  `gh release create --draft --target <built commit>`. Non-dry-run releases must come from a tag; ref names reach
+  scripts only through `env`. (`gh run download` of the same run's artifact is unverified until the dry run.)
+- **npm licence scripts** read each package's own copy (`npm ls --long` `path`) and tolerate `npm ls` exit codes.
+- Not changed: two rules with the same name are listed once; LOCALAPPDATA under over-the-shoulder elevation is the
+  admin's profile, same as Tauri's own data removal (accepted). SignPath's wording for the policy page is to be
+  confirmed when the application is made (NEEDS_YOU #2).
 

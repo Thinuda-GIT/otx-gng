@@ -209,20 +209,30 @@ fn revert_all(include_kept: bool) -> anyhow::Result<()> {
 /// For the uninstaller's question: the repairs and user choices that are kept by default
 /// (Step 1 policy), one title per line, at most `KEPT_SHOWN` lines. Prints nothing when none.
 fn kept() -> anyhow::Result<()> {
-    let dir = data_dir(true)?;
+    // Read-only: never create or re-secure the data folder just to list what is kept.
+    let dir = std::env::var_os("ProgramData")
+        .map(PathBuf::from)
+        .unwrap_or_else(|| PathBuf::from(r"C:\ProgramData"))
+        .join("OTX.GNG");
+    if !dir.is_dir() {
+        return Ok(());
+    }
     let j = Journal::open(&dir)?;
     print!("{}", kept_summary(j.entries()));
     Ok(())
 }
 
-const KEPT_SHOWN: usize = 12;
+/// The installer's message box string is capped at NSIS_MAX_STRLEN (1024): 8 lines of at most
+/// 60 characters plus the "and N more" line stay well under it with the surrounding text.
+const KEPT_SHOWN: usize = 8;
+const KEPT_LINE_CHARS: usize = 60;
 
 fn kept_summary(entries: &[journal::Entry]) -> String {
     let kept: Vec<&journal::Entry> = entries.iter().filter(|e| !e.scope.reverted_by_default()).collect();
     let mut out = String::new();
     for e in kept.iter().take(KEPT_SHOWN) {
         // One line each; control characters would break the installer's message box.
-        let title: String = e.title.chars().filter(|c| !c.is_control()).take(80).collect();
+        let title: String = e.title.chars().filter(|c| !c.is_control()).take(KEPT_LINE_CHARS).collect();
         out.push_str(&format!("- {title}\r\n"));
     }
     if kept.len() > KEPT_SHOWN {
@@ -429,6 +439,10 @@ mod uninstall_tests {
         }
         let s = super::kept_summary(&es);
         assert_eq!(s.lines().count(), super::KEPT_SHOWN + 1);
-        assert!(s.ends_with("- and 10 more\r\n"), "{s}");
+        assert!(s.ends_with("- and 14 more\r\n"), "{s}");
+        es.insert(0, entry(&"x".repeat(500), ChangeScope::Repair));
+        let s = super::kept_summary(&es);
+        assert!(s.len() < 700, "{} bytes", s.len());
+        assert!(s.lines().next().unwrap().chars().count() <= super::KEPT_LINE_CHARS + 2);
     }
 }

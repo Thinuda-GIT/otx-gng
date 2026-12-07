@@ -1,5 +1,6 @@
 # Installer round trip (Step 17 CI job, disposable windows-2025 runner only).
-# Silent install -> Core service running -> idle CPU budget -> reinstall over it (upgrade keeps data)
+# Silent install -> Core service running -> idle CPU budget -> silent and in-place upgrades keep
+# changes and data
 # -> leftovers planted outside the journal -> silent uninstall -> nothing left behind.
 # Refuses to run unless OTX_ALLOW_SYSTEM_CHANGES=1 (rule 2.6: never on a developer's own PC).
 param(
@@ -44,16 +45,32 @@ if ($proc) {
   if ($pct -gt $IdleCpuBudgetPct) { Fail ("Core idle CPU {0:N3} % is over the {1} % budget" -f $pct, $IdleCpuBudgetPct) }
 } else { Fail "otx-core process not found" }
 
-# 3. Upgrade: data outside the install folder survives a reinstall over the old version.
+# 3. Upgrades keep the user's changes and data (D-v3-31).
 $userData = Join-Path $env:LOCALAPPDATA "OTX.GNG"
 New-Item -ItemType Directory -Force $userData | Out-Null
 Set-Content (Join-Path $userData "e2e-marker.txt") "kept"
 $journalDir = Join-Path $env:ProgramData "OTX.GNG"
-$journalBefore = if (Test-Path $journalDir) { (Get-ChildItem $journalDir -Recurse -File | Measure-Object).Count } else { 0 }
+if (-not (Test-Path $journalDir)) { Fail "the Core made no data folder" }
+# An active Traffic Shaper rule stands for "the user's changes": an upgrade must not remove it.
+$active = "OTX.GNG: block e2e-active.exe #0 out"
+New-NetFirewallRule -DisplayName $active -Name $active -Group "OTX.GNG" -Direction Outbound -Action Block -Program "C:\otx-e2e\e2e-active.exe" | Out-Null
+
+# 3a. Silent install over the old one (winget, /S): the old uninstaller never runs.
 Install-Silently
-if (-not (Test-Path (Join-Path $userData "e2e-marker.txt"))) { Fail "upgrade removed user data" }
-if ((Get-Service $Service).Status -ne "Running") { Fail "service not running after the upgrade" }
-if ($journalBefore -gt 0 -and -not (Test-Path $journalDir)) { Fail "upgrade removed %ProgramData%\OTX.GNG" }
+if ((Get-Service $Service).Status -ne "Running") { Fail "service not running after the silent upgrade" }
+
+# 3b. Interactive upgrade: Tauri's installer runs the old uninstaller in place, exactly like this.
+#     The hooks must see "in place", only stop the Core and keep everything.
+$un = Join-Path $InstallDir "uninstall.exe"
+if (-not (Test-Path $un)) { throw "uninstaller not found at $un" }
+$p = Start-Process -FilePath $un -ArgumentList "/S", "_?=$InstallDir" -Wait -PassThru
+if ($p.ExitCode -ne 0) { Fail "in-place uninstall exit code $($p.ExitCode)" }
+if (-not (Get-Service $Service -ErrorAction SilentlyContinue)) { Fail "an upgrade removed the service registration" }
+if (-not (Get-NetFirewallRule -Name $active -ErrorAction SilentlyContinue)) { Fail "an upgrade removed the user's firewall rule" }
+if (-not (Test-Path (Join-Path $userData "e2e-marker.txt"))) { Fail "an upgrade removed user data" }
+if (-not (Test-Path $journalDir)) { Fail "an upgrade removed %ProgramData%\OTX.GNG" }
+Install-Silently
+if ((Get-Service $Service).Status -ne "Running") { Fail "service not running after the interactive-style upgrade" }
 
 # 4. Leftovers the journal doesn't know about: the uninstaller's sweep must remove them.
 New-NetFirewallRule -DisplayName "OTX.GNG: block e2e-leftover.exe #0 out" -Name "OTX.GNG: block e2e-leftover.exe #0 out" -Group "OTX.GNG" -Direction Outbound -Action Block -Program "C:\otx-e2e\e2e-leftover.exe" | Out-Null
@@ -62,9 +79,8 @@ New-Item -Force $qos | Out-Null
 New-ItemProperty -Path $qos -Name "Application Name" -Value "e2e-leftover.exe" -Force | Out-Null
 
 # 5. Silent uninstall (keeps repairs, choices and data by policy). The uninstaller copies itself
-#    to %TEMP% and returns at once, so wait for the install folder to go.
-$un = Join-Path $InstallDir "uninstall.exe"
-if (-not (Test-Path $un)) { throw "uninstaller not found at $un" }
+#    to %TEMP% and returns at once, so wait for the install folder to go. The sweep must also take
+#    the e2e-active rule from step 3.
 Start-Process -FilePath $un -ArgumentList "/S" -Wait
 for ($i = 0; $i -lt 120 -and (Test-Path (Join-Path $InstallDir "otx-core.exe")); $i++) { Start-Sleep 1 }
 Start-Sleep 3

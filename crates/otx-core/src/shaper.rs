@@ -255,12 +255,24 @@ pub fn sweep() -> (u32, u32) {
 /// Names of OTX.GNG's own rules: right group and our name prefix (a same-named rule in another
 /// group is never touched).
 fn otx_rule_names(rules: &windows::Win32::NetworkManagement::WindowsFirewall::INetFwRules) -> Vec<String> {
+    let mut out: Vec<String> = Vec::new();
+    for_each_rule(rules, |name, group| {
+        // Two rules can share a name; `remove_rule` removes by name, so list it once.
+        if group == GROUP && name.starts_with("OTX.GNG: ") && !out.iter().any(|n| n == name) {
+            out.push(name.to_string());
+        }
+    });
+    out
+}
+
+/// Calls `f(name, group)` for every firewall rule (read-only).
+fn for_each_rule(rules: &windows::Win32::NetworkManagement::WindowsFirewall::INetFwRules, mut f: impl FnMut(&str, &str)) {
     use windows::core::{IUnknown, Interface};
+    use windows::Win32::System::Com::IDispatch;
     use windows::Win32::System::Ole::IEnumVARIANT;
     use windows::Win32::System::Variant::VARIANT;
-    let mut out = Vec::new();
     let Ok(en) = unsafe { rules._NewEnum() }.and_then(|u: IUnknown| u.cast::<IEnumVARIANT>()) else {
-        return out;
+        return;
     };
     // A firewall holds a few thousand rules at most; the cap only guards against a broken enumerator.
     for _ in 0..200_000 {
@@ -269,16 +281,18 @@ fn otx_rule_names(rules: &windows::Win32::NetworkManagement::WindowsFirewall::IN
         if unsafe { en.Next(&mut v, &mut got) } != windows::Win32::Foundation::S_OK || got == 0 {
             break;
         }
-        let Ok(rule) = IUnknown::try_from(&v[0]).and_then(|u| u.cast::<INetFwRule>()) else {
+        // The enumerator hands rules back as VT_DISPATCH; `TryFrom<&VARIANT> for IUnknown` only
+        // accepts VT_UNKNOWN, so try IDispatch first and keep IUnknown as a fallback.
+        let rule = IDispatch::try_from(&v[0])
+            .and_then(|d| d.cast::<INetFwRule>())
+            .or_else(|_| IUnknown::try_from(&v[0]).and_then(|u| u.cast::<INetFwRule>()));
+        let Ok(rule) = rule else {
             continue;
         };
         let name = unsafe { rule.Name() }.map(|n| n.to_string()).unwrap_or_default();
         let group = unsafe { rule.Grouping() }.map(|g| g.to_string()).unwrap_or_default();
-        if group == GROUP && name.starts_with("OTX.GNG: ") {
-            out.push(name);
-        }
+        f(&name, &group);
     }
-    out
 }
 
 /// Distinct full paths of running processes with this exe name.
@@ -464,6 +478,24 @@ pub fn reapply(state: &CoreState) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Read-only: the enumerator must hand back real rules (Windows ships hundreds), or the uninstall
+    /// sweep would silently find nothing. Regression test for the VT_DISPATCH conversion.
+    #[test]
+    fn rule_enumerator_reads_rules() {
+        let Ok(rules) = policy().and_then(|p| unsafe { p.Rules() }.map_err(|e| e.to_string())) else {
+            eprintln!("Windows Firewall isn't available here; skipped");
+            return;
+        };
+        let mut seen = 0;
+        for_each_rule(&rules, |name, _| {
+            if !name.is_empty() {
+                seen += 1;
+            }
+        });
+        let count = unsafe { rules.Count() }.unwrap_or(0);
+        assert!(count == 0 || seen > 0, "{count} rules exist but the enumerator returned none");
+    }
 
     #[test]
     fn essential_apps_are_never_shaped() {

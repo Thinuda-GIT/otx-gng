@@ -18,7 +18,7 @@ guaranteed on every PC · **Not available** = shown in the app with its reason; 
 | **OTX.GNG Core** | A Windows service (SYSTEM) that makes every system change, reached over a private pipe that accepts only the installed app (checked by Windows). Drops privileges it doesn't need; restarts after a crash |
 | **Change journal v2** | Every change is written down *before* it is made with its exact undo. Change classes: session, persistent, repair, user choice. Temporary changes revert after a game, a crash, sign-out, shutdown and at the next start |
 | **Tweak Cards** | Every tweak is data with what it changes, risk, evidence, side effects, "not recommended if" and how to test it |
-| **Installer** | NSIS, per machine. Upgrade keeps everything; uninstall undoes every tweak, removes every OTX.GNG firewall rule and QoS policy and the service, and asks about repairs, choices and data |
+| **Installer** | NSIS, per machine. Upgrade keeps everything; uninstall undoes every tweak, removes every OTX.GNG firewall rule and QoS policy and the service, asks about repairs and choices, and deletes your data only if you tick "Delete the application data" |
 | **OTX Relay** | A separate small server (Linux/Windows, Docker image) with authenticated control frames |
 | **Tray mode** | Boost, End boost, Mini HUD, Revert everything and Quit from the tray; automation keeps working with the window closed |
 

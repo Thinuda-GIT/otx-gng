@@ -29,26 +29,30 @@ permissions:
   contents: read
 
 jobs:
-  release:
+  # Builds with a read-only token: npm install scripts, build scripts and SBOM tools never see a
+  # token that can write to the repository. No caches in release builds (cache poisoning).
+  build:
     runs-on: windows-2025
     permissions:
-      contents: write # the draft release
+      contents: read
       id-token: write # build provenance attestation
       attestations: write
       actions: read # SignPath downloads the uploaded artifact
+    outputs:
+      version: ${{ steps.v.outputs.version }}
+      draft: ${{ steps.gate.outputs.ok }}
     env:
       SIGNING: ${{ vars.SIGNPATH_ORGANIZATION_ID != '' }}
       UPDATER_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY != '' }}
       DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 22
-          cache: npm
-          cache-dependency-path: apps/desktop/package-lock.json
       - run: rustup toolchain install
-      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
       - uses: taiki-e/install-action@ba5e746c23a7afe3397118297613968c6e2d46e6 # v2.90.16
         with:
           tool: cargo-cyclonedx
@@ -56,8 +60,12 @@ jobs:
       - name: Version
         id: v
         shell: pwsh
+        env:
+          REF_TYPE: ${{ github.ref_type }}
+          REF_NAME: ${{ github.ref_name }}
         run: |
-          $v = if ("${{ github.ref_type }}" -eq "tag") { "${{ github.ref_name }}".TrimStart("v") } else { (Get-Content apps/desktop/package.json | ConvertFrom-Json).version }
+          # Ref names come from env, never pasted into the script (a tag name could hold quotes or $( ).
+          $v = if ($env:REF_TYPE -eq "tag") { $env:REF_NAME.TrimStart("v") } else { (Get-Content apps/desktop/package.json | ConvertFrom-Json).version }
           node tools/ci/release-files.mjs check-version $v
           "version=$v" >> $env:GITHUB_OUTPUT
 
@@ -213,7 +221,14 @@ jobs:
         id: gate
         if: env.DRY_RUN != 'true'
         shell: pwsh
+        env:
+          REF_TYPE: ${{ github.ref_type }}
         run: |
+          # Releases are built and signed from a tagged commit only (CODE_SIGNING_POLICY.md).
+          if ($env:REF_TYPE -ne "tag") {
+            Write-Host "::error title=Not a tag::A release (not a dry run) must be started from a v* tag. The artifacts are on this run."
+            exit 1
+          }
           $unsignedOk = "${{ inputs.allow_unsigned }}" -eq "true" -or "${{ vars.OTX_ALLOW_UNSIGNED }}" -eq "true"
           if ($env:SIGNING -ne "true" -and -not $unsignedOk) {
             Write-Host "::error title=Unsigned::No draft release for an unsigned build without the maintainer's explicit allow_unsigned input. The artifacts are on this run."
@@ -221,13 +236,24 @@ jobs:
           }
           "ok=true" >> $env:GITHUB_OUTPUT
 
+  # The only job that can write: it creates a DRAFT release from the build job's artifacts, with
+  # the tag pinned to the commit that was built and signed. Nothing is published automatically.
+  draft:
+    needs: build
+    if: needs.build.outputs.draft == 'true'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+      actions: read
+    env:
+      GH_TOKEN: ${{ github.token }}
+      VERSION: ${{ needs.build.outputs.version }}
+    steps:
+      - name: Download the build's artifacts
+        run: gh run download "${{ github.run_id }}" -R "${{ github.repository }}" -n "release-$VERSION" -D dl
       - name: Draft release (never published automatically)
-        if: steps.gate.outputs.ok == 'true'
-        uses: softprops/action-gh-release@88b783939ccdbabad21b9a37510aed7fad5f2e60 # v3.0.5
-        with:
-          draft: true
-          prerelease: ${{ contains(steps.v.outputs.version, '-') }}
-          tag_name: v${{ steps.v.outputs.version }}
-          name: OTX.GNG ${{ steps.v.outputs.version }}
-          body_path: notes.md
-          files: out/*
+        run: |
+          pre=""
+          case "$VERSION" in *-*) pre="--prerelease" ;; esac
+          gh release create "v$VERSION" -R "${{ github.repository }}" --draft $pre \
+            --target "${{ github.sha }}" --title "OTX.GNG $VERSION" --notes-file dl/notes.md dl/out/*

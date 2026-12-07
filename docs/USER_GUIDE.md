@@ -27,7 +27,10 @@ and the change journal are kept; your current tweaks stay as they are.
   policy is removed.
 - **Repairs** (Windows defaults restored by PC Checkup) and **your own choices** (startup apps you
   turned off) are kept unless you answer **Yes** to "Undo these too?".
-- You choose whether to keep your sessions, settings and logs for a later reinstall (default: keep).
+- Your sessions, settings and logs are kept for a later reinstall unless you tick **Delete the
+  application data** on the uninstaller's first page.
+- Close OTX.GNG first, or let the uninstaller close it; nothing is undone if you cancel there.
+- Upgrading (running a newer installer) keeps every change and all your data.
 - A silent uninstall (`uninstall.exe /S`) undoes tweaks and keeps repairs, choices and data.
 
 ## First run
