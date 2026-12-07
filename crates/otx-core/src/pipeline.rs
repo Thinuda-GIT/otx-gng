@@ -791,6 +791,10 @@ impl BoostEnv for CoreEnv<'_> {
             }
             let mut ok = false;
             for (i, path) in paths.iter().enumerate() {
+                if let Some(why) = crate::shaper::signer_refusal(self.state, path) {
+                    out.refused.push(format!("{exe} ({why})"));
+                    continue;
+                }
                 for inbound in [false, true] {
                     if dry {
                         ok = true;
@@ -842,7 +846,8 @@ impl BoostEnv for CoreEnv<'_> {
                 out.changed.push(label.into());
                 continue;
             }
-            let ids = self.record(Self::entry(
+            // A journal error skips this setting only; the ones already changed keep their ids.
+            let ids = match self.record(Self::entry(
                 format!("Wi-Fi: {label} (session)"),
                 format!("interface {interface}; was {}", if current { "on" } else { "off" }),
                 crate::journal::RevertOp::WlanSetting {
@@ -850,7 +855,13 @@ impl BoostEnv for CoreEnv<'_> {
                     setting: setting.clone(),
                     value: current,
                 },
-            ))?;
+            )) {
+                Ok(ids) => ids,
+                Err(e) => {
+                    out.failed.push(format!("{label}: {e}"));
+                    continue;
+                }
+            };
             match self.state.platform.wlan_set(&interface, &setting, want) {
                 Ok(()) => {
                     out.ids.extend(ids);

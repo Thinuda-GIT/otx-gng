@@ -256,8 +256,9 @@ export function BufferbloatWizard() {
             </div>
           ) : (
             <p className="text-[13px] text-t2">
-              Your ping barely rises when the line is busy (grade {b.grade}).
-              Nothing to fix on the router for this.
+              {b.grade === "B"
+                ? `Your ping rises by about ${Math.round(b.worstMs)} ms when the line is busy (grade B). That's usually fine for games; SQM on the router could still bring it closer to zero.`
+                : `Your ping barely rises when the line is busy (grade ${b.grade}). Nothing to fix on the router for this.`}
             </p>
           )}
         </Panel>

@@ -218,7 +218,8 @@ mod win {
             if r.connected {
                 match self.query(&g, wlan_intf_opcode_current_connection) {
                     Ok(v) if v.len() >= std::mem::size_of::<WLAN_CONNECTION_ATTRIBUTES>() => {
-                        let a = unsafe { &*(v.as_ptr() as *const WLAN_CONNECTION_ATTRIBUTES) };
+                        // The buffer is a byte Vec, not aligned for the struct: copy it out.
+                        let a = unsafe { std::ptr::read_unaligned(v.as_ptr() as *const WLAN_CONNECTION_ATTRIBUTES) };
                         let assoc = &a.wlanAssociationAttributes;
                         r.ssid = Some(Self::ssid(&assoc.dot11Ssid)).filter(|s| !s.is_empty());
                         r.quality_pct = Some(assoc.wlanSignalQuality.min(100));
@@ -273,8 +274,8 @@ mod win {
                 if let Ok(v) = self.query(&g, wlan_intf_opcode_channel_number) {
                     if v.len() >= 4 {
                         let ch = u32::from_le_bytes([v[0], v[1], v[2], v[3]]);
+                        // The channel number alone doesn't tell 5 GHz from 6 GHz: leave the band unknown.
                         r.channel = Some(ch);
-                        r.band = Some(if ch <= 14 { Band::G2_4 } else { Band::G5 });
                     }
                 }
             }
@@ -372,11 +373,6 @@ mod win {
         held.as_ref().map(|c| c.set_bool(&g, setting.opcode(), value)).unwrap_or(Ok(()))
     }
 
-    /// Closes the session's handle (Windows drops its votes).
-    pub fn release() {
-        *HELD.lock().unwrap_or_else(|p| p.into_inner()) = None;
-    }
-
     /// Writes a saved value back and lets go of the session's handle.
     pub fn restore(interface: &str, setting: Setting, was: bool) -> Result<(), String> {
         let g = parse_guid(interface).ok_or("bad interface id")?;
@@ -439,7 +435,7 @@ mod win {
 }
 
 #[cfg(windows)]
-pub use win::{guid_string, parse_setting, release, report, restore, set, setting_name, settings, Saved, Setting};
+pub use win::{guid_string, parse_setting, report, restore, set, setting_name, settings, Saved, Setting};
 
 #[cfg(test)]
 mod tests {

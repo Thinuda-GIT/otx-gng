@@ -161,6 +161,9 @@ pub enum Request {
     ApplyShaper {
         rules: Vec<ShaperRuleSpec>,
         dry_run: bool,
+        /// The game the app detected, if any: its rules are held back while it runs.
+        #[serde(default)]
+        game: Option<String>,
     },
     /// Remove every firewall rule and QoS policy OTX.GNG added.
     RestoreInternet,

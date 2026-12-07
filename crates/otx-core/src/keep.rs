@@ -49,6 +49,7 @@ pub fn set(state: &CoreState, exes: &[String]) -> Result<Response, ActionError> 
     let n = v.len();
     *state.keep.lock().unwrap_or_else(|p| p.into_inner()) = v;
     tracing::info!(apps = n, "keep-untouched list saved");
+    crate::shaper::reapply(state);
     Ok(Response::Action(ActionResult {
         dry_run: false,
         changes: vec![format!("Keep untouched: {n} apps")],

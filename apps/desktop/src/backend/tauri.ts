@@ -418,11 +418,12 @@ export class TauriBackend extends MockBackend {
       const r = await invoke<ActionResult>("shaper_apply", {
         rules,
         dryRun: useSettings.getState().dryRun,
+        game: useLive.getState().runningGame?.exe ?? null,
       });
       useShaper.getState().setFocus(!r.dryRun);
     } else {
       // Only Focus mode's own rules: a session's "pause during play" blocks stay until it ends.
-      await invoke<ActionResult>("shaper_apply", { rules: [], dryRun: false });
+      await invoke<ActionResult>("shaper_apply", { rules: [], dryRun: false, game: null });
       useShaper.getState().setFocus(false);
     }
   }

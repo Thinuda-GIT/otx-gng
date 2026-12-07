@@ -245,4 +245,14 @@ Format: date · decision · why · alternatives considered.
 - **Relay estimate** uses the direct ping (last traceroute hop, else live ping) and the ping to the chosen relay;
   relays can't report their own ping to a game server until Step 15, so the estimate says "Maybe: only if the relay
   reaches the server in under N ms" or "No" when the relay alone is slower. Routing stays Not available.
+- **Step 11 review (2.10) changes.** A running game is held back whether or not a Boost session runs: the Core
+  checks the session's game, the game the app reports with the Focus rules (`ApplyShaper.game`, re-sent whenever
+  the running game changes), and any running program `processes.json` calls a game; launchers are suspended while
+  any of them runs. Focus rules are saved in the Core's data folder (`shaper_rules.json`) so suspension and
+  re-application survive a Core restart; "Restore normal internet" forgets them. Starting a session over another
+  one doesn't re-apply Focus rules in between. Apply, re-apply and restore run one at a time, and a change to the
+  keep-untouched list re-applies the rules. Programs whose file is signed by a protected or anti-cheat publisher
+  are never blocked, limited or paused, whatever they are called. Journal undo removes a firewall rule only if it
+  is in the OTX.GNG group and a QoS policy only for a plain program name. Downloads refuse redirects. The DB-IP
+  databases load on the first lookup and are dropped after 10 minutes without one.
 

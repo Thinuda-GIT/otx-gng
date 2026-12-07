@@ -9,7 +9,10 @@
 //! mode is turned off, "Restore normal internet" or Revert everything; D-v3-05). "Pause during
 //! play" blocks are `Session` scope: the end of the session, or recovery after a crash, removes them.
 //! Safeguards (`otx_monitor::policy::shape_verdict`): never Windows networking, anti-cheat, voice or
-//! streaming apps; the running game and launchers while it runs are suspended (Step 11.7).
+//! streaming apps, or programs signed by a protected or anti-cheat publisher; every running game
+//! (the session's, the one the app detected, and any running program the process list calls a game)
+//! and launchers while a game runs are suspended (Step 11.7). The rules are saved in the data
+//! folder (`shaper_rules.json`) so suspension and re-application keep working after a Core restart.
 
 use crate::journal::{Entry, RevertOp};
 use crate::process::ActionError;
@@ -29,23 +32,89 @@ use winreg::RegKey;
 pub const GROUP: &str = "OTX.GNG";
 const QOS_KEY: &str = r"SOFTWARE\Policies\Microsoft\Windows\QoS";
 
-/// Why a rule for `exe` is left alone right now, if it is: the session's running game and its
-/// launchers, or an app on the user's "keep untouched" list.
-pub fn held_back(state: &CoreState, exe: &str) -> Option<String> {
-    let game = state
+/// Games running now: the session's game, the game the app detected (sent with the rules), and any
+/// running program the process list marks as a game.
+pub fn running_games(state: &CoreState) -> Vec<String> {
+    let mut out: Vec<String> = Vec::new();
+    let mut add = |e: String| {
+        if !out.iter().any(|o| o.eq_ignore_ascii_case(&e)) {
+            out.push(e);
+        }
+    };
+    let session = state
         .session
         .lock()
         .unwrap_or_else(|p| p.into_inner())
         .as_ref()
         .and_then(|a| a.game_exe.clone());
-    if let ShapeVerdict::Suspended(why) = otx_monitor::policy::shape_verdict(exe, game.as_deref()) {
-        return Some(format!("{exe}: paused because {why}"));
+    if let Some(g) = session {
+        add(g);
+    }
+    if let Some(g) = state.focus_game.lock().unwrap_or_else(|p| p.into_inner()).clone() {
+        add(g);
+    }
+    for p in otx_monitor::nt::processes().unwrap_or_default() {
+        if otx_monitor::policy::lookup(&p.name).is_some_and(|k| k.category == "game") {
+            add(p.name);
+        }
+    }
+    out
+}
+
+/// Why a rule for `exe` is left alone right now, if it is: a running game, launchers while a game
+/// runs, or an app on the user's "keep untouched" list.
+pub fn held_back(state: &CoreState, exe: &str, games: &[String]) -> Option<String> {
+    for g in games {
+        if let ShapeVerdict::Suspended(why) = otx_monitor::policy::shape_verdict(exe, Some(g)) {
+            return Some(format!("{exe}: paused because {why}"));
+        }
     }
     let lower = exe.to_ascii_lowercase();
     if state.keep.lock().unwrap_or_else(|p| p.into_inner()).contains(&lower) {
         return Some(format!("{exe}: left alone (on your keep-untouched list)"));
     }
     None
+}
+
+/// A program file signed by a protected (Windows, security) or anti-cheat publisher is never
+/// blocked or limited, whatever it is called.
+pub fn signer_refusal(state: &CoreState, path: &str) -> Option<&'static str> {
+    let signer = state.platform.file_signer(path)?;
+    if otx_monitor::policy::is_anticheat_signer(&signer) {
+        Some("signed by an anti-cheat publisher")
+    } else if otx_monitor::policy::is_protected_signer(&signer) {
+        Some("signed by a protected publisher")
+    } else {
+        None
+    }
+}
+
+const RULES_FILE: &str = "shaper_rules.json";
+
+/// The saved Focus mode rules; a missing or broken file, or a rule that is never allowed, is dropped.
+pub fn load_rules(dir: &std::path::Path) -> Vec<ShaperRuleSpec> {
+    std::fs::read(dir.join(RULES_FILE))
+        .ok()
+        .and_then(|b| serde_json::from_slice::<Vec<ShaperRuleSpec>>(&b).ok())
+        .map(|v| {
+            v.into_iter()
+                .filter(|r| !matches!(otx_monitor::policy::shape_verdict(&r.exe, None), ShapeVerdict::Never(_)))
+                .take(64)
+                .collect()
+        })
+        .unwrap_or_default()
+}
+
+fn save_rules(state: &CoreState, rules: &[ShaperRuleSpec]) {
+    *state.shaper_rules.lock().unwrap_or_else(|p| p.into_inner()) = rules.to_vec();
+    let tmp = state.data_dir.join(format!("{RULES_FILE}.tmp"));
+    let saved = serde_json::to_vec(rules)
+        .map_err(|e| e.to_string())
+        .and_then(|b| std::fs::write(&tmp, b).map_err(|e| e.to_string()))
+        .and_then(|_| std::fs::rename(&tmp, state.data_dir.join(RULES_FILE)).map_err(|e| e.to_string()));
+    if let Err(e) = saved {
+        tracing::warn!(error = %e, "could not save the Focus mode rules");
+    }
 }
 
 fn com() {
@@ -88,9 +157,13 @@ pub fn add_block(name: &str, path: &str, inbound: bool) -> Result<(), String> {
 pub fn remove_rule(name: &str) -> Result<(), String> {
     let rules = unsafe { policy()?.Rules() }.map_err(|e| e.to_string())?;
     for _ in 0..16 {
-        let exists = unsafe { rules.Item(&BSTR::from(name)) }.is_ok();
-        if !exists {
+        let Ok(rule) = (unsafe { rules.Item(&BSTR::from(name)) }) else {
             return Ok(());
+        };
+        // Only rules in OTX.GNG's own group: a rule someone else gave the same name stays.
+        let group = unsafe { rule.Grouping() }.map(|g| g.to_string()).unwrap_or_default();
+        if group != GROUP {
+            return Err(format!("firewall rule {name:?} isn't in the {GROUP} group, so it was left alone"));
         }
         unsafe { rules.Remove(&BSTR::from(name)) }.map_err(|e| e.to_string())?;
     }
@@ -173,8 +246,19 @@ fn err(code: ErrorCode, m: impl Into<String>) -> ActionError {
     ActionError { code, message: m.into() }
 }
 
-/// Replaces the active shaper rules with `rules`.
-pub fn apply(state: &CoreState, rules: &[ShaperRuleSpec], dry_run: bool) -> Result<Response, ActionError> {
+/// Replaces the active shaper rules with `rules`. `game` is the game the app detected (None = none),
+/// held back like the session's game.
+pub fn apply(state: &CoreState, rules: &[ShaperRuleSpec], game: Option<&str>, dry_run: bool) -> Result<Response, ActionError> {
+    if game.is_some_and(|g| !crate::keep::name_ok(g)) {
+        return Err(err(ErrorCode::Validation, "the game must be a plain exe name"));
+    }
+    if !(dry_run || state.dry_run) {
+        *state.focus_game.lock().unwrap_or_else(|p| p.into_inner()) = game.map(str::to_string);
+    }
+    apply_rules(state, rules, dry_run)
+}
+
+fn apply_rules(state: &CoreState, rules: &[ShaperRuleSpec], dry_run: bool) -> Result<Response, ActionError> {
     if state.safe_mode {
         return Err(err(ErrorCode::SafeMode, "Safe Mode is on, so the Core makes no changes."));
     }
@@ -190,12 +274,14 @@ pub fn apply(state: &CoreState, rules: &[ShaperRuleSpec], dry_run: bool) -> Resu
         }
     }
     let dry = dry_run || state.dry_run;
+    let _one_at_a_time = state.shaper_lock.lock().unwrap_or_else(|p| p.into_inner());
     let mut changes = Vec::new();
     if !dry {
         clear_focus(state);
-        *state.shaper_rules.lock().unwrap_or_else(|p| p.into_inner()) = rules.to_vec();
+        save_rules(state, rules);
     }
-    let held: Vec<Option<String>> = rules.iter().map(|r| held_back(state, &r.exe)).collect();
+    let games = running_games(state);
+    let held: Vec<Option<String>> = rules.iter().map(|r| held_back(state, &r.exe, &games)).collect();
     let mut j = state.journal.lock().unwrap_or_else(|p| p.into_inner());
     for (r, held) in rules.iter().zip(held) {
         if let Some(why) = held {
@@ -213,6 +299,10 @@ pub fn apply(state: &CoreState, rules: &[ShaperRuleSpec], dry_run: bool) -> Resu
                     continue;
                 }
                 for (i, path) in paths.iter().enumerate() {
+                    if let Some(why) = signer_refusal(state, path) {
+                        changes.push(format!("{}: left alone ({why})", r.exe));
+                        continue;
+                    }
                     for inbound in [false, true] {
                         let name = rule_name(&r.exe, i, inbound);
                         if dry {
@@ -241,6 +331,10 @@ pub fn apply(state: &CoreState, rules: &[ShaperRuleSpec], dry_run: bool) -> Resu
             }
             ShaperAction::Limit => {
                 let up = r.up_kbps.unwrap_or(1000);
+                if let Some(why) = paths_of(&r.exe).iter().find_map(|p| signer_refusal(state, p)) {
+                    changes.push(format!("{}: left alone ({why})", r.exe));
+                    continue;
+                }
                 if dry {
                     changes.push(format!("Would limit {} upload to {up} kbps (QoS policy)", r.exe));
                     continue;
@@ -287,7 +381,8 @@ fn clear_focus(state: &CoreState) -> u32 {
 /// Removes every shaper rule OTX.GNG added (the "Restore normal internet" button), including a
 /// session's "pause during play" blocks, and forgets the Focus rules.
 pub fn restore(state: &CoreState) -> u32 {
-    state.shaper_rules.lock().unwrap_or_else(|p| p.into_inner()).clear();
+    let _one_at_a_time = state.shaper_lock.lock().unwrap_or_else(|p| p.into_inner());
+    save_rules(state, &[]);
     let mut j = state.journal.lock().unwrap_or_else(|p| p.into_inner());
     let (ok, _) = j
         .revert_where(&state.reverter(), |e| {
@@ -297,14 +392,15 @@ pub fn restore(state: &CoreState) -> u32 {
     ok
 }
 
-/// Focus mode is on and a game started or ended: apply the same rules again, so a rule for the
+/// Focus mode is on and a game started or ended (or the keep-untouched list changed): apply the
+/// same rules again, so a rule for the
 /// game or its launcher is suspended while it runs and comes back when it closes.
 pub fn reapply(state: &CoreState) {
     let rules = state.shaper_rules.lock().unwrap_or_else(|p| p.into_inner()).clone();
     if rules.is_empty() || state.dry_run {
         return;
     }
-    if let Err(e) = apply(state, &rules, false) {
+    if let Err(e) = apply_rules(state, &rules, false) {
         tracing::warn!(error = %e.message, "could not re-apply Focus mode rules");
     }
 }

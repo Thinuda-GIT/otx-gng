@@ -34,6 +34,8 @@ export function useGameWatcher(): void {
   const keepUntouched = useSettings((s) => s.keepUntouched);
   const closeDuringPlay = useSettings((s) => s.closeDuringPlay);
   const pauseServices = useSettings((s) => s.pauseServices);
+  const pauseNetwork = useSettings((s) => s.pauseNetwork);
+  const runningExe = useLive((s) => s.runningGame?.exe ?? null);
 
   // Push automation settings to Rust whenever they change.
   useEffect(() => {
@@ -49,7 +51,14 @@ export function useGameWatcher(): void {
     if (defClose.length) extras.default = { close: defClose, record: null };
     const config = { autoGameMode, profiles: map, userMarks, recordSessions, sessionsMax, sessionsMaxMb, extras, keep: keepUntouched };
     void invoke("set_automation", { config }).catch(() => undefined);
-  }, [autoGameMode, allow, profiles, userMarks, recordSessions, sessionsMax, sessionsMaxMb, keepUntouched, closeDuringPlay, pauseServices]);
+  }, [autoGameMode, allow, profiles, userMarks, recordSessions, sessionsMax, sessionsMaxMb, keepUntouched, closeDuringPlay, pauseServices, pauseNetwork]);
+
+  // Focus mode: tell the Core which game runs, so its rules (and launchers') are held back even
+  // without a Boost session, and come back when it closes.
+  useEffect(() => {
+    if (!isTauri() || !useShaper.getState().focus) return;
+    void backend.setFocusMode(true).catch(() => undefined);
+  }, [runningExe]);
 
   // Mirror events into the UI.
   useEffect(() => {

@@ -51,7 +51,7 @@ pub fn start(
     }
     let dry = dry_run || state.dry_run;
     if !dry {
-        end(state); // one session at a time
+        end_inner(state, false); // one session at a time; the new one re-applies Focus rules
     }
     if let Some(g) = game {
         let alive = otx_monitor::nt::processes()
@@ -128,6 +128,12 @@ pub fn start(
 
 /// Reverts everything the current session changed. Returns how many changes were reverted.
 pub fn end(state: &CoreState) -> u32 {
+    end_inner(state, true)
+}
+
+/// `reapply`: put Focus mode rules back for the game that just closed. Off while a session restarts,
+/// so the game's rules never come back for a moment between the two sessions.
+pub fn end_inner(state: &CoreState, reapply: bool) -> u32 {
     let Some(active) = state.session.lock().unwrap_or_else(|p| p.into_inner()).take() else {
         return 0;
     };
@@ -140,7 +146,9 @@ pub fn end(state: &CoreState) -> u32 {
     }
     tracing::info!(reverted = ok, "session ended");
     drop(j);
-    crate::shaper::reapply(state);
+    if reapply {
+        crate::shaper::reapply(state);
+    }
     ok
 }
 

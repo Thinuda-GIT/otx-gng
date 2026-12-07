@@ -78,6 +78,13 @@ pub fn get(url: &str, max: usize, progress: &mut dyn FnMut(usize)) -> Result<Vec
         if req.0.is_null() {
             return Err(GetError::Other("couldn't open the request".into()));
         }
+        // No redirects: a redirect could leave the allow-listed host. DB-IP serves the files directly.
+        WinHttpSetOption(
+            Some(req.0 as *const c_void),
+            WINHTTP_OPTION_REDIRECT_POLICY,
+            Some(&WINHTTP_OPTION_REDIRECT_POLICY_NEVER.to_ne_bytes()),
+        )
+        .map_err(|x| e("turning off redirects", x))?;
         WinHttpSendRequest(req.0, None, None, 0, 0, 0).map_err(|x| e("sending the request", x))?;
         WinHttpReceiveResponse(req.0, std::ptr::null_mut()).map_err(|x| e("receiving the response", x))?;
         let mut status = 0u32;

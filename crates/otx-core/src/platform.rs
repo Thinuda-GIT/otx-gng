@@ -251,7 +251,13 @@ impl Reverter for PlatformReverter<'_> {
                 }
                 p.firewall_remove(name)
             }
-            RevertOp::QosPolicy { exe } => p.qos_remove(exe),
+            RevertOp::QosPolicy { exe } => {
+                // A plain program name only: it becomes a registry key name under OTX.GNG's QoS policies.
+                if !crate::keep::name_ok(exe) {
+                    return Err(format!("journal QoS entry {exe:?} is not a program name"));
+                }
+                p.qos_remove(exe)
+            }
             RevertOp::InterfaceMetric { luid, automatic, metric } => {
                 p.metric_set(luid.parse().map_err(|_| "bad luid".to_string())?, *automatic, *metric)
             }
@@ -807,14 +813,14 @@ mod tests {
             action: ShaperAction::Block,
             up_kbps: None,
         }];
-        crate::shaper::apply(&st, &rules, false).unwrap();
+        crate::shaper::apply(&st, &rules, None, false).unwrap();
         assert_eq!(p.snapshot().firewall.len(), 2, "outbound and inbound");
         assert_eq!(st.journal.lock().unwrap().entries().len(), 2);
         assert_eq!(crate::shaper::restore(&st), 2);
         assert!(p.snapshot().firewall.is_empty());
         // A failed rule is not left in the journal.
         p.state.lock().unwrap().fail_on.insert("firewall_add".into());
-        crate::shaper::apply(&st, &rules, false).unwrap();
+        crate::shaper::apply(&st, &rules, None, false).unwrap();
         assert!(st.journal.lock().unwrap().entries().is_empty());
     }
 
@@ -832,7 +838,7 @@ mod tests {
             action: ShaperAction::Block,
             up_kbps: None,
         }];
-        let Response::Action(a) = crate::shaper::apply(&st, &rules, false).unwrap() else {
+        let Response::Action(a) = crate::shaper::apply(&st, &rules, None, false).unwrap() else {
             panic!()
         };
         assert!(p.snapshot().firewall.is_empty(), "the game is never blocked while it runs");
@@ -842,10 +848,10 @@ mod tests {
         assert_eq!(p.snapshot().firewall.len(), 2);
         // The keep-untouched list wins too.
         st.keep.lock().unwrap().push(exe.to_ascii_lowercase());
-        crate::shaper::apply(&st, &rules, false).unwrap();
+        crate::shaper::apply(&st, &rules, None, false).unwrap();
         assert!(p.snapshot().firewall.is_empty());
         st.keep.lock().unwrap().clear();
-        crate::shaper::apply(&st, &rules, false).unwrap();
+        crate::shaper::apply(&st, &rules, None, false).unwrap();
         assert_eq!(crate::shaper::restore(&st), 2);
         assert!(
             st.shaper_rules.lock().unwrap().is_empty(),
@@ -859,7 +865,98 @@ mod tests {
             action: ShaperAction::Block,
             up_kbps: None,
         }];
-        assert!(crate::shaper::apply(&st, &bad, false).is_err());
+        assert!(crate::shaper::apply(&st, &bad, None, false).is_err());
+    }
+
+    #[test]
+    fn focus_rules_hold_back_a_game_without_a_session_and_survive_a_core_restart() {
+        let exe = std::env::current_exe().unwrap().file_name().unwrap().to_string_lossy().to_string();
+        let (st, p, d) = fake_state();
+        let rules = [ShaperRuleSpec {
+            exe: exe.clone(),
+            action: ShaperAction::Block,
+            up_kbps: None,
+        }];
+        // No Boost session: the game the app detected is still held back.
+        crate::shaper::apply(&st, &rules, Some(&exe), false).unwrap();
+        assert!(p.snapshot().firewall.is_empty(), "a running game is never blocked");
+        // The app reports the game closed: the rule applies.
+        crate::shaper::apply(&st, &rules, None, false).unwrap();
+        assert_eq!(p.snapshot().firewall.len(), 2);
+        assert!(crate::shaper::apply(&st, &rules, Some("bad\\name.exe"), false).is_err());
+        // A Core restart keeps the rules, so a later game start still suspends them.
+        let j = crate::journal::Journal::open(d.path()).unwrap();
+        let again = CoreState::new(
+            CoreMode::Console,
+            true,
+            false,
+            false,
+            false,
+            Default::default(),
+            d.path().into(),
+            0,
+            j,
+        );
+        assert_eq!(*again.shaper_rules.lock().unwrap(), rules.to_vec());
+        crate::shaper::restore(&st);
+        assert!(crate::shaper::load_rules(d.path()).is_empty(), "Restore forgets the saved rules");
+        // A session that restarts doesn't bring the game's rule back in between.
+        crate::shaper::apply(&st, &rules, None, false).unwrap();
+        *st.session.lock().unwrap() = Some(crate::session::Active {
+            entries: vec![],
+            generation: 1,
+            game_exe: Some(exe.clone()),
+        });
+        crate::shaper::reapply(&st);
+        assert!(p.snapshot().firewall.is_empty());
+        crate::session::end_inner(&st, false);
+        assert!(p.snapshot().firewall.is_empty(), "no re-apply while a session restarts");
+        *st.session.lock().unwrap() = Some(crate::session::Active {
+            entries: vec![],
+            generation: 2,
+            game_exe: Some(exe.clone()),
+        });
+        crate::session::end(&st);
+        assert_eq!(p.snapshot().firewall.len(), 2);
+        crate::shaper::restore(&st);
+    }
+
+    #[test]
+    fn programs_signed_by_protected_or_anticheat_publishers_are_never_shaped() {
+        use crate::pipeline::BoostEnv;
+        let me = std::env::current_exe().unwrap();
+        let exe = me.file_name().unwrap().to_string_lossy().to_string();
+        let path = crate::shaper::paths_of(&exe).pop().unwrap();
+        let mut signers: Vec<String> = otx_monitor::policy::anticheat_products()
+            .iter()
+            .find_map(|a| a.signers.first().cloned())
+            .into_iter()
+            .collect();
+        if otx_monitor::policy::is_protected_signer("Microsoft Windows") {
+            signers.push("Microsoft Windows".into());
+        }
+        assert!(!signers.is_empty(), "the anti-cheat list names signers");
+        for signer in signers {
+            let (st, p, _d) = fake_state();
+            p.state.lock().unwrap().signers.insert(path.clone(), signer.clone());
+            for action in [ShaperAction::Block, ShaperAction::Limit] {
+                let rules = [ShaperRuleSpec {
+                    exe: exe.clone(),
+                    action,
+                    up_kbps: Some(500),
+                }];
+                let Response::Action(a) = crate::shaper::apply(&st, &rules, None, false).unwrap() else {
+                    panic!()
+                };
+                assert!(a.changes[0].contains("left alone (signed by"), "{:?}", a.changes);
+            }
+            let snap = p.snapshot();
+            assert!(snap.firewall.is_empty() && snap.qos.is_empty(), "{signer}");
+            let env = crate::pipeline::CoreEnv { state: &st };
+            let r = env.pause_network(std::slice::from_ref(&exe), false);
+            assert!(r.paused.is_empty() && r.refused[0].contains("signed by"), "{:?}", r.refused);
+            assert!(p.snapshot().firewall.is_empty());
+        }
     }
 
     #[test]
@@ -904,6 +1001,12 @@ mod tests {
             .reverter()
             .revert(&RevertOp::FirewallRule {
                 name: "User's own rule".into()
+            })
+            .is_err());
+        assert!(st
+            .reverter()
+            .revert(&RevertOp::QosPolicy {
+                exe: r"..\..\Other".into()
             })
             .is_err());
         assert!(valid_guid(g) && !valid_guid("{0123}"));

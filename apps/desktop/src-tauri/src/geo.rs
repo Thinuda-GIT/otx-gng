@@ -2,7 +2,8 @@
 
 use otx_net::geo::{self, Geo, Info, Kind};
 use std::net::IpAddr;
-use std::sync::{OnceLock, RwLock};
+use std::sync::{Arc, Mutex};
+use std::time::{Duration, Instant};
 
 /// Approximate download size shown before asking (DB-IP's pages, December 2026: 8.0 + 9.3 MB).
 pub const DOWNLOAD_MB: f64 = 17.3;
@@ -14,15 +15,54 @@ fn now() -> u64 {
         .unwrap_or(0)
 }
 
-fn cache() -> &'static RwLock<Geo> {
-    static G: OnceLock<RwLock<Geo>> = OnceLock::new();
-    G.get_or_init(|| RwLock::new(geo::dir().map(|d| Geo::load(&d, now())).unwrap_or_default()))
+/// The databases (about 17 MB) are read only when a lookup needs them and dropped again after
+/// `IDLE` without lookups, so they don't sit in memory while nobody looks at connections.
+const IDLE: Duration = Duration::from_secs(10 * 60);
+
+struct Cache {
+    geo: Option<Arc<Geo>>,
+    last_used: Option<Instant>,
+    unloader: bool,
 }
 
-fn reload() {
-    if let Some(d) = geo::dir() {
-        *cache().write().unwrap_or_else(|p| p.into_inner()) = Geo::load(&d, now());
+fn cache() -> &'static Mutex<Cache> {
+    static C: Mutex<Cache> = Mutex::new(Cache {
+        geo: None,
+        last_used: None,
+        unloader: false,
+    });
+    &C
+}
+
+/// Loaded databases for lookups (loads them if needed).
+fn loaded() -> Arc<Geo> {
+    let mut c = cache().lock().unwrap_or_else(|p| p.into_inner());
+    c.last_used = Some(Instant::now());
+    if let Some(g) = &c.geo {
+        return g.clone();
     }
+    let g = Arc::new(geo::dir().map(|d| Geo::load(&d, now())).unwrap_or_default());
+    if g.available() {
+        c.geo = Some(g.clone());
+        if !c.unloader {
+            c.unloader = true;
+            std::thread::spawn(|| loop {
+                std::thread::sleep(Duration::from_secs(60));
+                let mut c = cache().lock().unwrap_or_else(|p| p.into_inner());
+                if c.last_used.is_none_or(|t| t.elapsed() >= IDLE) {
+                    c.geo = None;
+                    c.unloader = false;
+                    return;
+                }
+            });
+        }
+    }
+    g
+}
+
+/// Installed or removed: drop what's loaded, the next lookup reads the new files.
+fn reload() {
+    cache().lock().unwrap_or_else(|p| p.into_inner()).geo = None;
 }
 
 #[derive(serde::Serialize)]
@@ -41,7 +81,10 @@ pub struct GeoStatus {
 #[tauri::command]
 pub async fn geo_status() -> GeoStatus {
     tokio::task::spawn_blocking(|| {
-        let g = cache().read().unwrap_or_else(|p| p.into_inner());
+        // Status doesn't keep the databases loaded: a loaded copy is reused, else they are read
+        // once to check them and dropped.
+        let held = cache().lock().unwrap_or_else(|p| p.into_inner()).geo.clone();
+        let g = held.unwrap_or_else(|| Arc::new(geo::dir().map(|d| Geo::load(&d, now())).unwrap_or_default()));
         let size_bytes = geo::dir()
             .map(|d| {
                 [Kind::Country, Kind::Asn]
@@ -118,14 +161,18 @@ pub async fn geo_remove() -> Result<GeoStatus, String> {
 
 /// Local lookups only. Invalid addresses give an empty result.
 #[tauri::command]
-pub fn geo_lookup(ips: Vec<String>) -> Vec<Info> {
-    let g = cache().read().unwrap_or_else(|p| p.into_inner());
-    ips.iter()
-        .take(2048)
-        .map(|s| {
-            let host = s.trim().trim_start_matches('[');
-            let host = host.split(']').next().unwrap_or(host);
-            host.parse::<IpAddr>().map(|ip| g.lookup(ip)).unwrap_or_default()
-        })
-        .collect()
+pub async fn geo_lookup(ips: Vec<String>) -> Vec<Info> {
+    tokio::task::spawn_blocking(move || {
+        let g = loaded();
+        ips.iter()
+            .take(2048)
+            .map(|s| {
+                let host = s.trim().trim_start_matches('[');
+                let host = host.split(']').next().unwrap_or(host);
+                host.parse::<IpAddr>().map(|ip| g.lookup(ip)).unwrap_or_default()
+            })
+            .collect()
+    })
+    .await
+    .unwrap_or_default()
 }

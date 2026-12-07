@@ -111,8 +111,13 @@ pub async fn net_connections() -> Result<Vec<ConnRow>, String> {
 }
 
 #[tauri::command]
-pub async fn shaper_apply(state: tauri::State<'_, AppState>, rules: Vec<ShaperRuleSpec>, dry_run: bool) -> Result<ActionResult, String> {
-    match state.core.call(Request::ApplyShaper { rules, dry_run }).await {
+pub async fn shaper_apply(
+    state: tauri::State<'_, AppState>,
+    rules: Vec<ShaperRuleSpec>,
+    dry_run: bool,
+    game: Option<String>,
+) -> Result<ActionResult, String> {
+    match state.core.call(Request::ApplyShaper { rules, dry_run, game }).await {
         Ok(Response::Action(a)) => Ok(a),
         Ok(_) => Err("unexpected reply from the Core".into()),
         Err(e) if e.link != otx_protocol::CoreLink::Connected => {

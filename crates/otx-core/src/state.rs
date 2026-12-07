@@ -30,6 +30,10 @@ pub struct CoreState {
     pub keep: Mutex<Vec<String>>,
     /// Focus mode rules as last applied (re-applied when a game starts or ends).
     pub shaper_rules: Mutex<Vec<otx_protocol::ShaperRuleSpec>>,
+    /// The game the app last reported with the Focus rules (held back like the session's game).
+    pub focus_game: Mutex<Option<String>>,
+    /// One shaper change at a time (apply, re-apply, restore).
+    pub shaper_lock: Mutex<()>,
 }
 
 const SYSINFO_TTL: Duration = Duration::from_secs(30);
@@ -48,6 +52,7 @@ impl CoreState {
         journal: Journal,
     ) -> Self {
         let keep = Mutex::new(crate::keep::load(&data_dir));
+        let shaper_rules = Mutex::new(crate::shaper::load_rules(&data_dir));
         Self {
             mode,
             dev,
@@ -63,7 +68,9 @@ impl CoreState {
             session: Mutex::new(None),
             platform: std::sync::Arc::new(crate::platform::Windows),
             keep,
-            shaper_rules: Mutex::new(Vec::new()),
+            shaper_rules,
+            focus_game: Mutex::new(None),
+            shaper_lock: Mutex::new(()),
         }
     }
 
