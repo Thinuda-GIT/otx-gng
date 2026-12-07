@@ -286,3 +286,19 @@ test("pc checkup: scan, fix safe items, refresh countdown, home card", async ({ 
   await open(page, "Home");
   await expect(page.getByRole("button", { name: "Open PC Checkup" })).toBeVisible();
 });
+
+/** Step 8.2/8.3: a manual Clean on healthy memory explains first; DNS says what it does not do. */
+test("ram cleaner: healthy memory asks first; dns honest label", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await boot(page, "full");
+  await open(page, "PC Boost");
+  await page.getByRole("tab", { name: "RAM Cleaner" }).click();
+  await expect(page.getByText("Healthy", { exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Clean", exact: true }).click();
+  const ask = page.getByRole("dialog", { name: "Memory is healthy" });
+  await expect(ask).toBeVisible();
+  await ask.getByRole("button", { name: "Cancel" }).click();
+  await expect(ask).toHaveCount(0);
+  await page.getByRole("tab", { name: "DNS Optimizer" }).click();
+  await expect(page.getByText("Faster lookups when connections start. It does not change in-game ping.")).toBeVisible();
+});

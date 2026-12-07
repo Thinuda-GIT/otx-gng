@@ -1,19 +1,28 @@
 /** App-wide actions shared by the tray (later), the command palette, hotkeys and pages. */
 import { backend } from "../backend";
 import type { RamMethod } from "../backend/types";
+import { smartMethods, type RamLevel } from "./ramPolicy";
 import { useSettings } from "../store/settings";
 import { useUi } from "../store/ui";
 
 const ui = () => useUi.getState();
 
-export function smartRamMethods(): RamMethod[] {
-  return useSettings.getState().ramSmartMode
-    ? ["memoryPriority", "trimWorkingSets"]
-    : ["memoryPriority", "trimWorkingSets", "purgeStandby", "flushModified"];
+/** Methods for an automatic cleanup (routine, game launch, Boost). Smart mode acts only when
+ *  memory is under pressure; it returns [] on healthy memory, and the caller then does nothing. */
+export function autoRamMethods(level: RamLevel): RamMethod[] {
+  if (useSettings.getState().ramSmartMode) return smartMethods(level);
+  return level === "healthy" ? [] : ["memoryPriority", "trimWorkingSets", "flushModified", "purgeStandby"];
 }
 
-export async function cleanRamNow(trigger: "manual" | "boost" | "status" | "schedule" = "manual") {
-  const r = await backend.cleanRam(smartRamMethods(), trigger);
+/** Automatic cleanup: measures first and skips healthy memory (MASTER_PROMPT 8.2). */
+export async function cleanRamAuto(trigger: "boost" | "status" | "schedule") {
+  const st = await backend.getRamStatus();
+  const methods = autoRamMethods(st.status);
+  if (methods.length === 0) {
+    ui().logActivity(`RAM cleanup skipped (${trigger}): memory is healthy`);
+    return null;
+  }
+  const r = await backend.cleanRam(methods, trigger);
   ui().toast({
     tone: r.freedMB > 0 ? "ok" : "info",
     title: r.freedMB > 0 ? `${r.freedMB} MB more memory available` : "No measurable change",
@@ -21,6 +30,11 @@ export async function cleanRamNow(trigger: "manual" | "boost" | "status" | "sche
   });
   ui().logActivity(`RAM cleaned (${trigger}): ${r.freedMB} MB`);
   return r;
+}
+
+/** The command palette's "Clean RAM" opens the RAM Cleaner, which explains first when memory is healthy. */
+export function openRamCleaner() {
+  ui().go("boost", "ram");
 }
 
 export async function restoreInternet() {

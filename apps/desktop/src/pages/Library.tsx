@@ -8,7 +8,7 @@ import { setGameTint } from "../lib/dom";
 import { timeAgo } from "../lib/format";
 import { useSettings } from "../store/settings";
 import { useUi } from "../store/ui";
-import { cleanRamNow } from "../lib/actions";
+import { cleanRamAuto } from "../lib/actions";
 import { isTauri } from "../lib/tauri";
 
 const LAUNCHER: Record<Game["launcher"], string> = {
@@ -39,7 +39,7 @@ export function Library() {
     try {
       // Before-launch cleaning: free memory first (when the profile asks), then start the game.
       // Game Mode itself starts when the watcher sees the game's process.
-      if (g.profile.ramCleanOnLaunch) await cleanRamNow("boost").catch(() => undefined);
+      if (g.profile.ramCleanOnLaunch) await cleanRamAuto("boost").catch(() => undefined);
       await backend.launchGame(g.id);
       if (!isTauri()) setSetting("simulateGameId", g.id); // browser preview: pretend it started
       toast({ tone: "ok", title: `Starting ${g.name}`, body: "Game Mode turns on when the game's process appears, and reverts when it closes." });

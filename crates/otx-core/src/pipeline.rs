@@ -35,10 +35,41 @@ pub struct Memory {
     pub commit_pct: f64,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum MemoryLevel {
+    Healthy,
+    Pressure,
+    Critical,
+}
+
 impl Memory {
-    /// The RAM Cleaner's pressure rule (Step 8; same thresholds as the UI's `ramStatusFrom`).
+    /// The RAM Cleaner's status rule (MASTER_PROMPT 8.2; same thresholds as the UI's `ramLevel`):
+    /// Critical below 5% available or at 95%+ commit, Under pressure below 10% or at 90%+.
+    pub fn level(&self) -> MemoryLevel {
+        if self.available_pct < 5.0 || self.commit_pct >= 95.0 {
+            MemoryLevel::Critical
+        } else if self.available_pct < 10.0 || self.commit_pct >= 90.0 {
+            MemoryLevel::Pressure
+        } else {
+            MemoryLevel::Healthy
+        }
+    }
+
     pub fn under_pressure(&self) -> bool {
-        self.available_pct < 25.0 || self.commit_pct > 85.0
+        self.level() != MemoryLevel::Healthy
+    }
+
+    /// Smart mode: nothing when healthy; gentle methods under pressure; the standby list only when
+    /// Critical (low-priority pages first; the Core purges the full list only if still Critical).
+    pub fn smart_methods(&self) -> Vec<RamMethod> {
+        let mut m = match self.level() {
+            MemoryLevel::Healthy => return vec![],
+            _ => vec![RamMethod::MemoryPriority, RamMethod::TrimWorkingSets, RamMethod::FlushModified],
+        };
+        if self.level() == MemoryLevel::Critical {
+            m.extend([RamMethod::PurgeLowPriorityStandby, RamMethod::PurgeStandby]);
+        }
+        m
     }
 }
 
@@ -78,7 +109,7 @@ pub trait BoostEnv {
     fn set_power_mode(&self, ac: bool, guid: &str, dry: bool) -> Result<Ids, String>;
     fn set_performance_plan(&self, dry: bool) -> Result<Ids, String>;
     /// Returns the ids and the measured MB of extra available memory.
-    fn clean_memory(&self, allow: &[String], skip: &[String], dry: bool) -> Result<(Ids, i64), String>;
+    fn clean_memory(&self, methods: &[RamMethod], allow: &[String], skip: &[String], dry: bool) -> Result<(Ids, i64), String>;
 }
 
 #[derive(Debug, Default)]
@@ -400,7 +431,7 @@ impl<'a> Run<'a> {
             ));
         }
         let skip: Vec<String> = exe.iter().map(|s| s.to_string()).collect();
-        match self.env.clean_memory(&self.profile.allow, &skip, self.dry) {
+        match self.env.clean_memory(&m.smart_methods(), &self.profile.allow, &skip, self.dry) {
             Ok((ids, freed)) => {
                 self.out.entries.extend(ids);
                 self.out.freed_mb = freed;
@@ -579,13 +610,8 @@ impl BoostEnv for CoreEnv<'_> {
         }
         Ok(ids)
     }
-    fn clean_memory(&self, allow: &[String], skip: &[String], dry: bool) -> Result<(Ids, i64), String> {
-        let o = crate::ram::clean(
-            &[RamMethod::MemoryPriority, RamMethod::TrimWorkingSets],
-            allow,
-            skip,
-            dry || self.state.dry_run,
-        );
+    fn clean_memory(&self, methods: &[RamMethod], allow: &[String], skip: &[String], dry: bool) -> Result<(Ids, i64), String> {
+        let o = crate::ram::clean(methods, allow, skip, dry || self.state.dry_run);
         let ids = match o.journal {
             Some(e) => self.record(e)?,
             None => vec![],
@@ -671,8 +697,8 @@ pub mod fake {
             }
             Ok(self.id("plan".into(), dry))
         }
-        fn clean_memory(&self, _a: &[String], skip: &[String], dry: bool) -> Result<(Ids, i64), String> {
-            Ok((self.id(format!("ram skip={skip:?}"), dry), 512))
+        fn clean_memory(&self, methods: &[RamMethod], _a: &[String], skip: &[String], dry: bool) -> Result<(Ids, i64), String> {
+            Ok((self.id(format!("ram skip={skip:?} methods={methods:?}"), dry), 512))
         }
     }
 }
@@ -988,6 +1014,28 @@ mod tests {
         assert_eq!(r.out.steps[0].status, StepStatus::Done);
         assert_eq!(r.out.freed_mb, 512);
         assert!(e.calls.borrow()[0].contains("game.exe"), "the game is never trimmed");
+        assert!(!e.calls.borrow()[0].contains("PurgeStandby"), "no standby purge unless Critical");
+    }
+
+    #[test]
+    fn memory_levels_follow_the_step_8_thresholds() {
+        let m = |a: f64, c: f64| Memory {
+            available_pct: a,
+            commit_pct: c,
+        };
+        // A machine at 20% available is healthy now (Windows' cache is doing its job).
+        assert_eq!(m(20.0, 60.0).level(), MemoryLevel::Healthy);
+        assert!(m(20.0, 60.0).smart_methods().is_empty(), "never acts on healthy memory");
+        assert_eq!(m(9.9, 60.0).level(), MemoryLevel::Pressure);
+        assert_eq!(m(50.0, 90.0).level(), MemoryLevel::Pressure);
+        assert_eq!(m(4.9, 60.0).level(), MemoryLevel::Critical);
+        assert_eq!(m(50.0, 95.0).level(), MemoryLevel::Critical);
+        let p = m(8.0, 60.0).smart_methods();
+        assert!(!p.contains(&RamMethod::PurgeStandby) && !p.contains(&RamMethod::PurgeLowPriorityStandby));
+        let c = m(3.0, 60.0).smart_methods();
+        let low = c.iter().position(|x| *x == RamMethod::PurgeLowPriorityStandby).unwrap();
+        let full = c.iter().position(|x| *x == RamMethod::PurgeStandby).unwrap();
+        assert!(low < full, "low-priority standby first");
     }
 
     #[test]

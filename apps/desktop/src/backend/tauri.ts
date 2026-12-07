@@ -5,6 +5,7 @@ import { invoke } from "@tauri-apps/api/core";
 import { MockBackend } from "./mock";
 import type { ActionResult, ChangeRecord, CoreConnection, CoreMetrics, Metrics, PriorityLevel, ProcessDetails, ProcessGroup, SystemMetrics, SystemSnapshot } from "./types";
 import type { ChangeEntry } from "./generated/ChangeEntry";
+import { ramStatusFrom } from "../lib/ramPolicy";
 import type { DnsResult, DnsServer, RamCleanResult, RamMethod, RamStatus, Tweak, TweakApplyResult } from "./types";
 import type { RamCleanReport } from "./generated/RamCleanReport";
 import type { TweakStatus } from "./generated/TweakStatus";
@@ -229,7 +230,7 @@ export class TauriBackend extends MockBackend {
 
   override async getRamStatus(): Promise<RamStatus> {
     const s = await invoke<SystemMetrics>("monitor_system");
-    return ramStatusFrom(s.ramTotalMb, s.ramAvailableMb, s.commitMb, s.commitLimitMb, s.standbyMb ?? 0);
+    return ramStatusFrom(s.ramTotalMb, s.ramAvailableMb, s.commitMb, s.commitLimitMb, s.standbyMb ?? 0, s.hardFaults ?? null);
   }
 
   override async cleanRam(methods: RamMethod[], trigger: RamCleanResult["trigger"]): Promise<RamCleanResult> {
@@ -567,27 +568,6 @@ export class TauriBackend extends MockBackend {
     this.dnsList = [...(await this.getDnsServers()), s];
     return s;
   }
-}
-
-/** The RAM status rule, shared with the mock: needs cleaning below 25% available or above 85% commit. */
-export function ramStatusFrom(totalMB: number, availableMB: number, commitMB: number, commitLimitMB: number, standbyMB: number): RamStatus {
-  const availPct = (availableMB / totalMB) * 100;
-  const commitPct = (commitMB / commitLimitMB) * 100;
-  const needs = availPct < 25 || commitPct > 85;
-  return {
-    totalMB,
-    usedMB: totalMB - availableMB,
-    availableMB,
-    standbyMB,
-    modifiedMB: 0,
-    commitPct,
-    status: needs ? "needs-cleaning" : "healthy",
-    reason: needs
-      ? availPct < 25
-        ? `Available memory is ${availPct.toFixed(0)}%, below the 25% threshold.`
-        : `Commit charge is ${commitPct.toFixed(0)}% of the limit, above 85%.`
-      : `Available memory is ${availPct.toFixed(0)}% and commit is ${commitPct.toFixed(0)}%: no cleaning needed.`,
-  };
 }
 
 /** Desktop-only integrations. All are no-ops outside Tauri. */

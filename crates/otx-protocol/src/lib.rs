@@ -306,6 +306,8 @@ pub enum RamMethod {
     MemoryPriority,
     TrimWorkingSets,
     PurgeStandby,
+    /// Purges only the lowest-priority standby pages (Smart mode's first step when Critical).
+    PurgeLowPriorityStandby,
     FlushModified,
     TrimFileCache,
 }

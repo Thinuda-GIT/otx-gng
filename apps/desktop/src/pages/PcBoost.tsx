@@ -31,8 +31,9 @@ import { useEffect, useMemo, useState } from "react";
 import { backend } from "../backend";
 import type { DnsResult, DnsServer, ProcessGroup, RamCleanResult, RamMethod, RamStatus, Tweak, TweakPreset } from "../backend/types";
 import { Divider, Empty, PageHeader, Panel, Row, Stat, ToggleRow } from "../components/ui";
-import { Glass, GlassBadge, GlassButton, GlassGauge, GlassModal, GlassSegmented, GlassSlider, GlassToggle, GlassTooltip } from "../design-system";
+import { ConfirmDialog, Glass, GlassBadge, GlassButton, GlassGauge, GlassModal, GlassSegmented, GlassSlider, GlassToggle, GlassTooltip } from "../design-system";
 import { formatGB, isValidIPv4, timeAgo } from "../lib/format";
+import { LEVEL_VIEW, manualSmartMethods } from "../lib/ramPolicy";
 import { useSettings } from "../store/settings";
 import { useUi } from "../store/ui";
 
@@ -249,12 +250,14 @@ function SystemTweaks() {
 
 /* ======================= RAM Cleaner ======================= */
 
-const METHODS: { id: RamMethod; label: string; help: string; smart: boolean }[] = [
-  { id: "memoryPriority", label: "Lower memory priority of background apps", help: "Windows trims low-priority pages first when the game needs memory. Gentle and safe.", smart: true },
-  { id: "trimWorkingSets", label: "Trim working sets of allowed background apps", help: "Moves idle pages of background apps out of RAM. They page back in if the app needs them.", smart: true },
-  { id: "purgeStandby", label: "Purge the standby list", help: "Empties cached file data. Raises 'free' memory but can cause extra disk reads later. Only used under real pressure in Smart mode.", smart: false },
-  { id: "flushModified", label: "Flush the modified page list", help: "Writes changed pages to disk so they can be reused.", smart: false },
-  { id: "trimFileCache", label: "Trim the system file cache", help: "Shrinks the cache Windows keeps for recently used files.", smart: false },
+/** `smart` says when Smart mode uses the method: under pressure, only when Critical, or never. */
+const METHODS: { id: RamMethod; label: string; help: string; smart: "pressure" | "critical" | "never" }[] = [
+  { id: "memoryPriority", label: "Lower memory priority of background apps", help: "Windows trims low-priority pages first when the game needs memory. Gentle and safe.", smart: "pressure" },
+  { id: "trimWorkingSets", label: "Trim working sets of background apps", help: "Moves idle pages of background apps out of RAM. They page back in if the app needs them.", smart: "pressure" },
+  { id: "flushModified", label: "Flush the modified page list", help: "Writes changed pages to disk so they can be reused.", smart: "pressure" },
+  { id: "purgeLowPriorityStandby", label: "Purge low-priority standby memory", help: "Drops only the least useful cached pages. Smart mode does this first, and only when memory is Critical.", smart: "critical" },
+  { id: "purgeStandby", label: "Purge the whole standby list", help: "Empties all cached file data. Windows may have to read it from disk again, so things can feel slower for a while. Smart mode does this only if memory is still Critical after the low-priority purge.", smart: "critical" },
+  { id: "trimFileCache", label: "Trim the system file cache", help: "Shrinks the cache Windows keeps for recently used files.", smart: "never" },
 ];
 
 function RamCleaner() {
@@ -266,6 +269,7 @@ function RamCleaner() {
   const [manual, setManual] = useState<RamMethod[]>(["memoryPriority", "trimWorkingSets"]);
   const [cleaning, setCleaning] = useState(false);
   const [picker, setPicker] = useState(false);
+  const [healthyAsk, setHealthyAsk] = useState(false);
 
   const refresh = () => {
     void backend.getRamStatus().then(setStatus);
@@ -277,9 +281,16 @@ function RamCleaner() {
     return () => clearInterval(h);
   }, []);
 
-  const methods = s.ramSmartMode ? METHODS.filter((m) => m.smart).map((m) => m.id) : manual;
+  const level = status?.status ?? "healthy";
+  const methods = s.ramSmartMode ? manualSmartMethods(level) : manual;
 
-  const clean = async () => {
+  const clean = async (confirmed = false) => {
+    // A manual Clean always does what the user asked, but on healthy memory it explains first.
+    if (!confirmed && level === "healthy") {
+      setHealthyAsk(true);
+      return;
+    }
+    setHealthyAsk(false);
     setCleaning(true);
     const r = await backend.cleanRam(methods, "manual");
     setCleaning(false);
@@ -293,7 +304,7 @@ function RamCleaner() {
   };
 
   const usedPct = status ? (status.usedMB / status.totalMB) * 100 : 0;
-  const needs = status?.status === "needs-cleaning";
+  const view = LEVEL_VIEW[level];
 
   return (
     <div className="grid grid-cols-1 gap-5 xl:grid-cols-[1fr_1.1fr]">
@@ -301,16 +312,19 @@ function RamCleaner() {
         <Panel title="Memory" help="Used = in use by apps and Windows. Free here means available: memory Windows can give to a program right away, including the standby cache.">
           {status ? (
             <div className="flex flex-col items-center gap-6 sm:flex-row">
-              <GlassGauge value={usedPct} color={needs ? "var(--rgb-amber)" : "var(--rgb-green)"} label="% used" />
+              <GlassGauge value={usedPct} color={level === "critical" ? "var(--rgb-red)" : level === "pressure" ? "var(--rgb-amber)" : "var(--rgb-green)"} label="% used" />
               <div className="grid flex-1 grid-cols-3 gap-4">
                 <Stat label="Used" value={formatGB(status.usedMB)} />
                 <Stat label="Free" value={formatGB(status.availableMB)} color="var(--accent-green)" />
                 <Stat label="Total" value={formatGB(status.totalMB, 0)} />
                 <div className="col-span-3">
                   <div className="flex items-center gap-2">
-                    <GlassBadge tone={needs ? "warn" : "ok"}>{needs ? "Needs cleaning" : "Healthy"}</GlassBadge>
+                    <GlassBadge tone={view.tone}>{view.label}</GlassBadge>
                     <span className="text-[13px] text-t2">{status.reason}</span>
                   </div>
+                  {status.hardFaultsPerSec !== null && (
+                    <div className="num mt-1 text-[13px] text-t2">Hard faults: {Math.round(status.hardFaultsPerSec)}/s (reads from disk because memory was paged out)</div>
+                  )}
                   <div className="mt-3">
                     <GlassButton kind="primary" size="lg" icon={<Eraser size={18} />} loading={cleaning} onClick={() => void clean()}>
                       Clean
@@ -323,16 +337,16 @@ function RamCleaner() {
             <div className="h-40 text-t2">Measuring…</div>
           )}
           <p className="mt-4 text-[13px] text-t2">
-            Honest note: when plenty of memory is free, cleaning gains little. It helps most on 4 to 8 GB PCs right before a game loads. Smart mode only does more when pressure is real.
+            Honest note: spare memory is doing work — Windows keeps recently used files in it so they open faster. After a cleanup, Windows may have to read that data from disk again. Smart mode acts only when memory is under pressure, and touches the standby cache only when it is Critical.
           </p>
         </Panel>
 
         <Panel title="Cleaning methods">
-          <ToggleRow label="Smart mode" badge={<GlassBadge tone="recommended">Recommended</GlassBadge>} hint="Gentle methods by default; standby purge only under real pressure." checked={s.ramSmartMode} onChange={(v) => s.set("ramSmartMode", v)} />
+          <ToggleRow label="Smart mode" badge={<GlassBadge tone="recommended">Recommended</GlassBadge>} hint="Automatic cleanups only when memory is under pressure; the standby cache only when Critical." checked={s.ramSmartMode} onChange={(v) => s.set("ramSmartMode", v)} />
           <Divider />
           <ul className="mt-3 space-y-2.5">
             {METHODS.map((m) => {
-              const checked = s.ramSmartMode ? m.smart : manual.includes(m.id);
+              const checked = s.ramSmartMode ? m.smart !== "never" : manual.includes(m.id);
               return (
                 <li key={m.id} className="flex items-center gap-3">
                   <input
@@ -345,6 +359,7 @@ function RamCleaner() {
                   />
                   <label htmlFor={`m-${m.id}`} className="flex-1 text-t1">
                     {m.label}
+                    {s.ramSmartMode && m.smart === "critical" && <span className="ml-2 text-[12px] text-t2">only when Critical</span>}
                   </label>
                   <GlassTooltip text={m.help} />
                 </li>
@@ -359,8 +374,8 @@ function RamCleaner() {
         <Panel title="Routine">
           <ToggleRow label="Automate cleanups" checked={s.ramAutoClean} onChange={(v) => s.set("ramAutoClean", v)} />
           <div className={`space-y-1 pl-1 ${s.ramAutoClean ? "" : "pointer-events-none opacity-50"}`} aria-disabled={!s.ramAutoClean}>
-            <CheckRow label="When a game connection starts or a game is detected" checked={s.ramOnGameStart} onChange={(v) => s.set("ramOnGameStart", v)} />
-            <CheckRow label="When status changes to “Needs cleaning”" checked={s.ramOnStatus} onChange={(v) => s.set("ramOnStatus", v)} />
+            <CheckRow label="When a game starts and memory is under pressure" checked={s.ramOnGameStart} onChange={(v) => s.set("ramOnGameStart", v)} />
+            <CheckRow label="When memory turns “Under pressure” or “Critical”" checked={s.ramOnStatus} onChange={(v) => s.set("ramOnStatus", v)} />
             <div className="flex items-center gap-3 py-1.5">
               <input id="ram-sched" type="checkbox" className="otx-check" checked={s.ramScheduleOn} onChange={(e) => s.set("ramScheduleOn", e.target.checked)} />
               <label htmlFor="ram-sched" className="text-t1">
@@ -370,6 +385,12 @@ function RamCleaner() {
                 <GlassSlider label="Hours between cleanups" min={1} max={24} value={s.ramEveryHours} onChange={(v) => s.set("ramEveryHours", v)} format={(v) => `${v} h`} disabled={!s.ramScheduleOn} />
               </div>
             </div>
+            {s.ramScheduleOn && (
+              <p className="flex items-start gap-2 text-[13px] text-warn" role="note">
+                <AlertTriangle size={14} className="mt-0.5 shrink-0" aria-hidden />
+                Timed cleanups run even when memory is healthy (Smart mode then skips them). Cleaning healthy memory throws away Windows' file cache and can make things slower for a while.
+              </p>
+            )}
           </div>
           <p className="mt-3 text-[13px] text-t2">
             Before-launch cleaning is guaranteed when you start a game with Play in the Library or through a watched launcher (Steam, Epic, Riot, Battle.net, EA, Ubisoft). Other launches are cleaned within a few seconds of the game starting.
@@ -407,7 +428,10 @@ function RamCleaner() {
             <ul className="divide-y divide-white/[0.06]">
               {history.slice(0, 8).map((h) => (
                 <li key={h.id} className="flex items-center justify-between py-2 text-sm">
-                  <span className="text-t1">{h.freedMB} MB freed</span>
+                  <span className="num text-t1">
+                    {formatGB(h.availableBeforeMB)} → {formatGB(h.availableAfterMB)} available ({h.freedMB >= 0 ? "+" : ""}
+                    {h.freedMB} MB)
+                  </span>
                   <span className="text-t2">
                     {h.trigger} · {timeAgo(h.at)}
                   </span>
@@ -417,6 +441,16 @@ function RamCleaner() {
           )}
         </Panel>
       </div>
+
+      <ConfirmDialog
+        open={healthyAsk}
+        title="Memory is healthy"
+        intro="Windows is using spare memory as a cache for files you used recently, which makes them open faster. Cleaning now throws that cache away, so things may feel slower for a while as Windows reads them from disk again."
+        changes={methods.map((m) => METHODS.find((x) => x.id === m)?.label ?? m)}
+        confirmLabel="Clean anyway"
+        onConfirm={() => void clean(true)}
+        onCancel={() => setHealthyAsk(false)}
+      />
 
       <ProcessPicker
         open={picker}
@@ -521,6 +555,10 @@ function DnsOptimizer() {
 
   return (
     <div className="space-y-5">
+      <p className="flex items-center gap-2 text-t1" role="note">
+        <GlassBadge tone="info">What it does</GlassBadge>
+        Faster lookups when connections start. It does not change in-game ping.
+      </p>
       <Glass className="flex flex-wrap items-center justify-between gap-4 p-4" variant="clear">
         <div className="text-t2">
           Real DNS queries for uncached names, 10 samples per server. Median, jitter and failures are reported.

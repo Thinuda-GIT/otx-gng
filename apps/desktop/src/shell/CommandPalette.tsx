@@ -4,7 +4,7 @@ import { CornerDownLeft, Eraser, Gauge, Rocket, RotateCcw, Search, Sparkles, Wif
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { spring } from "../design-system";
-import { cleanRamNow, restoreInternet, revertEverything } from "../lib/actions";
+import { openRamCleaner, restoreInternet, revertEverything } from "../lib/actions";
 import { rank } from "../lib/search";
 import { useSettings } from "../store/settings";
 import { useUi, type PageId } from "../store/ui";
@@ -46,7 +46,7 @@ export function CommandPalette() {
     });
     const actions: Cmd[] = [
       { id: "a-boost", label: t("palette.boost"), group: "actions", icon: <Rocket size={17} />, keywords: ["game mode"], run: () => go("home") },
-      { id: "a-ram", label: t("palette.cleanRam"), group: "actions", icon: <Eraser size={17} />, keywords: ["memory"], run: () => void cleanRamNow() },
+      { id: "a-ram", label: t("palette.cleanRam"), group: "actions", icon: <Eraser size={17} />, keywords: ["memory"], run: openRamCleaner },
       { id: "a-net", label: t("palette.restoreInternet"), group: "actions", icon: <Wifi size={17} />, keywords: ["panic", "unblock"], run: () => void restoreInternet() },
       { id: "a-revert", label: t("palette.revertAll"), group: "actions", icon: <RotateCcw size={17} />, keywords: ["undo", "defaults"], run: () => void revertEverything() },
       { id: "a-focus", label: t("palette.focus"), group: "actions", icon: <Gauge size={17} />, run: () => go("shaper") },

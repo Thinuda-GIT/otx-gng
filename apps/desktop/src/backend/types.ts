@@ -1,3 +1,4 @@
+import type { RamLevel } from "../lib/ramPolicy";
 import type { MatchRecord } from "./generated/MatchRecord";
 import type { MatchSummary } from "./generated/MatchSummary";
 import type { CheckupReport } from "./generated/CheckupReport";
@@ -105,11 +106,13 @@ export interface RamStatus {
   standbyMB: number;
   modifiedMB: number;
   commitPct: number;
-  status: "healthy" | "needs-cleaning";
+  status: RamLevel;
   reason: string;
+  /** Hard page faults per second (supporting data), when measured. */
+  hardFaultsPerSec: number | null;
 }
 
-export type RamMethod = "memoryPriority" | "trimWorkingSets" | "purgeStandby" | "flushModified" | "trimFileCache";
+export type RamMethod = "memoryPriority" | "trimWorkingSets" | "purgeStandby" | "purgeLowPriorityStandby" | "flushModified" | "trimFileCache";
 
 export interface RamCleanResult {
   id: string;

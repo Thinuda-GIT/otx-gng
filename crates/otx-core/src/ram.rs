@@ -30,6 +30,7 @@ unsafe extern "system" {
 const SYSTEM_MEMORY_LIST_INFORMATION: i32 = 80;
 const MEMORY_FLUSH_MODIFIED_LIST: u32 = 3;
 const MEMORY_PURGE_STANDBY_LIST: u32 = 4;
+const MEMORY_PURGE_LOW_PRIORITY_STANDBY_LIST: u32 = 5;
 
 pub fn available_mb() -> u64 {
     let mut m = MEMORYSTATUSEX {
@@ -240,13 +241,27 @@ pub fn clean(methods: &[RamMethod], allow: &[String], skip: &[String], dry_run: 
     system(RamMethod::FlushModified, "flush the modified page list", &|| {
         memory_list_command(MEMORY_FLUSH_MODIFIED_LIST)
     });
-    system(RamMethod::PurgeStandby, "purge the standby list", &|| {
-        memory_list_command(MEMORY_PURGE_STANDBY_LIST)
+    system(RamMethod::PurgeLowPriorityStandby, "purge the low-priority standby list", &|| {
+        memory_list_command(MEMORY_PURGE_LOW_PRIORITY_STANDBY_LIST)
     });
+    // With both purges asked for (Smart mode when Critical), the full list goes only if memory is
+    // still Critical after the low-priority purge (MASTER_PROMPT 8.2).
+    let kept_rest = methods.contains(&RamMethod::PurgeStandby)
+        && methods.contains(&RamMethod::PurgeLowPriorityStandby)
+        && !dry_run
+        && pressure().level() != crate::pipeline::MemoryLevel::Critical;
+    if !kept_rest {
+        system(RamMethod::PurgeStandby, "purge the standby list", &|| {
+            memory_list_command(MEMORY_PURGE_STANDBY_LIST)
+        });
+    }
     system(RamMethod::TrimFileCache, "trim the system file cache", &|| {
         enable_privilege("SeIncreaseQuotaPrivilege")?;
         unsafe { SetSystemFileCacheSize(usize::MAX, usize::MAX, 0) }.map_err(|e| e.to_string())
     });
+    if kept_rest {
+        done.push("Kept the rest of the standby list: memory is no longer critical".into());
+    }
 
     if !dry_run {
         std::thread::sleep(std::time::Duration::from_millis(400)); // let Windows settle before measuring
@@ -289,13 +304,14 @@ mod tests {
             RamMethod::MemoryPriority,
             RamMethod::TrimWorkingSets,
             RamMethod::PurgeStandby,
+            RamMethod::PurgeLowPriorityStandby,
             RamMethod::FlushModified,
             RamMethod::TrimFileCache,
         ];
         let o = clean(&all, &["discord.exe".into()], &["cs2.exe".into()], true);
         assert!(o.report.dry_run);
         assert!(o.journal.is_none());
-        assert_eq!(o.report.done.len(), 5);
+        assert_eq!(o.report.done.len(), 6);
         assert!(o.report.done.iter().all(|d| d.starts_with("Would")));
     }
 

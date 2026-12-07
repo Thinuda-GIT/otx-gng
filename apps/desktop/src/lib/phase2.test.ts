@@ -71,12 +71,23 @@ describe("Core badge", () => {
 });
 
 describe("RAM status rule and routine", async () => {
-  const { ramStatusFrom } = await import("../backend/tauri");
+  const { ramStatusFrom } = await import("./ramPolicy");
   const { shouldClean } = await import("./useRamRoutine");
-  it("flags low available memory and high commit", () => {
-    expect(ramStatusFrom(16000, 900, 20000, 36000, 800).status).toBe("needs-cleaning");
-    expect(ramStatusFrom(16000, 9000, 33000, 36000, 800).status).toBe("needs-cleaning");
-    expect(ramStatusFrom(16000, 9000, 10000, 36000, 800).status).toBe("healthy");
+  it("Critical, Under pressure, Healthy from available memory and commit (8.2)", () => {
+    expect(ramStatusFrom(16000, 700, 20000, 36000, 800).status).toBe("critical"); // 4.4% available
+    expect(ramStatusFrom(16000, 9000, 34200, 36000, 800).status).toBe("critical"); // commit 95%
+    expect(ramStatusFrom(16000, 1500, 20000, 36000, 800).status).toBe("pressure"); // 9.4% available
+    expect(ramStatusFrom(16000, 9000, 32400, 36000, 800).status).toBe("pressure"); // commit 90%
+    expect(ramStatusFrom(16000, 3000, 20000, 36000, 800).status).toBe("healthy"); // 19%: Windows' cache at work
+  });
+  it("Smart mode never acts on healthy memory and purges standby only when Critical", async () => {
+    const { smartMethods, manualSmartMethods } = await import("./ramPolicy");
+    expect(smartMethods("healthy")).toEqual([]);
+    expect(smartMethods("pressure")).not.toContain("purgeStandby");
+    expect(smartMethods("pressure")).not.toContain("purgeLowPriorityStandby");
+    const c = smartMethods("critical");
+    expect(c.indexOf("purgeLowPriorityStandby")).toBeLessThan(c.indexOf("purgeStandby"));
+    expect(manualSmartMethods("healthy").length).toBeGreaterThan(0);
   });
   it("routine respects the switches and the 10-minute gap", () => {
     const base = { enabled: true, onStatus: true, scheduleOn: false, everyHours: 12, needsCleaning: true, now: 10_000_000, lastClean: 0 };

@@ -1,5 +1,6 @@
 /** MockBackend: realistic fake data so the whole UI can be reviewed before any system code exists.
  *  It never touches the real system. */
+import { ramStatusFrom } from "../lib/ramPolicy";
 import type {
   Backend,
   BoostStep,
@@ -264,24 +265,8 @@ export class MockBackend implements Backend {
 
   async getRamStatus(): Promise<RamStatus> {
     const total = MOCK_SYSTEM.info.ramMb;
-    const available = total - this.usedMB;
-    const availPct = (available / total) * 100;
-    const commitPct = ((this.usedMB * 1.32) / (total + 4_096)) * 100;
-    const needs = availPct < 25 || commitPct > 85;
-    return {
-      totalMB: total,
-      usedMB: this.usedMB,
-      availableMB: available,
-      standbyMB: this.standbyMB,
-      modifiedMB: 180,
-      commitPct,
-      status: needs ? "needs-cleaning" : "healthy",
-      reason: needs
-        ? availPct < 25
-          ? `Available memory is ${availPct.toFixed(0)}%, below the 25% threshold.`
-          : `Commit charge is ${commitPct.toFixed(0)}% of the limit, above 85%.`
-        : `Available memory is ${availPct.toFixed(0)}% and commit is ${commitPct.toFixed(0)}%: no cleaning needed.`,
-    };
+    const commitLimit = total + 4_096;
+    return { ...ramStatusFrom(total, total - this.usedMB, this.usedMB * 1.32, commitLimit, this.standbyMB, 3), modifiedMB: 180 };
   }
 
   async cleanRam(methods: RamMethod[], trigger: RamCleanResult["trigger"]): Promise<RamCleanResult> {
@@ -409,7 +394,7 @@ export class MockBackend implements Backend {
     const t0 = Date.now();
     const dry = useSettings.getState().dryRun;
     const ram = await this.getRamStatus();
-    const pressure = ram.status === "needs-cleaning";
+    const pressure = ram.status !== "healthy";
     const protectedGame = gameId === "valorant"; // Vanguard: shows the normal "access denied" skip
     type Plan = Omit<BoostStep, "status"> & { result: BoostStep["status"] };
     const plan: Plan[] = [
