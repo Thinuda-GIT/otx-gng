@@ -126,3 +126,16 @@ Record each run in `PROGRESS.md` with date, Windows build and result.
 | E4 | Tray menu | Close OTX to the tray. Right-click the tray icon with no game: Boost now, then End boost; Revert everything; Quit with a boost active (Cancel, then OK). Stop the Core service, Boost now is refused; start it, boost, stop it, Quit | Boost starts and ends without opening the window; the item text follows; Mini HUD is greyed out without an allowed game; Revert works with the window closed; Quit asks first, and offers "Quit anyway" when the Core can't be reached |
 | E6 | Autostart into the tray | Sign out and in (autostart with --minimized), turn nothing on in the UI, start an allowed game | Automatic Game Mode, the Mini HUD and enabled hotkeys work without opening the window |
 | E5 | Hotkey clash | Turn on a hotkey another running app already holds | The Settings row says Windows refused it, and a message names it |
+
+## Installer, upgrade and uninstall (Step 17)
+
+Run in Windows Sandbox (`tools/sandbox/otx-installer.wsb`) or a VM, never on a gaming PC you care about.
+The CI job `installer-e2e` covers the silent paths; these cover what only a person can see.
+
+| ID | What | How | Pass when |
+|---|---|---|---|
+| I1 | Not elevated after install | Run the installer with "Run OTX.GNG" ticked on the last page | Task Manager → Details → right-click a column → add "Elevated": `otx-gng.exe` shows **No** (an older Tauri started the app elevated) |
+| I2 | Upgrade from v0.2.0 | Install the v0.2.0 release, make a few changes (a tweak, a game profile, a session), then run the 0.3 installer | Settings, profiles, sessions and the change journal are still there; the Core is running and reports 0.3; the old uninstaller did **not** revert your tweaks (Tauri passes `/UPDATE` to it; if it did revert them, record the command line from the NSIS log) |
+| I3 | Uninstall questions | With a tweak, a PC Checkup repair and a turned-off startup app, uninstall from Settings → Apps | The first question lists the repair and the startup app (default **No**: they stay); every tweak is undone either way; the second question keeps data by default; afterwards no `OTX.GNG` firewall rules (`wf.msc`), no `OTXGNGCore` service, nothing in `C:\Program Files\OTX.GNG` |
+| I4 | Silent uninstall | `"C:\Program Files\OTX.GNG\uninstall.exe" /S` | Tweaks undone, repairs and choices kept, data kept, no prompts |
+| I5 | Failed update | Start the 0.3 installer while the app is open and the Core is busy (Benchmark Lab run), cancel half-way | The installed version still starts and works; the installer explains how to reinstall |

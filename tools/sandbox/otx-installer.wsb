@@ -1,0 +1,23 @@
+<!-- Windows Sandbox (Pro, Enterprise, Education) for testing the installer by hand (Step 17).
+     Everything inside the sandbox is thrown away when it closes, so the Core service, tweaks and
+     firewall rules never touch this PC. Edit HostFolder if your checkout lives elsewhere, build the
+     installer (npx tauri build in apps/desktop), then double-click this file.
+     Inside: run C:\otx-installer\*-setup.exe, then follow docs/v0.3/MANUAL_CHECKS.md (installer). -->
+<Configuration>
+  <MappedFolders>
+    <MappedFolder>
+      <HostFolder>C:\dev\otx-gng\target\release\bundle\nsis</HostFolder>
+      <SandboxFolder>C:\otx-installer</SandboxFolder>
+      <ReadOnly>true</ReadOnly>
+    </MappedFolder>
+  </MappedFolders>
+  <Networking>Enable</Networking>
+  <vGPU>Enable</vGPU>
+  <ClipboardRedirection>Disable</ClipboardRedirection>
+  <PrinterRedirection>Disable</PrinterRedirection>
+  <AudioInput>Disable</AudioInput>
+  <VideoInput>Disable</VideoInput>
+  <LogonCommand>
+    <Command>explorer.exe C:\otx-installer</Command>
+  </LogonCommand>
+</Configuration>

@@ -50,11 +50,13 @@ Tags/releases/repo settings/SignPath/winget submissions · secrets or private ke
 · expensive product decisions the spec does not settle. Otherwise decide, log in DECISIONS.md, continue.
 
 ## Quality gate (run before every commit)
+Toolchain: `rust-toolchain.toml` pins 1.99.0; on this PC run with `$env:RUSTUP_TOOLCHAIN="stable"` (never download a toolchain).
 ```powershell
 cargo fmt --all -- --check
 cargo clippy --workspace --all-targets --all-features -- -D warnings
 cargo test --workspace
 cd apps/desktop; npm run typecheck; npm run lint; npm test; node ../../tools/i18n/extract.mjs --check; npm run build
+node tools/ci/check-markers.mjs   # from the repo root: no todo!/unimplemented!/TODO(release)/console.log
 cd apps/desktop; npm run test:e2e   # UI pages + gallery, axe, keyboard, page switch (Edge, mocked backend)
 ```
 

@@ -1,0 +1,6 @@
+# Pinned toolchain (Step 17): CI and release builds use exactly this version.
+# Without it installed locally, `RUSTUP_TOOLCHAIN=stable` overrides this file for one shell.
+[toolchain]
+channel = "1.99.0"
+components = ["rustfmt", "clippy"]
+profile = "minimal"

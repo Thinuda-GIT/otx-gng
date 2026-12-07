@@ -130,11 +130,11 @@ Resume rule: re-read `CLAUDE.md`, the master prompt and this file, then continue
 - [x] Step 16 independent review (2.10)
 
 ## Step 17 — Installer, updater, signing, CI/CD
-- [ ] Installer: upgrade keeps data, uninstall policy, non-elevated start after install
-- [ ] Updater (tauri-plugin-updater, passive, channels)
-- [ ] SignPath-ready pipeline + CODE_SIGNING_POLICY.md
-- [ ] CI matrix windows-2025/2022, fmt/clippy/deny/audit, e2e, fuzz smoke, perf job, pinned actions, Dependabot, rust-toolchain.toml
-- [ ] Release workflow: SBOMs, SHA256SUMS, provenance, latest.json, draft only
+- [x] Installer: upgrade keeps data, uninstall policy (kept-items question, cleanup sweep, data question), non-elevated start after install → manual check I1; CI round trip
+- [ ] Updater (tauri-plugin-updater, passive, channels) — pipeline makes `latest.json`; app side waits for NEEDS_YOU #11 (download OK) and #3 (public key)
+- [x] SignPath-ready pipeline + CODE_SIGNING_POLICY.md
+- [x] CI matrix windows-2025/2022, fmt/clippy/deny/audit, e2e, fuzz smoke, perf job, pinned actions, Dependabot, rust-toolchain.toml (green on GitHub not yet seen: the branch isn't pushed)
+- [x] Release workflow: SBOMs, SHA256SUMS, provenance, latest.json, draft only (dry run needs the branch on GitHub)
 - [ ] Step 17 independent review (2.10)
 
 ## Step 18 — Documentation
@@ -187,3 +187,4 @@ Resume rule: re-read `CLAUDE.md`, the master prompt and this file, then continue
 | 2026-12-07 | Step 15 review | (this commit) | Independent review fixes (no blockers): signed timestamps stop replayed control frames, signed replies stop forged results, one probe per token and 32 per relay, `unavailable` when the relay can't ping, Route Lab probes the traced server, public-only addresses and stricter names in lists, quiet drop of a cache older than the bundled list, retry on a mid-publish signature, atomic cache writes, CRLF refused by sign-list and `-text` in .gitattributes, honest Community Servers badges and Test state. D-v3-27 |
 | 2026-12-07 | Step 16 | (this commit) | Translations (every UI string in per-file JSON, extractor with CI `--check`, missing-key test, pseudo-locale with an e2e sweep), Settings → Privacy (every network request, optional ones off by default, telemetry switch removed, idle ping optional), local crash reports, Diagnostics export with preview and redaction (Core `GetLogTail`), backups without relay tokens, hold-messages toggle, axe on every page. D-v3-28 |
 | 2026-12-08 | Step 16 review | (this commit) | Independent review fixes (no blockers): crash switch persisted before the hook, complete privacy list (session ping, router search, Bing look-ups, honest update check), Downloads wording and no overwrite, SID/UNC/spaced-name/trailing-dot redaction, bounded Core log tail, extractor covers backend/value/logActivity/constants/errors, plurals and whole-sentence placeholders, restore validation (ranges, choices, prototype-free, relay and privacy notes), modal focus, dev-only pseudo-locale. D-v3-29 |
+| 2026-12-08 | Step 17 | (this commit) | Installer hooks (kept-items question, `otx-core kept`/`cleanup` sweep of firewall rules and QoS policies, keep-data question, silent defaults), Core version resource, CI rewrite (matrix 2025/2022, pinned SHAs, deny/audit/licences, fuzz smoke, no-bundle build, installer round trip with idle-CPU budget, 2.7 marker check), Dependabot, rust-toolchain 1.99.0, release workflow (SignPath order, SBOMs, sums, provenance, latest.json, draft only), CODE_SIGNING_POLICY.md, Sandbox file, NEEDS_YOU #2/#3/#11. Updater app side waits for #11. D-v3-30 |

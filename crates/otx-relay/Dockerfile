@@ -3,7 +3,7 @@
 # Run (config files in ./relay-config):
 #   docker run -d --name otx-relay --restart unless-stopped -p 51888:51888/udp \
 #     -v "$PWD/relay-config:/config:ro" otx-relay
-FROM rust:1-slim AS build
+FROM rust:1.99-slim AS build
 WORKDIR /src
 COPY . .
 RUN cargo build --release --locked -p otx-relay

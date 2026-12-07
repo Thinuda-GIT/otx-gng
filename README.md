@@ -50,6 +50,11 @@ npm run tauri dev    # the real frameless window (first run compiles Rust: sever
 npm test             # unit tests
 ```
 
+## Code signing
+
+See the [code signing policy](docs/CODE_SIGNING_POLICY.md). Until SignPath Foundation approves the project,
+releases are unsigned; verify them with the attached `SHA256SUMS`.
+
 ## License
 
 GPL-3.0-or-later. See [LICENSE](LICENSE) and [THIRD_PARTY_LICENSES.md](THIRD_PARTY_LICENSES.md).

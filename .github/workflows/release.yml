@@ -1,46 +1,233 @@
 name: Release
 
-# Push a tag like v0.2.0 to build the installer and publish it with its SHA-256.
+# Step 17. A tag `v*` (or a manual run) builds, signs when SignPath is configured, bundles, signs
+# the installer, writes the updater signature last, then SBOMs, SHA256SUMS, provenance and a
+# DRAFT release. Nothing is ever published automatically: Thinuda reviews and publishes the draft.
+#
+# Order (Authenticode changes a file, so each signature covers the final bytes):
+#   1. tauri build --no-bundle (+ the Core)  2. SignPath: app + Core  3. tauri bundle (NSIS)
+#   4. SignPath: installer  5. tauri signer sign (updater)  6. upload
+#
+# Until SignPath is set up (repository variable SIGNPATH_ORGANIZATION_ID and secret
+# SIGNPATH_API_TOKEN), builds are unsigned with a warning, and a draft release of an unsigned
+# build needs the explicit input `allow_unsigned` (or the variable OTX_ALLOW_UNSIGNED=true for tags).
 on:
   push:
     tags: ["v*"]
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "Dry run: build every artifact, upload them to this run only, create no release"
+        type: boolean
+        default: true
+      allow_unsigned:
+        description: "Allow a draft release of an UNSIGNED build (maintainer decision)"
+        type: boolean
+        default: false
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
-  windows-installer:
-    runs-on: windows-latest
-    defaults:
-      run:
-        working-directory: apps/desktop
+  release:
+    runs-on: windows-2025
+    permissions:
+      contents: write # the draft release
+      id-token: write # build provenance attestation
+      attestations: write
+      actions: read # SignPath downloads the uploaded artifact
+    env:
+      SIGNING: ${{ vars.SIGNPATH_ORGANIZATION_ID != '' }}
+      UPDATER_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY != '' }}
+      DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 22
           cache: npm
           cache-dependency-path: apps/desktop/package-lock.json
-      - uses: dtolnay/rust-toolchain@stable
-      - uses: Swatinem/rust-cache@v2
-      - run: npm ci
-      - name: Build installer (also builds the Core sidecar in release mode)
-        run: npm run tauri build
-      - name: Checksums
+      - run: rustup toolchain install
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      - uses: taiki-e/install-action@ba5e746c23a7afe3397118297613968c6e2d46e6 # v2.90.16
+        with:
+          tool: cargo-cyclonedx
+
+      - name: Version
+        id: v
         shell: pwsh
-        working-directory: target/release/bundle/nsis
         run: |
-          Get-ChildItem *.exe | ForEach-Object { "{0}  {1}" -f (Get-FileHash $_ -Algorithm SHA256).Hash.ToLower(), $_.Name } | Set-Content SHA256SUMS.txt
-          Get-Content SHA256SUMS.txt
-      - uses: softprops/action-gh-release@v2
+          $v = if ("${{ github.ref_type }}" -eq "tag") { "${{ github.ref_name }}".TrimStart("v") } else { (Get-Content apps/desktop/package.json | ConvertFrom-Json).version }
+          node tools/ci/release-files.mjs check-version $v
+          "version=$v" >> $env:GITHUB_OUTPUT
+
+      - name: Signing status
+        shell: pwsh
+        run: |
+          if ($env:SIGNING -ne "true") { Write-Host "::warning title=Unsigned build::SignPath is not configured yet; this build is NOT code-signed (NEEDS_YOU #2)." }
+          if ($env:UPDATER_KEY -ne "true") { Write-Host "::warning title=No updater signature::TAURI_SIGNING_PRIVATE_KEY is not set; latest.json is not produced (NEEDS_YOU #3)." }
+
+      # 1. Build without bundling (beforeBuildCommand builds the Core sidecar and the frontend).
+      - name: npm ci
+        working-directory: apps/desktop
+        run: npm ci
+      - name: tauri build --no-bundle
+        working-directory: apps/desktop
+        run: npx tauri build --no-bundle --ci
+
+      # 2. Sign the app and the Core through SignPath (manual approval per request on SignPath).
+      - name: Collect binaries to sign
+        if: env.SIGNING == 'true'
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force to-sign | Out-Null
+          Copy-Item target/release/otx-gng.exe to-sign/
+          Copy-Item apps/desktop/src-tauri/binaries/otx-core-x86_64-pc-windows-msvc.exe to-sign/
+      - name: Upload binaries for signing
+        if: env.SIGNING == 'true'
+        id: unsigned-binaries
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: unsigned-binaries
+          path: to-sign/
+          retention-days: 1
+      - name: SignPath — app and Core
+        if: env.SIGNING == 'true'
+        uses: signpath/github-action-submit-signing-request@a2c5b60d9c75f073142b653c354b632eedce097b # v3.2
+        with:
+          api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
+          organization-id: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
+          project-slug: ${{ vars.SIGNPATH_PROJECT_SLUG || 'otx-gng' }}
+          signing-policy-slug: ${{ vars.SIGNPATH_POLICY_SLUG || 'release-signing' }}
+          artifact-configuration-slug: binaries
+          github-artifact-id: ${{ steps.unsigned-binaries.outputs.artifact-id }}
+          wait-for-completion: true
+          output-artifact-directory: signed-binaries
+      - name: Put the signed binaries back
+        if: env.SIGNING == 'true'
+        shell: pwsh
+        run: |
+          Copy-Item signed-binaries/otx-gng.exe target/release/otx-gng.exe -Force
+          Copy-Item signed-binaries/otx-core-x86_64-pc-windows-msvc.exe apps/desktop/src-tauri/binaries/ -Force
+          Get-AuthenticodeSignature target/release/otx-gng.exe, apps/desktop/src-tauri/binaries/otx-core-x86_64-pc-windows-msvc.exe | Format-Table Status, Path
+
+      # 3. Bundle the NSIS installer from the (signed) binaries.
+      - name: tauri bundle (NSIS)
+        working-directory: apps/desktop
+        run: npx tauri bundle --bundles nsis --ci
+      - name: Find the installer
+        id: inst
+        shell: pwsh
+        run: |
+          $i = Get-ChildItem target/release/bundle/nsis/*-setup.exe | Select-Object -First 1
+          New-Item -ItemType Directory -Force out | Out-Null
+          Copy-Item $i.FullName out/
+          "name=$($i.Name)" >> $env:GITHUB_OUTPUT
+
+      # 4. Sign the installer.
+      - name: Upload installer for signing
+        if: env.SIGNING == 'true'
+        id: unsigned-installer
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: unsigned-installer
+          path: out/${{ steps.inst.outputs.name }}
+          retention-days: 1
+      - name: SignPath — installer
+        if: env.SIGNING == 'true'
+        uses: signpath/github-action-submit-signing-request@a2c5b60d9c75f073142b653c354b632eedce097b # v3.2
+        with:
+          api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
+          organization-id: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
+          project-slug: ${{ vars.SIGNPATH_PROJECT_SLUG || 'otx-gng' }}
+          signing-policy-slug: ${{ vars.SIGNPATH_POLICY_SLUG || 'release-signing' }}
+          artifact-configuration-slug: installer
+          github-artifact-id: ${{ steps.unsigned-installer.outputs.artifact-id }}
+          wait-for-completion: true
+          output-artifact-directory: signed-installer
+      - name: Use the signed installer
+        if: env.SIGNING == 'true'
+        shell: pwsh
+        run: |
+          Copy-Item "signed-installer/${{ steps.inst.outputs.name }}" out/ -Force
+          $s = Get-AuthenticodeSignature "out/${{ steps.inst.outputs.name }}"
+          if ($s.Status -ne "Valid") { throw "installer signature: $($s.Status)" }
+
+      # 5. Updater signature over the FINAL installer bytes, then latest.json.
+      - name: Updater signature and latest.json
+        if: env.UPDATER_KEY == 'true'
+        working-directory: apps/desktop
+        shell: pwsh
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        run: |
+          $inst = "../../out/${{ steps.inst.outputs.name }}"
+          npx tauri signer sign $inst
+          $url = "https://github.com/${{ github.repository }}/releases/download/v${{ steps.v.outputs.version }}/${{ steps.inst.outputs.name }}"
+          Push-Location ../..
+          node tools/ci/release-files.mjs latest-json ${{ steps.v.outputs.version }} "out/${{ steps.inst.outputs.name }}" "out/${{ steps.inst.outputs.name }}.sig" $url out/latest.json
+          Pop-Location
+
+      # SBOMs (CycloneDX) for the Rust workspace and the app's npm packages.
+      - name: SBOMs
+        shell: pwsh
+        run: |
+          cargo cyclonedx --format json --all-features
+          $boms = Get-ChildItem -Recurse -Filter "*.cdx.json" -Path crates, apps, tools | Where-Object FullName -notmatch "node_modules"
+          New-Item -ItemType Directory -Force out/sbom-rust | Out-Null
+          foreach ($b in $boms) { Copy-Item $b.FullName "out/sbom-rust/$($b.Directory.Name)-$($b.Name)" }
+          Compress-Archive -Path out/sbom-rust/* -DestinationPath out/sbom-rust.cdx.zip
+          Remove-Item -Recurse out/sbom-rust
+          Push-Location apps/desktop
+          npx --yes @cyclonedx/cyclonedx-npm@7.0.1 --omit dev --output-format JSON --output-file ../../out/sbom-npm.cdx.json
+          Pop-Location
+
+      - name: Release notes and SHA256SUMS
+        shell: pwsh
+        env:
+          OTX_SIGNED: ${{ env.SIGNING == 'true' && '1' || '0' }}
+        run: |
+          node tools/ci/release-files.mjs notes ${{ steps.v.outputs.version }} notes.md
+          $files = Get-ChildItem out -File | Where-Object Name -ne "SHA256SUMS" | ForEach-Object FullName
+          node tools/ci/release-files.mjs sums out/SHA256SUMS @files
+
+      - name: Keep every artifact on this run
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release-${{ steps.v.outputs.version }}
+          path: |
+            out/
+            notes.md
+          retention-days: 30
+
+      - name: Build provenance
+        if: env.DRY_RUN != 'true'
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: |
+            out/*.exe
+            out/SHA256SUMS
+
+      - name: May a draft release be created?
+        id: gate
+        if: env.DRY_RUN != 'true'
+        shell: pwsh
+        run: |
+          $unsignedOk = "${{ inputs.allow_unsigned }}" -eq "true" -or "${{ vars.OTX_ALLOW_UNSIGNED }}" -eq "true"
+          if ($env:SIGNING -ne "true" -and -not $unsignedOk) {
+            Write-Host "::error title=Unsigned::No draft release for an unsigned build without the maintainer's explicit allow_unsigned input. The artifacts are on this run."
+            exit 1
+          }
+          "ok=true" >> $env:GITHUB_OUTPUT
+
+      - name: Draft release (never published automatically)
+        if: steps.gate.outputs.ok == 'true'
+        uses: softprops/action-gh-release@88b783939ccdbabad21b9a37510aed7fad5f2e60 # v3.0.5
         with:
           draft: true
-          files: |
-            target/release/bundle/nsis/*.exe
-            target/release/bundle/nsis/SHA256SUMS.txt
-          body: |
-            OTX.GNG — Built and performed by Thinuda.
-
-            This installer is not code-signed yet, so Windows SmartScreen will warn. Verify the
-            SHA-256 below matches SHA256SUMS.txt before running it. Built by GitHub Actions from
-            this tag's source.
+          prerelease: ${{ contains(steps.v.outputs.version, '-') }}
+          tag_name: v${{ steps.v.outputs.version }}
+          name: OTX.GNG ${{ steps.v.outputs.version }}
+          body_path: notes.md
+          files: out/*

@@ -73,8 +73,10 @@ fn main() {
         "stop" => install::stop(),
         "status" => install::status().map(|s| println!("{s}")),
         "revert-all" => revert_all(args.iter().any(|a| a == "--include-kept")),
+        "cleanup" => cleanup(),
+        "kept" => kept(),
         _ => {
-            println!("usage: otx-core <service|console [--dev] [--safe-mode] [--dry-run]|install|uninstall|start|stop|status|revert-all>");
+            println!("usage: otx-core <service|console [--dev] [--safe-mode] [--dry-run]|install|uninstall|start|stop|status|revert-all [--include-kept]|kept|cleanup>");
             Ok(())
         }
     };
@@ -201,6 +203,40 @@ fn revert_all(include_kept: bool) -> anyhow::Result<()> {
         "Reverted {ok} change(s); {failed} failed (see the log in {}).",
         dir.join("logs").display()
     );
+    Ok(())
+}
+
+/// For the uninstaller's question: the repairs and user choices that are kept by default
+/// (Step 1 policy), one title per line, at most `KEPT_SHOWN` lines. Prints nothing when none.
+fn kept() -> anyhow::Result<()> {
+    let dir = data_dir(true)?;
+    let j = Journal::open(&dir)?;
+    print!("{}", kept_summary(j.entries()));
+    Ok(())
+}
+
+const KEPT_SHOWN: usize = 12;
+
+fn kept_summary(entries: &[journal::Entry]) -> String {
+    let kept: Vec<&journal::Entry> = entries.iter().filter(|e| !e.scope.reverted_by_default()).collect();
+    let mut out = String::new();
+    for e in kept.iter().take(KEPT_SHOWN) {
+        // One line each; control characters would break the installer's message box.
+        let title: String = e.title.chars().filter(|c| !c.is_control()).take(80).collect();
+        out.push_str(&format!("- {title}\r\n"));
+    }
+    if kept.len() > KEPT_SHOWN {
+        out.push_str(&format!("- and {} more\r\n", kept.len() - KEPT_SHOWN));
+    }
+    out
+}
+
+/// Uninstaller step after `revert-all`: removes any OTX.GNG firewall rule or QoS policy still
+/// present (for example after a lost journal). OTX.GNG creates no scheduled tasks of its own;
+/// startup items it turned off are user choices and follow the uninstall policy (D-v3-30).
+fn cleanup() -> anyhow::Result<()> {
+    let (rules, policies) = shaper::sweep();
+    println!("Removed {rules} leftover firewall rule(s) and {policies} QoS policy(ies).");
     Ok(())
 }
 
@@ -358,5 +394,41 @@ mod log_tests {
             .collect();
         assert!(files.iter().all(|n| n.starts_with("core.") && n.ends_with(".log")), "{files:?}");
         assert!(files.len() <= super::KEPT_LOG_FILES, "kept {} files: {files:?}", files.len());
+    }
+}
+
+#[cfg(test)]
+mod uninstall_tests {
+    use crate::journal::{ChangeScope, Entry, RevertOp};
+
+    fn entry(title: &str, scope: ChangeScope) -> Entry {
+        Entry {
+            id: title.into(),
+            created_unix: 0,
+            title: title.into(),
+            detail: String::new(),
+            scope,
+            revert: RevertOp::Marker { note: String::new() },
+        }
+    }
+
+    /// The uninstaller lists only what it keeps by default, one clean line each, capped.
+    #[test]
+    fn kept_summary_lists_repairs_and_choices_only() {
+        let mut es = vec![
+            entry("Game DVR off", ChangeScope::Persistent),
+            entry("Session priority", ChangeScope::Session),
+            entry("Refresh rate set to 144 Hz", ChangeScope::Repair),
+            entry("Startup: Spotify\noff", ChangeScope::UserChoice),
+        ];
+        let s = super::kept_summary(&es);
+        assert_eq!(s, "- Refresh rate set to 144 Hz\r\n- Startup: Spotifyoff\r\n");
+        assert_eq!(super::kept_summary(&es[..2]), "");
+        for i in 0..20 {
+            es.push(entry(&format!("Repair {i}"), ChangeScope::Repair));
+        }
+        let s = super::kept_summary(&es);
+        assert_eq!(s.lines().count(), super::KEPT_SHOWN + 1);
+        assert!(s.ends_with("- and 10 more\r\n"), "{s}");
     }
 }

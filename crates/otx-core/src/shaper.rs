@@ -225,6 +225,62 @@ pub fn remove_qos(exe: &str) -> Result<(), String> {
     Ok(())
 }
 
+/// Uninstall clean-up (Step 17): removes every firewall rule in the OTX.GNG group whose name
+/// starts with "OTX.GNG: " and every "OTX.GNG limit …" QoS policy, journaled or not (a journal
+/// lost to a crash or a deleted data folder must not leave rules behind). Returns (rules, policies).
+pub fn sweep() -> (u32, u32) {
+    let mut rules_removed = 0;
+    if let Ok(rules) = policy().and_then(|p| unsafe { p.Rules() }.map_err(|e| e.to_string())) {
+        for name in otx_rule_names(&rules) {
+            if remove_rule(&name).is_ok() {
+                rules_removed += 1;
+            }
+        }
+    }
+    let mut policies_removed = 0;
+    if let Ok(k) = RegKey::predef(HKEY_LOCAL_MACHINE).open_subkey_with_flags(QOS_KEY, KEY_ALL_ACCESS) {
+        let ours: Vec<String> = k.enum_keys().flatten().filter(|n| n.starts_with("OTX.GNG limit ")).collect();
+        for n in ours {
+            if k.delete_subkey_all(&n).is_ok() {
+                policies_removed += 1;
+            }
+        }
+        if policies_removed > 0 {
+            refresh_policy();
+        }
+    }
+    (rules_removed, policies_removed)
+}
+
+/// Names of OTX.GNG's own rules: right group and our name prefix (a same-named rule in another
+/// group is never touched).
+fn otx_rule_names(rules: &windows::Win32::NetworkManagement::WindowsFirewall::INetFwRules) -> Vec<String> {
+    use windows::core::{IUnknown, Interface};
+    use windows::Win32::System::Ole::IEnumVARIANT;
+    use windows::Win32::System::Variant::VARIANT;
+    let mut out = Vec::new();
+    let Ok(en) = unsafe { rules._NewEnum() }.and_then(|u: IUnknown| u.cast::<IEnumVARIANT>()) else {
+        return out;
+    };
+    // A firewall holds a few thousand rules at most; the cap only guards against a broken enumerator.
+    for _ in 0..200_000 {
+        let mut v = [VARIANT::default()];
+        let mut got = 0u32;
+        if unsafe { en.Next(&mut v, &mut got) } != windows::Win32::Foundation::S_OK || got == 0 {
+            break;
+        }
+        let Ok(rule) = IUnknown::try_from(&v[0]).and_then(|u| u.cast::<INetFwRule>()) else {
+            continue;
+        };
+        let name = unsafe { rule.Name() }.map(|n| n.to_string()).unwrap_or_default();
+        let group = unsafe { rule.Grouping() }.map(|g| g.to_string()).unwrap_or_default();
+        if group == GROUP && name.starts_with("OTX.GNG: ") {
+            out.push(name);
+        }
+    }
+    out
+}
+
 /// Distinct full paths of running processes with this exe name.
 pub fn paths_of(exe: &str) -> Vec<String> {
     let mut out: Vec<String> = Vec::new();
@@ -443,5 +499,24 @@ mod tests {
         assert!(rule_exists(name));
         remove_rule(name).unwrap();
         assert!(!rule_exists(name));
+    }
+
+    /// The uninstaller's sweep finds rules and policies the journal doesn't know about.
+    /// CI only (elevated runner, `OTX_ALLOW_SYSTEM_CHANGES=1`).
+    #[test]
+    #[ignore]
+    fn sweep_removes_unjournaled_rules_and_policies() {
+        if !crate::platform::system_changes_allowed() {
+            eprintln!("skipped: changes the real firewall; set OTX_ALLOW_SYSTEM_CHANGES=1 (CI runners only)");
+            return;
+        }
+        let name = rule_name("otx-sweep-test.exe", 0, false);
+        add_block(&name, r"C:\otx-gng-test\otx-sweep-test.exe", false).unwrap();
+        add_qos("otx-sweep-test.exe", 512).unwrap();
+        let (rules, policies) = sweep();
+        assert!(rules >= 1 && policies >= 1, "{rules} {policies}");
+        assert!(!rule_exists(&name));
+        let left = RegKey::predef(HKEY_LOCAL_MACHINE).open_subkey(format!(r"{QOS_KEY}\{}", qos_name("otx-sweep-test.exe")));
+        assert!(left.is_err());
     }
 }

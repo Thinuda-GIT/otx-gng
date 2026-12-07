@@ -33,6 +33,9 @@ ferrisetw = "1.2.0"
 winreg = "0.56.0"
 otx-net = { version = "0.2.0", path = "../otx-net" }
 
+[build-dependencies]
+tauri-winres = "0.3.7"
+
 [dependencies.windows]
 version = "0.61.3"
 features = [

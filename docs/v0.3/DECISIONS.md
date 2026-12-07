@@ -498,3 +498,34 @@ No blockers; 9 should-fix findings and 3 nits, all fixed:
 - **Pseudo-locale** offered only in development builds; the diagnostics `<pre>` is labelled by its file button.
 - Budgets unchanged: startup chunk 630.7 KB raw / 207.7 KB gzip (limits 632 / 208).
 
+## 2026-12-08 — D-v3-30: Installer, CI and release pipeline (Step 17)
+- **Uninstall policy in NSIS.** Tauri's hooks can't add a checkbox page, so the uninstaller asks one Yes/No
+  question listing the kept repairs and startup choices (`otx-core kept`, at most 12 lines; default **No** =
+  keep them); tweaks and session changes are always undone (`revert-all`). Then `otx-core cleanup` removes every
+  OTX.GNG firewall rule and QoS policy even without a journal entry, the service is removed, and a second
+  question (default **Yes** = keep) covers sessions, settings and logs. A silent uninstall keeps repairs,
+  choices and data. OTX.GNG creates no scheduled tasks, so there are none to remove; the CI job checks that.
+- **Upgrade detection** stays the `/UPDATE` flag Tauri passes to the old uninstaller (unverified until manual
+  check I2; the CI job proves data survives a reinstall).
+- **Core idle CPU** is measured inside the installer job (the real installed service, 60 s after 20 s of
+  settling, budget 0.5 % of one core) rather than in a separate job that would install the service twice.
+- **Pinned toolchain 1.99.0** (`rust-toolchain.toml`). On a PC with only `stable` installed, set
+  `RUSTUP_TOOLCHAIN=stable` for local work instead of downloading the pinned one.
+- **Every action pinned to a commit SHA** (looked up 2026-12-07/08; Dependabot keeps them current); the old
+  `dtolnay/rust-toolchain` action is replaced by `rustup toolchain install` reading the toolchain file.
+- **Supply chain:** cargo-deny (advisories, GPL-compatible licences, bans incl. packet-interception crates,
+  crates.io only), cargo-audit, `npm audit --omit=dev --audit-level=high`, licence reports for Rust and npm
+  as an artifact.
+- **Fuzz smoke** without nightly Rust: deterministic random and mutated inputs (200,000 per decoder in CI)
+  against the pipe frame decoder, the relay's control frames and the community-list parser/verifier.
+- **Release:** build → SignPath (app + Core) → bundle → SignPath (installer) → updater signature → SBOMs
+  (cargo-cyclonedx, cyclonedx-npm 7.0.1) → SHA256SUMS → provenance → **draft** release. Unsigned builds get a
+  warning, and a draft of an unsigned build needs the maintainer's `allow_unsigned` input. A dry run keeps
+  every artifact on the run and creates nothing else.
+- **In-app updater not wired yet:** `tauri-plugin-updater` isn't in the offline cache, and downloads need
+  Thinuda's OK (NEEDS_YOU #11); it also needs the public key (#3). The pipeline already makes `latest.json`.
+  Until then the update button honestly says nothing is sent.
+- **Version info on otx-core.exe** through `tauri-winres` (already a Tauri dependency): product name
+  "OTX.GNG", the workspace version, "OTX.GNG Core service".
+- **Windows Sandbox** file `tools/sandbox/otx-installer.wsb` maps the built installer read-only.
+

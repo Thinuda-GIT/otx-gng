@@ -5,8 +5,9 @@ Claude Code fills in exact instructions as each item becomes ready. Nothing here
 | # | Item | Status | When |
 |---|---|---|---|
 | 1 | Review and merge `release/v0.3`; push tag `v0.3.0`; publish the draft release | Waiting | After Step 19 |
-| 2 | Apply to SignPath Foundation (free code signing) | Waiting — instructions after Step 17 | Any time after Step 17 |
-| 3 | Create the updater key pair; add the private key + password as GitHub secrets; give Claude Code the public key | Waiting — command prepared in Step 17 | Step 17 |
+| 2 | Apply to SignPath Foundation (free code signing) | **Ready** — see below | Any time; releases stay unsigned (with a warning) until approved |
+| 3 | Create the updater key pair; add the private key + password as GitHub secrets; give Claude Code the public key | **Ready** — see below | Before the first release with auto-update |
+| 11 | Allow Claude Code to download `tauri-plugin-updater` (Rust crate) and `@tauri-apps/plugin-updater` (npm) so the in-app updater can be wired in | **Now** (say "OK to download the updater plugin") | Step 17; the release pipeline already produces `latest.json` |
 | 4 | Create the community-list signing key (keep the private key offline) | **Ready** — see below | Any time; until then only the bundled list is used |
 | 5 | Run `docs/v0.3/MANUAL_TEST.md` (Windows 11 clean + upgrade, Windows 10 22H2 VM, laptop/Wi-Fi, anti-cheat games you own) | Waiting | After Step 19 |
 | 6 | SmartScreen: submit the installer to Microsoft for analysis; scan with VirusTotal before announcing | Waiting | At release |
@@ -46,3 +47,44 @@ list" button stays off.
    ```
    and commit both `servers.v1.json` and `servers.v1.json.sig` to `main`. (For CI signing later, the key
    can come from the `OTX_LIST_KEY` environment variable as hex instead of a file.)
+
+### Item 2 — SignPath Foundation (Step 17)
+
+The pipeline is ready (`.github/workflows/release.yml`); signing switches on by itself once these exist.
+
+1. Turn on multi-factor authentication for your GitHub account (Settings → Password and authentication).
+2. Apply at https://signpath.org/ (open-source programme). Point them to the repository, the
+   [code signing policy](../CODE_SIGNING_POLICY.md) (it already contains their attribution sentence and the
+   roles: you are author, reviewer and approver) and the [privacy policy](../PRIVACY.md). Their conditions
+   include an uninstaller and warnings before system changes; OTX.GNG has both.
+3. When approved, in SignPath create project `otx-gng` with signing policy `release-signing` and two
+   artifact configurations: `binaries` (a ZIP with `otx-gng.exe` and `otx-core-x86_64-pc-windows-msvc.exe`)
+   and `installer` (a ZIP with the one `*-setup.exe`). Turn on manual approval for the policy and MFA on
+   your SignPath account.
+4. In GitHub → repository Settings → Secrets and variables → Actions: secret `SIGNPATH_API_TOKEN`
+   (a SignPath CI user token), variable `SIGNPATH_ORGANIZATION_ID`. Optional variables
+   `SIGNPATH_PROJECT_SLUG` / `SIGNPATH_POLICY_SLUG` if you chose other names.
+5. Test with Actions → Release → Run workflow (dry run ticked): you approve two signing requests on
+   SignPath, and the run's artifact holds a signed installer. Add the README line
+   "Free code signing provided by SignPath.io, certificate by SignPath Foundation." only after approval.
+
+### Item 3 — the updater key (Step 17)
+
+Run this on your own PC (it only writes the two key files you name; nothing is installed):
+
+```powershell
+cd apps\desktop
+npx tauri signer generate -w "$env:USERPROFILE\.tauri\otx-gng-updater.key"
+```
+
+It asks for a password. Then:
+
+1. Store the private key file and its password in your password manager, and keep a backup offline.
+   **If the key is lost, installed copies can't update automatically; everyone must reinstall by hand.**
+2. GitHub → Settings → Secrets and variables → Actions → secrets `TAURI_SIGNING_PRIVATE_KEY` (the
+   contents of the `.key` file) and `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`.
+3. Give Claude Code the **public** key (the `.key.pub` file's contents). Never paste the private key
+   into a chat.
+
+Until then the release workflow skips `latest.json` with a warning, and the app doesn't update itself.
+
