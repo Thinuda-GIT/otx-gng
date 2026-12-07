@@ -36,6 +36,8 @@ import type {
 import { MOCK_SESSIONS } from "./mockSessions";
 import type { RepairId } from "./generated/RepairId";
 import { useSettings } from "../store/settings";
+import { DEFAULT_PROFILE } from "../store/profiles";
+import { closeListFor, sessionProfileFrom } from "./gameMode";
 import {
   MOCK_ADAPTERS,
   MOCK_CHANGES,
@@ -383,7 +385,48 @@ export class MockBackend implements Backend {
 
   async launchGame(id: string) {
     await sleep(300);
+    const g = this.games.find((x) => x.id === id);
+    if (g && !g.canPlay) throw new Error(g.launchNote ?? "Start it from its launcher.");
     this.simulateGame(id);
+  }
+
+  async addManualGame(path: string, name: string): Promise<Game> {
+    await sleep(100);
+    const p = path.trim().replace(/^"|"$/g, "");
+    if (!/^[a-z]:\\.+\.exe$/i.test(p)) throw new Error("Choose a program file (.exe) on this PC.");
+    if (/\\windows\\/i.test(p)) throw new Error("Windows, security and anti-cheat programs can't be added as games.");
+    const exe = p.split("\\").pop()!;
+    const g: Game = {
+      id: `manual:${p.toLowerCase()}`,
+      name: name.trim() || exe.replace(/\.exe$/i, ""),
+      launcher: "manual",
+      canPlay: true,
+      launchNote: null,
+      hasArt: false,
+      exe,
+      installPath: p.slice(0, p.length - exe.length - 1),
+      sizeGB: 0,
+      lastPlayed: null,
+      tint: "120 140 255",
+      antiCheat: null,
+      engine: "other",
+      profile: { ...DEFAULT_PROFILE },
+    };
+    this.games = [...this.games.filter((x) => x.id !== g.id), g];
+    return g;
+  }
+
+  async removeManualGame(id: string) {
+    this.games = this.games.filter((g) => g.id !== id || g.launcher !== "manual");
+  }
+
+  async getGameArt(_id: string): Promise<string | null> {
+    return null;
+  }
+
+  async vetApps(exes: string[]): Promise<(string | null)[]> {
+    const never = ["explorer.exe", "msmpeng.exe", "vgc.exe", "easyanticheat.exe", "steam.exe", "discord.exe", "obs64.exe"];
+    return exes.map((e) => (never.includes(e.toLowerCase()) ? "protected apps are never closed or calmed" : null));
   }
 
   async getChanges() {
@@ -416,6 +459,11 @@ export class MockBackend implements Backend {
     const ram = await this.getRamStatus();
     const pressure = ram.status !== "healthy";
     const protectedGame = gameId === "valorant"; // Vanguard: shows the normal "access denied" skip
+    // The game's own profile (Profiles 2.0), as the Core receives it.
+    const prof = this.games.find((g) => g.id === gameId)?.profile ?? DEFAULT_PROFILE;
+    const sp = sessionProfileFrom(prof);
+    const prio: string = ({ high: "High", aboveNormal: "Above Normal", normal: "Normal" } as Record<string, string>)[sp.gamePriority] ?? "Normal";
+    const close = closeListFor(prof);
     type Plan = Omit<BoostStep, "status"> & { result: BoostStep["status"] };
     const plan: Plan[] = [
       { id: "snapshot", label: "Snapshot current state", result: "done", detail: dry ? "Dry run: nothing below is changed" : "Every change below is journaled before it is made" },
@@ -424,13 +472,16 @@ export class MockBackend implements Backend {
         ? { id: "cpu-game", label: "Prioritize the game", result: "skipped", detail: "No game running: general tune-up" }
         : protectedGame
           ? { id: "cpu-game", label: "Prioritize the game", result: "skipped", detail: "Protected by anti-cheat — skipped (this is normal)" }
-          : { id: "cpu-game", label: "Prioritize the game", result: "done", detail: `${dry ? "Would set " : ""}game: priority Above Normal, power throttling off` },
+          : { id: "cpu-game", label: "Prioritize the game", result: "done", detail: `${dry ? "Would set " : ""}game: priority ${prio}, power throttling off` },
       { id: "cpu-bg", label: "Calm background apps", result: "done", detail: dry ? "Would calm 5 apps (Below Normal + efficiency mode)" : "5 apps calmed (Below Normal + efficiency mode); their CPU 6.2% → 1.4% (measured)" },
-      useSettings.getState().pauseServices.length
-        ? { id: "services", label: "Pause services and updaters", result: "done", detail: `${dry ? "Would pause" : "Paused"} ${useSettings.getState().pauseServices.join(", ")} until the session ends` }
+      ...(close.length ? [{ id: "close", label: "Close apps during play", result: "done" as const, detail: `${dry ? "Would close" : "Closed"} ${close.map((c) => c.exe).join(", ")}` }] : []),
+      sp.pauseServices.length
+        ? { id: "services", label: "Pause services and updaters", result: "done", detail: `${dry ? "Would pause" : "Paused"} ${sp.pauseServices.join(", ")} until the session ends` }
         : { id: "services", label: "Pause services and updaters", result: "skipped", detail: "None chosen (you pick them in PC Boost → Background)" },
       { id: "network", label: "Focus network on the game", result: "skipped", detail: "Focus mode is a separate switch in Traffic Shaper" },
-      { id: "power", label: "Power", result: "done", detail: `${dry ? "Would switch" : "Switched"} power mode Balanced → Best performance; restored when the session ends` },
+      sp.highPerformancePower
+        ? { id: "power", label: "Power", result: "done", detail: `${dry ? "Would switch" : "Switched"} power mode Balanced → Best performance; restored when the session ends` }
+        : { id: "power", label: "Power", result: "skipped", detail: "This profile leaves the power mode as it is" },
       pressure
         ? { id: "ram", label: "Free memory", result: "done", detail: "" }
         : { id: "ram", label: "Free memory", result: "skipped", detail: `Skipped — memory is healthy (${Math.round((ram.availableMB / ram.totalMB) * 100)}% available; Windows' cache is helping you)` },
@@ -461,8 +512,8 @@ export class MockBackend implements Backend {
       onStep(structuredClone(steps));
     }
     if (!dry) {
-      this.log({ title: gameId ? "Game priority: Above Normal (session)" : "Background apps calmed (session)", detail: "Restored when the session ends", kind: "priority", temporary: true });
-      this.log({ title: "Power mode: Best performance (session)", detail: "was Balanced", kind: "power", temporary: true });
+      this.log({ title: gameId ? `Game priority: ${prio} (session)` : "Background apps calmed (session)", detail: "Restored when the session ends", kind: "priority", temporary: true });
+      if (sp.highPerformancePower) this.log({ title: "Power mode: Best performance (session)", detail: "was Balanced", kind: "power", temporary: true });
     }
     return { dryRun: dry, freedMB: freed, steps, durationMs: Date.now() - t0 };
   }

@@ -2718,9 +2718,11 @@ name = "otx-games"
 version = "0.2.0"
 dependencies = [
  "otx-monitor",
+ "rusqlite",
  "serde",
  "serde_json",
  "tempfile",
+ "windows 0.61.3",
  "winreg",
 ]
 

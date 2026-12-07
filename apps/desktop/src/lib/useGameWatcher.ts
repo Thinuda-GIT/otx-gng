@@ -3,7 +3,10 @@
  *  the current settings and profiles down. */
 import { invoke } from "@tauri-apps/api/core";
 import { useEffect } from "react";
-import { sessionProfileFrom, type RunningGame } from "../backend/gameMode";
+import { closeListFor, sessionProfileFrom, type RunningGame } from "../backend/gameMode";
+import type { CloseRule } from "./background";
+import { backend } from "../backend";
+import { useShaper } from "../store/shaper";
 import type { MatchSummary } from "../backend/generated/MatchSummary";
 import type { SessionReport } from "../backend/generated/SessionReport";
 import { onDesktopEvent } from "../backend/tauri";
@@ -17,6 +20,9 @@ export function sameGame(a: RunningGame | null, b: RunningGame | null): boolean 
   return a?.gameId === b?.gameId && a?.process.pid === b?.process.pid && a?.process.createTime === b?.process.createTime;
 }
 
+/** Focus mode was turned on by a game's profile (and goes off with the game). */
+let focusByProfile = false;
+
 export function useGameWatcher(): void {
   const autoGameMode = useSettings((s) => s.autoGameMode);
   const allow = useSettings((s) => s.ramAllowList);
@@ -25,14 +31,25 @@ export function useGameWatcher(): void {
   const sessionsMax = useSettings((s) => s.sessionsMax);
   const sessionsMaxMb = useSettings((s) => s.sessionsMaxMb);
   const userMarks = useSettings((s) => s.userMarks);
+  const keepUntouched = useSettings((s) => s.keepUntouched);
+  const closeDuringPlay = useSettings((s) => s.closeDuringPlay);
+  const pauseServices = useSettings((s) => s.pauseServices);
 
   // Push automation settings to Rust whenever they change.
   useEffect(() => {
     if (!isTauri()) return;
     const map: Record<string, ReturnType<typeof sessionProfileFrom>> = { default: sessionProfileFrom(DEFAULT_PROFILE) };
-    for (const [id, p] of Object.entries(profiles)) map[id] = sessionProfileFrom({ ...DEFAULT_PROFILE, ...p });
-    void invoke("set_automation", { config: { autoGameMode, profiles: map, userMarks, recordSessions, sessionsMax, sessionsMaxMb } }).catch(() => undefined);
-  }, [autoGameMode, allow, profiles, userMarks, recordSessions, sessionsMax, sessionsMaxMb]);
+    const extras: Record<string, { close: CloseRule[]; record: boolean | null }> = {};
+    for (const [id, saved] of Object.entries(profiles)) {
+      const p = { ...DEFAULT_PROFILE, ...saved };
+      map[id] = sessionProfileFrom(p);
+      extras[id] = { close: closeListFor(p), record: p.recordSession === "default" ? null : p.recordSession === "on" };
+    }
+    const defClose = closeListFor(DEFAULT_PROFILE);
+    if (defClose.length) extras.default = { close: defClose, record: null };
+    const config = { autoGameMode, profiles: map, userMarks, recordSessions, sessionsMax, sessionsMaxMb, extras, keep: keepUntouched };
+    void invoke("set_automation", { config }).catch(() => undefined);
+  }, [autoGameMode, allow, profiles, userMarks, recordSessions, sessionsMax, sessionsMaxMb, keepUntouched, closeDuringPlay, pauseServices]);
 
   // Mirror events into the UI.
   useEffect(() => {
@@ -46,11 +63,22 @@ export function useGameWatcher(): void {
       }),
       onDesktopEvent<RunningGame>("game-closed", (g) => {
         useLive.getState().setRunningGame(null);
+        if (focusByProfile) {
+          focusByProfile = false;
+          void backend.setFocusMode(false).catch(() => undefined);
+        }
         ui().toast({ tone: "info", title: `${g.exe} closed`, body: "Game Mode changes were reverted automatically." });
         ui().logActivity(`${g.exe} closed: session reverted`);
       }),
       onDesktopEvent<[string, SessionReport]>("game-mode-started", ([exe, r]) => {
         useLive.getState().setBoostSince(Date.now());
+        // Profiles 2.0 Focus template: Focus mode for this game only, off again when it closes.
+        const game = useLive.getState().runningGame;
+        const p = useProfiles.getState().get(game?.gameId ?? "default");
+        if (p.focusTemplate === "focus" && !useShaper.getState().focus) {
+          focusByProfile = true;
+          void backend.setFocusMode(true).catch(() => (focusByProfile = false));
+        }
         const failed = r.steps.filter((s) => s.status === "failed");
         ui().toast({
           tone: failed.length ? "warn" : "ok",

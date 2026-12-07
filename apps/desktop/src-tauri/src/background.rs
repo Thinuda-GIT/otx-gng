@@ -59,6 +59,15 @@ fn refusal(exe: &str, own: &str, keep: &[String], game: Option<&str>) -> Option<
     }
 }
 
+/// The same check for one app with no session context (imported profiles, Step 10).
+pub fn refusal_for(exe: &str) -> Option<&'static str> {
+    let own = std::env::current_exe()
+        .ok()
+        .and_then(|p| p.file_name().map(|f| f.to_string_lossy().into_owned()))
+        .unwrap_or_default();
+    refusal(exe, &own, &[], None)
+}
+
 /// 3.3 matches by signer too: a security or anti-cheat vendor's program under another name.
 fn signer_refusal(path: Option<&str>) -> Option<&'static str> {
     let signer = otx_monitor::details::signature(path?).1?;
@@ -128,6 +137,17 @@ fn wait_gone(exe: &str, set: &[(u32, u64)]) -> Vec<(u32, u64)> {
 #[tauri::command]
 pub async fn close_apps(
     state: tauri::State<'_, AppState>,
+    apps: Vec<CloseApp>,
+    keep: Vec<String>,
+    game: Option<String>,
+    dry_run: bool,
+) -> Result<Vec<Closed>, String> {
+    close_list(&state, apps, keep, game, dry_run).await
+}
+
+/// "Close during play" for these apps (also used by automatic Game Mode for a game's profile).
+pub async fn close_list(
+    state: &AppState,
     apps: Vec<CloseApp>,
     keep: Vec<String>,
     game: Option<String>,

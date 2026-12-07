@@ -14,7 +14,7 @@ import type { RamCleanReport } from "./generated/RamCleanReport";
 import type { TweakStatus } from "./generated/TweakStatus";
 import { MOCK_NOT_RECOMMENDED } from "./mockData";
 import type { BoostStep, BoostSummary, Game, GameProfile } from "./types";
-import { endSession, startSession, stepsFrom, tintFor } from "./gameMode";
+import { closeListFor, endSession, startSession, stepsFrom, tintFor } from "./gameMode";
 import { closeStep, type Closed } from "../lib/background";
 import { useProfiles } from "../store/profiles";
 import type { Adapter, CommunityEntry, Connection, Hop, QualityResult, ShaperRule, TrafficApp, TuneFinding } from "./types";
@@ -39,8 +39,31 @@ interface DetectedGame {
   installPath: string;
   exe: string | null;
   sizeGb: number | null;
-  launch: string | null;
+  launch: { kind: "uri" | "client" | "exe" } | null;
+  launchNote: string | null;
   antiCheat: string | null;
+  art: string | null;
+}
+
+const LAUNCHERS: Game["launcher"][] = ["steam", "epic", "riot", "gog", "battlenet", "xbox", "ea", "ubisoft", "rockstar", "amazon", "itch", "manual"];
+
+function toGame(g: DetectedGame): Game {
+  return {
+    id: g.id,
+    name: g.name,
+    launcher: LAUNCHERS.includes(g.launcher as Game["launcher"]) ? (g.launcher as Game["launcher"]) : "manual",
+    canPlay: g.launch !== null,
+    launchNote: g.launchNote,
+    hasArt: g.art !== null,
+    exe: g.exe ?? "",
+    installPath: g.installPath,
+    sizeGB: g.sizeGb ?? 0,
+    lastPlayed: null,
+    tint: tintFor(g.name),
+    antiCheat: g.antiCheat,
+    engine: g.exe && /-shipping\.exe$/i.test(g.exe) ? "unreal" : "other",
+    profile: useProfiles.getState().get(g.id),
+  };
 }
 import { useLive } from "../store/live";
 
@@ -545,22 +568,23 @@ export class TauriBackend extends MockBackend {
   /* ---------------- Library and Game Mode (Phase 5) ---------------- */
 
   override async getGames(): Promise<Game[]> {
-    const found = await invoke<DetectedGame[]>("games_scan");
-    const profiles = useProfiles.getState();
-    const known: Game["launcher"][] = ["steam", "epic", "riot", "battlenet", "xbox", "ea", "ubisoft", "manual"];
-    return found.map((g) => ({
-      id: g.id,
-      name: g.name,
-      launcher: known.includes(g.launcher as Game["launcher"]) ? (g.launcher as Game["launcher"]) : "manual",
-      exe: g.exe ?? "",
-      installPath: g.installPath,
-      sizeGB: g.sizeGb ?? 0,
-      lastPlayed: null,
-      tint: tintFor(g.name),
-      antiCheat: g.antiCheat,
-      engine: g.exe && /-shipping\.exe$/i.test(g.exe) ? "unreal" : "other",
-      profile: profiles.get(g.id),
-    }));
+    return (await invoke<DetectedGame[]>("games_scan")).map(toGame);
+  }
+
+  override async addManualGame(path: string, name: string): Promise<Game> {
+    return toGame(await invoke<DetectedGame>("games_add_manual", { path, name }));
+  }
+
+  override async removeManualGame(id: string): Promise<void> {
+    await invoke("games_remove_manual", { id });
+  }
+
+  override async getGameArt(id: string): Promise<string | null> {
+    return invoke<string | null>("game_art", { id });
+  }
+
+  override async vetApps(exes: string[]): Promise<(string | null)[]> {
+    return invoke<(string | null)[]>("profile_vet", { exes });
   }
 
   override async updateGameProfile(id: string, profile: GameProfile): Promise<void> {
@@ -585,7 +609,7 @@ export class TauriBackend extends MockBackend {
     // Close during play runs here, in your session (the Core can't see your windows).
     const s = useSettings.getState();
     await invoke<boolean>("keep_set", { exes: s.keepUntouched }).catch(() => false);
-    const close = s.closeDuringPlay.filter((c) => !s.keepUntouched.some((k) => k.toLowerCase() === c.exe.toLowerCase()));
+    const close = closeListFor(profile);
     const closed = close.length
       ? closeStep(await invoke<Closed[]>("close_apps", { apps: close, keep: s.keepUntouched, game: target?.exe ?? null, dryRun: s.dryRun }), s.dryRun)
       : null;

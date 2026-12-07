@@ -36,6 +36,18 @@ pub struct AutoConfig {
     pub record_sessions: bool,
     pub sessions_max: u32,
     pub sessions_max_mb: u32,
+    /// Profiles 2.0 parts that run in the user's session: game id → apps to close, recording.
+    pub extras: HashMap<String, GameExtras>,
+    /// The keep-untouched list (never closed).
+    pub keep: Vec<String>,
+}
+
+#[derive(Clone, Default, serde::Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct GameExtras {
+    pub close: Vec<crate::background::CloseApp>,
+    /// None: follow the global "Record sessions" setting.
+    pub record: Option<bool>,
 }
 
 impl Default for AutoConfig {
@@ -47,6 +59,8 @@ impl Default for AutoConfig {
             record_sessions: true,
             sessions_max: otx_sessions::store::DEFAULT_MAX_SESSIONS,
             sessions_max_mb: (otx_sessions::store::DEFAULT_MAX_BYTES / 1024 / 1024) as u32,
+            extras: HashMap::new(),
+            keep: Vec::new(),
         }
     }
 }
@@ -186,6 +200,7 @@ fn default_profile() -> SessionProfile {
         game_priority: PriorityLevel::High,
         background: vec![],
         clean_memory: true,
+        clean_memory_always: false,
         allow: vec![],
         high_performance_power: true,
         power_on_battery: false,
@@ -199,7 +214,7 @@ pub fn spawn(app: AppHandle) {
         otx_monitor::sampling::below_normal_priority();
         // First library scan so library games are recognised even if the UI never opens.
         if let Some(st) = app.try_state::<AppState>() {
-            let games = otx_games::scan();
+            let games = crate::games::scan_all();
             *st.library.games.lock().unwrap_or_else(|p| p.into_inner()) = games;
         }
         loop {
@@ -237,8 +252,21 @@ pub fn spawn(app: AppHandle) {
             }
             if let Some(g) = now {
                 let _ = app.emit("game-started", g.clone());
-                if cfg.record_sessions {
+                let extras = cfg.extras.get(&g.game_id).cloned().unwrap_or_default();
+                if extras.record.unwrap_or(cfg.record_sessions) {
                     crate::recorder::start(&app, g.clone(), display_name(&st, &g));
+                }
+                if cfg.auto_game_mode && !extras.close.is_empty() {
+                    let r = tauri::async_runtime::block_on(crate::background::close_list(
+                        &st,
+                        extras.close.clone(),
+                        cfg.keep.clone(),
+                        Some(g.exe.clone()),
+                        false,
+                    ));
+                    for c in r.unwrap_or_default() {
+                        tracing::info!(?c, "profile: close during play");
+                    }
                 }
                 if cfg.auto_game_mode {
                     let profile = cfg

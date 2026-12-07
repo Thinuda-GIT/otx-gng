@@ -11,6 +11,10 @@ gamePriority: PriorityLevel,
  */
 background: Array<string>, cleanMemory: boolean, 
 /**
+ * Clean even when memory is healthy (gentle methods only; Profiles 2.0 "always").
+ */
+cleanMemoryAlways: boolean, 
+/**
  * Apps the RAM cleaner must not trim (plain exe names).
  */
 allow: Array<string>, highPerformancePower: boolean, 

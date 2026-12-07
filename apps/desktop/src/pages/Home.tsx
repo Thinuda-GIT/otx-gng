@@ -23,7 +23,7 @@ import { useSettings } from "../store/settings";
 import { useUi } from "../store/ui";
 import { DEFAULT_PROFILE } from "../store/profiles";
 
-const FALLBACK_GAME: Game = { id: "", name: "", launcher: "manual", exe: "", installPath: "", sizeGB: 0, lastPlayed: null, tint: "30 242 160", antiCheat: null, engine: "other", profile: DEFAULT_PROFILE };
+const FALLBACK_GAME: Game = { id: "", name: "", launcher: "manual", canPlay: false, launchNote: null, hasArt: false, exe: "", installPath: "", sizeGB: 0, lastPlayed: null, tint: "30 242 160", antiCheat: null, engine: "other", profile: DEFAULT_PROFILE };
 
 /** The hero's look: the Boost phase, plus "game" for Ready while a game runs. */
 type OrbState = BoostPhase | "game";

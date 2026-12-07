@@ -1,3 +1,4 @@
+import type { CloseRule } from "../lib/background";
 import type { RamLevel } from "../lib/ramPolicy";
 import type { MatchRecord } from "./generated/MatchRecord";
 import type { MatchSummary } from "./generated/MatchSummary";
@@ -145,10 +146,18 @@ export interface DnsResult {
   samples: number;
 }
 
+export type Launcher = "steam" | "epic" | "riot" | "gog" | "battlenet" | "xbox" | "ea" | "ubisoft" | "rockstar" | "amazon" | "itch" | "manual";
+
 export interface Game {
   id: string;
   name: string;
-  launcher: "steam" | "epic" | "riot" | "battlenet" | "xbox" | "ea" | "ubisoft" | "manual";
+  launcher: Launcher;
+  /** Play can start it (through its launcher, or its program for games added by hand). */
+  canPlay: boolean;
+  /** Why Play can't start it, e.g. "Start it from the EA app". */
+  launchNote: string | null;
+  /** A picture from the launcher's own local cache (fetched on demand with getGameArt). */
+  hasArt: boolean;
   exe: string;
   installPath: string;
   sizeGB: number;
@@ -162,6 +171,8 @@ export interface Game {
 export interface GameProfile {
   tweakPreset: TweakPreset;
   ramCleanOnLaunch: boolean;
+  /** "pressure": only when memory is low (the RAM Cleaner's rules); "always": every launch. */
+  ramCleanWhen: "pressure" | "always";
   cpuPriority: "normal" | "above" | "high";
   cpuSets: "auto" | "performance-cores" | "off";
   ioPriority: "normal" | "high";
@@ -169,6 +180,23 @@ export interface GameProfile {
   disableFullscreenOptimizations: boolean;
   networkProfile: "none" | "focus" | "esports" | "streaming";
   backgroundApps: string[];
+  /** Profiles 2.0 (Step 10). "auto": strict when the game uses a kernel-level anti-cheat. */
+  boostPolicy: "auto" | "strict";
+  /** The Mini HUD may show for this game (Step 13). */
+  miniHud: boolean;
+  /** "default" follows Settings → Record sessions. */
+  recordSession: "default" | "on" | "off";
+  /** Apps closed while this game runs (added to PC Boost → Background's list). */
+  closeApps: CloseRule[];
+  /** "default": pause the services chosen in PC Boost → Background; "off": pause none. */
+  pauseServices: "default" | "off";
+  /** "focus": turn on Focus mode (your Traffic Shaper rules) while this game runs. */
+  focusTemplate: "none" | "focus";
+  /** Wi-Fi game mode while playing (arrives with Network 2.0, Step 11). */
+  wifiGameMode: boolean;
+  /** "auto" follows the tweak preset; "performance" asks for best performance; "leave" changes nothing. */
+  powerMode: "auto" | "performance" | "leave";
+  notes: string;
 }
 
 export interface ChangeRecord {
@@ -325,6 +353,13 @@ export interface Backend {
   updateGameProfile(id: string, profile: GameProfile): Promise<void>;
   /** Starts the game through its launcher (desktop app only). */
   launchGame(id: string): Promise<void>;
+  /** Adds a game by its program file (full path to the .exe). */
+  addManualGame(path: string, name: string): Promise<Game>;
+  removeManualGame(id: string): Promise<void>;
+  /** The game's local picture as a data URL, or null (nothing is downloaded). */
+  getGameArt(id: string): Promise<string | null>;
+  /** Part 3 check for imported profiles: why each app can't be closed or calmed (null = fine). */
+  vetApps(exes: string[]): Promise<(string | null)[]>;
 
   getChanges(): Promise<ChangeRecord[]>;
   revertChange(id: string): Promise<void>;

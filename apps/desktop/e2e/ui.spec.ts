@@ -377,3 +377,57 @@ test("usage monitor: sensors panel shows GPU and CPU values (Step 9)", async ({ 
   await expectAccessible(page, "sensors panel");
   await page.screenshot({ path: "test-results/shots/usage-sensors.png" });
 });
+
+test("library 2.0: launchers, add a game, profile template applies and reverts (Step 10)", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await boot(page, "full");
+  await open(page, "Library");
+
+  // A launcher without a documented launch command: Play is off and says why.
+  await expect(page.getByTitle("Start it from the EA app: it has no documented launch command.")).toBeDisabled();
+  await expect(page.getByTestId("art-placeholder").first()).toBeVisible();
+
+  // Add a game by hand; Windows programs are refused.
+  await page.getByRole("button", { name: "Add game" }).click();
+  const add = page.getByRole("dialog", { name: "Add a game" });
+  await add.getByLabel("Program file").fill(String.raw`C:\Windows\notepad.exe`);
+  await add.getByRole("button", { name: "Add to Library" }).click();
+  await expect(add.getByRole("alert")).toContainText("can't be added");
+  await add.getByLabel("Program file").fill(String.raw`D:\Games\Indie\Indie.exe`);
+  await add.getByLabel("Name (optional)").fill("Indie Test");
+  await add.getByRole("button", { name: "Add to Library" }).click();
+  await expect(page.getByRole("button", { name: "Indie Test" })).toBeVisible();
+
+  // Profiles 2.0: a template, an app to close, then an import checked against Part 3.
+  await page.getByRole("button", { name: "Counter-Strike 2", exact: true }).click();
+  const dlg = page.getByRole("dialog", { name: "Counter-Strike 2 profile" });
+  await dlg.getByLabel("Apply a template").selectOption("battery");
+  await expect(dlg.getByLabel("Power mode")).toHaveValue("leave");
+  await expect(dlg.getByLabel("CPU priority")).toHaveValue("normal");
+  await dlg.getByLabel("App to close (program name)").fill("Spotify.exe");
+  await dlg.getByRole("button", { name: "Add", exact: true }).click();
+  await expect(dlg.getByRole("list", { name: "Apps to close" })).toContainText("Spotify.exe");
+  await expectAccessible(page, "profile editor");
+  const bad = { format: "otx-gng.profile", version: 1, profile: { cpuPriority: "realtime", backgroundApps: ["vgc.exe", "OneDrive.exe"], powerMode: "leave", closeApps: [{ exe: "Spotify.exe", force: false, relaunch: false }] } };
+  await dlg.getByLabel("Profile file to import").setInputFiles({ name: "p.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify(bad)) });
+  await expect(page.getByText(/Removed vgc\.exe/)).toBeVisible();
+  await expect(dlg.getByLabel("CPU priority")).toHaveValue(/high|above|normal/);
+  await page.screenshot({ path: "test-results/shots/library-profile.png" });
+  await page.keyboard.press("Escape");
+
+  // Play → Game Mode with this profile → End reverts it.
+  await page.getByTitle("Start Counter-Strike 2 through Steam").click();
+  const orb = page.getByRole("button", { name: /^(BOOST|BOOSTING|ACTIVE|REVERTING|DRY RUN)/ });
+  await expect(page.locator("main select").first()).toHaveValue("cs2");
+  await expect(orb).toHaveAccessibleName(/^BOOST/);
+  await orb.click();
+  await expect(orb).toHaveAccessibleName(/^ACTIVE/, { timeout: 10_000 });
+  const steps = page.getByRole("list", { name: /steps/i }).first();
+  // The import replaced the template: its invalid "realtime" became the default, High.
+  await expect(steps).toContainText("priority High");
+  await expect(steps).toContainText("Closed Spotify.exe");
+  await expect(steps).toContainText("leaves the power mode as it is");
+  await page.getByRole("button", { name: "End boost and revert" }).click();
+  await expect(orb).toHaveAccessibleName(/^BOOST/, { timeout: 10_000 });
+  await expect(page.getByRole("button", { name: "End boost and revert" })).toHaveCount(0);
+});

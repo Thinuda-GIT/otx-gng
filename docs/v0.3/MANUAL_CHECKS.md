@@ -78,3 +78,11 @@ Record each run in `PROGRESS.md` with date, Windows build and result.
 |----|------|-----|-----------|
 | H1 | Sensors next to Task Manager (read-only, may run on the dev PC) | Turn on Hardware data monitoring, open Usage Monitor and Task Manager → Performance | GPU temperature within ±2 °C of Task Manager's GPU temperature; CPU "Speed" close to the effective clock; idle GPU shows "Not reported" for engine clock rather than 0 |
 | H2 | Sensor bridge | Run LibreHardwareMonitor with Remote web server on port 8085, turn on the bridge | CPU temperature matches LHM's "Core (Tctl/Tdie)" or "CPU Package"; with LHM closed the panel explains how to start it; with authentication on it explains the 401 |
+
+## Library launchers (Step 10)
+
+| ID | What | How | Pass when |
+|----|------|-----|-----------|
+| L1 | Community launch commands | On a PC or VM with GOG Galaxy, Ubisoft Connect, Battle.net, Rockstar and Amazon Games and one free game each: Library → Play | Each game starts through its launcher (the launcher window or overlay appears; no "run the launcher first" error). Record launcher versions; mark any that fail Held back in docs/LAUNCHERS.md |
+| L2 | Parsers on real installs | Same PC: open the Library | Every installed game appears once with the right launcher; uninstalled ones don't; launcher files' modified times are unchanged |
+| L3 | Profile applies on detection | Automatic Game Mode on; give a game the Competitive template plus one app to close; start it from its launcher | Game Mode starts when the game appears, the app closes, Focus mode turns on; all reverts when the game closes |

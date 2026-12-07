@@ -78,10 +78,12 @@ Resume rule: re-read `CLAUDE.md`, the master prompt and this file, then continue
 - [x] Optional Sensor bridge, off by default: LibreHardwareMonitor's local web server (127.0.0.1 only, no credentials) with the PawnIO/FACEIT warning. HWiNFO held back (proprietary shared-memory headers, paid feature; D-v3-17). Usage Monitor shows the Sensors panel when Hardware data monitoring is on; manual check H1 compares with Task Manager
 
 ## Step 10 — Library 2.0
-- [ ] Launchers: GOG, EA app, Ubisoft, Battle.net, Xbox/MS Store, Rockstar, Amazon, itch.io, manual add (fixture tests)
-- [ ] Game art (local caches; optional download off; placeholder)
-- [ ] Profiles 2.0 + templates + import/export
-- [ ] Play through launcher URIs; profile applied on detection
+- [x] Launchers (read-only, each isolated: a failing reader returns nothing for its launcher only): GOG Galaxy, EA app, Ubisoft Connect, Battle.net, Xbox / Microsoft Store (`MicrosoftGame.config` + `PackageFamilyNameFromId`; Roblox on this PC matches `Get-AppxPackage`), Rockstar, Amazon Games (SQLite, read-only), itch.io (butler.db, Experimental), "Add a game" by program path. Every parser has synthetic fixtures in `crates/otx-games/tests/fixtures`; Steam/Epic/Riot tests moved to fixtures too
+- [x] Game art: Steam's own cache (named files only) and the Xbox package logo, else a gradient + initials placeholder. Online download not offered (D-v3-18)
+- [x] Anti-cheat badge: games.json by exe, then the anti-cheat's own folder in the game folder; "Strict policy" badge
+- [x] Profiles 2.0: Clean RAM "when memory is low" (default) or "always" (gentle methods only, Core `clean_memory_always`), Boost policy auto/strict (no CPU core changes; Mini HUD only after a notice), Mini HUD allowed, session recording, apps to close, services to pause, Focus template, Wi-Fi game mode, power mode, notes; templates Competitive / Story / Laptop on battery; JSON import/export validated against the profile schema and re-checked against Part 3 (`profile_vet`)
+- [x] Play through each launcher's own URI or command (docs/LAUNCHERS.md, with sources); the program directly only for games added by hand; `game_launch` re-checks every command against an allow-list. The profile applies when the game's process is detected (automatic Game Mode now also closes the profile's apps and follows its recording choice; Focus template turns Focus mode on and off with the game)
+- Deferred, labelled "Applies from …" in the editor: CPU cores and I/O priority (Step 12), network profile and Wi-Fi game mode (Step 11), Mini HUD (Step 13). Launch commands marked Community need manual checks L1–L3
 
 ## Step 11 — Network 2.0
 - [ ] Honest labels; Bufferbloat Wizard with grades + router guide
@@ -158,3 +160,4 @@ Resume rule: re-read `CLAUDE.md`, the master prompt and this file, then continue
 | 2026-12-07 | 8.2, 8.3 | 06f5cb5 | RAM Cleaner pressure levels and Smart-mode rules in the Core and the app; Boost's memory step uses them; DNS label. The old 25% / 85% rule would clean a healthy 16 GB PC at 20% available — gone |
 | 2026-12-07 | 8.1 (UI, presets) | 7606857 | Tweak Cards everywhere in System Tweaks, presets via one pure rule (`lib/presets.ts`) for mock and real backends; presets only add, Default undoes. First-run wizard moved out of the entry bundle (budget) |
 | 2026-12-07 | 8.1 (new tweaks) | cb486a0 | 8 new cards (4 switchable), DxPref op with injection-safe values and journal check, TWEAKS.md regenerated; Tweak Cards JSON moved out of the entry bundle (581 KB). Mechanisms checked against Microsoft docs: only the policy keys are documented for Delivery Optimization and active hours (D-v3-13) |
+| 2026-12-07 | Step 10 | (this commit) | Library 2.0: 8 more launchers + manual add with fixture tests, local art and placeholder, folder anti-cheat detection, Profiles 2.0 with templates and checked import/export, Play by launcher command (docs/LAUNCHERS.md), automatic Game Mode closes the profile's apps. Rust + vitest + e2e |

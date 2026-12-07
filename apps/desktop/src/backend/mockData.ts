@@ -1,5 +1,6 @@
 /** Static seed data for the MockBackend. Realistic, but every value here is FAKE preview data.
  *  The UI shows a "Preview data" chip while the mock backend is active. */
+import { DEFAULT_PROFILE } from "../store/profiles";
 import type {
   Adapter,
   ChangeRecord,
@@ -39,6 +40,7 @@ export const MOCK_SYSTEM: SystemSnapshot = {
 };
 
 const defaultProfile = (over: Partial<GameProfile> = {}): GameProfile => ({
+  ...DEFAULT_PROFILE,
   tweakPreset: "high",
   ramCleanOnLaunch: true,
   cpuPriority: "high",
@@ -55,15 +57,16 @@ const DAY = 86_400_000;
 const now = Date.now();
 
 export const MOCK_GAMES: Game[] = [
-  { id: "valorant", name: "Valorant", launcher: "riot", exe: "VALORANT-Win64-Shipping.exe", installPath: "C:\\Riot Games\\VALORANT", sizeGB: 38.2, lastPlayed: now - 0.2 * DAY, tint: "255 70 85", antiCheat: "Riot Vanguard", engine: "unreal", profile: defaultProfile() },
-  { id: "fortnite", name: "Fortnite", launcher: "epic", exe: "FortniteClient-Win64-Shipping.exe", installPath: "C:\\Program Files\\Epic Games\\Fortnite", sizeGB: 92.6, lastPlayed: now - 1.5 * DAY, tint: "140 108 255", antiCheat: "Easy Anti-Cheat", engine: "unreal", profile: defaultProfile({ disableFullscreenOptimizations: true }) },
-  { id: "cod", name: "Call of Duty", launcher: "battlenet", exe: "cod.exe", installPath: "D:\\Games\\Call of Duty", sizeGB: 148.4, lastPlayed: now - 4 * DAY, tint: "170 210 90", antiCheat: "Ricochet", engine: "other", profile: defaultProfile() },
-  { id: "cs2", name: "Counter-Strike 2", launcher: "steam", exe: "cs2.exe", installPath: "C:\\Program Files (x86)\\Steam\\steamapps\\common\\Counter-Strike Global Offensive", sizeGB: 33.1, lastPlayed: now - 2 * DAY, tint: "255 176 32", antiCheat: "VAC", engine: "source", profile: defaultProfile() },
-  { id: "apex", name: "Apex Legends", launcher: "steam", exe: "r5apex.exe", installPath: "C:\\Program Files (x86)\\Steam\\steamapps\\common\\Apex Legends", sizeGB: 71.0, lastPlayed: null, tint: "255 90 60", antiCheat: "Easy Anti-Cheat", engine: "source", profile: defaultProfile() },
-  { id: "lol", name: "League of Legends", launcher: "riot", exe: "League of Legends.exe", installPath: "C:\\Riot Games\\League of Legends", sizeGB: 21.4, lastPlayed: now - 7 * DAY, tint: "45 226 255", antiCheat: "Riot Vanguard", engine: "other", profile: defaultProfile({ cpuPriority: "above" }) },
-  { id: "gtav", name: "Grand Theft Auto V", launcher: "steam", exe: "GTA5.exe", installPath: "C:\\Program Files (x86)\\Steam\\steamapps\\common\\Grand Theft Auto V", sizeGB: 105.3, lastPlayed: now - 12 * DAY, tint: "90 200 120", antiCheat: "BattlEye", engine: "other", profile: defaultProfile() },
-  { id: "minecraft", name: "Minecraft", launcher: "xbox", exe: "javaw.exe", installPath: "C:\\XboxGames\\Minecraft Launcher", sizeGB: 1.2, lastPlayed: now - 3 * DAY, tint: "110 200 90", antiCheat: null, engine: "other", profile: defaultProfile({ networkProfile: "none" }) },
-  { id: "roblox", name: "Roblox", launcher: "manual", exe: "RobloxPlayerBeta.exe", installPath: "C:\\Users\\Player\\AppData\\Local\\Roblox", sizeGB: 0.9, lastPlayed: now - 5 * DAY, tint: "235 235 245", antiCheat: "Hyperion", engine: "other", profile: defaultProfile({ cpuPriority: "above" }) },
+  { id: "valorant", name: "Valorant", launcher: "riot", exe: "VALORANT-Win64-Shipping.exe", installPath: "C:\\Riot Games\\VALORANT", sizeGB: 38.2, lastPlayed: now - 0.2 * DAY, tint: "255 70 85", antiCheat: "Riot Vanguard", engine: "unreal", canPlay: true, launchNote: null, hasArt: false, profile: defaultProfile() },
+  { id: "fortnite", name: "Fortnite", launcher: "epic", exe: "FortniteClient-Win64-Shipping.exe", installPath: "C:\\Program Files\\Epic Games\\Fortnite", sizeGB: 92.6, lastPlayed: now - 1.5 * DAY, tint: "140 108 255", antiCheat: "Easy Anti-Cheat", engine: "unreal", canPlay: true, launchNote: null, hasArt: false, profile: defaultProfile({ disableFullscreenOptimizations: true }) },
+  { id: "cod", name: "Call of Duty", launcher: "battlenet", exe: "cod.exe", installPath: "D:\\Games\\Call of Duty", sizeGB: 148.4, lastPlayed: now - 4 * DAY, tint: "170 210 90", antiCheat: "Ricochet", engine: "other", canPlay: true, launchNote: null, hasArt: false, profile: defaultProfile() },
+  { id: "cs2", name: "Counter-Strike 2", launcher: "steam", exe: "cs2.exe", installPath: "C:\\Program Files (x86)\\Steam\\steamapps\\common\\Counter-Strike Global Offensive", sizeGB: 33.1, lastPlayed: now - 2 * DAY, tint: "255 176 32", antiCheat: "VAC", engine: "source", canPlay: true, launchNote: null, hasArt: false, profile: defaultProfile() },
+  { id: "apex", name: "Apex Legends", launcher: "steam", exe: "r5apex.exe", installPath: "C:\\Program Files (x86)\\Steam\\steamapps\\common\\Apex Legends", sizeGB: 71.0, lastPlayed: null, tint: "255 90 60", antiCheat: "Easy Anti-Cheat", engine: "source", canPlay: true, launchNote: null, hasArt: false, profile: defaultProfile() },
+  { id: "lol", name: "League of Legends", launcher: "riot", exe: "League of Legends.exe", installPath: "C:\\Riot Games\\League of Legends", sizeGB: 21.4, lastPlayed: now - 7 * DAY, tint: "45 226 255", antiCheat: "Riot Vanguard", engine: "other", canPlay: true, launchNote: null, hasArt: false, profile: defaultProfile({ cpuPriority: "above" }) },
+  { id: "gtav", name: "Grand Theft Auto V", launcher: "steam", exe: "GTA5.exe", installPath: "C:\\Program Files (x86)\\Steam\\steamapps\\common\\Grand Theft Auto V", sizeGB: 105.3, lastPlayed: now - 12 * DAY, tint: "90 200 120", antiCheat: "BattlEye", engine: "other", canPlay: true, launchNote: null, hasArt: false, profile: defaultProfile() },
+  { id: "minecraft", name: "Minecraft", launcher: "xbox", exe: "javaw.exe", installPath: "C:\\XboxGames\\Minecraft Launcher", sizeGB: 1.2, lastPlayed: now - 3 * DAY, tint: "110 200 90", antiCheat: null, engine: "other", canPlay: true, launchNote: null, hasArt: false, profile: defaultProfile({ networkProfile: "none" }) },
+  { id: "fc26", name: "EA SPORTS FC 26", launcher: "ea", exe: "FC26.exe", installPath: "D:\\EA Games\\EA SPORTS FC 26", sizeGB: 52.0, lastPlayed: null, tint: "60 200 140", antiCheat: "EA Javelin Anti-Cheat", engine: "other", canPlay: false, launchNote: "Start it from the EA app: it has no documented launch command.", hasArt: false, profile: defaultProfile() },
+  { id: "roblox", name: "Roblox", launcher: "manual", exe: "RobloxPlayerBeta.exe", installPath: "C:\\Users\\Player\\AppData\\Local\\Roblox", sizeGB: 0.9, lastPlayed: now - 5 * DAY, tint: "235 235 245", antiCheat: "Hyperion", engine: "other", canPlay: true, launchNote: null, hasArt: false, profile: defaultProfile({ cpuPriority: "above" }) },
 ];
 
 /** Mock-only process record; converted to the protocol ProcessGroup by MockBackend. */

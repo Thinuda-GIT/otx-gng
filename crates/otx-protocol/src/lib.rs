@@ -284,6 +284,9 @@ pub struct SessionProfile {
     /// Exe names of background apps to calm (Below Normal + efficiency mode).
     pub background: Vec<String>,
     pub clean_memory: bool,
+    /// Clean even when memory is healthy (gentle methods only; Profiles 2.0 "always").
+    #[serde(default)]
+    pub clean_memory_always: bool,
     /// Apps the RAM cleaner must not trim (plain exe names).
     pub allow: Vec<String>,
     pub high_performance_power: bool,

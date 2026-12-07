@@ -463,7 +463,16 @@ impl<'a> Run<'a> {
             return self.push(step("ram", L, StepStatus::Skipped, "Off in this profile"));
         }
         let m = self.env.memory();
-        if !m.under_pressure() {
+        let methods = if m.under_pressure() {
+            m.smart_methods()
+        } else if self.profile.clean_memory_always {
+            // The profile asked for "always": gentle methods only. Windows' cache is never
+            // purged while memory is healthy (it refills from disk, which can cost a hitch).
+            vec![RamMethod::MemoryPriority, RamMethod::TrimWorkingSets, RamMethod::FlushModified]
+        } else {
+            vec![]
+        };
+        if methods.is_empty() {
             return self.push(step(
                 "ram",
                 L,
@@ -477,7 +486,7 @@ impl<'a> Run<'a> {
         let skip: Vec<String> = exe.iter().map(|s| s.to_string()).collect();
         let mut allow = self.profile.allow.clone();
         allow.extend(self.keep());
-        match self.env.clean_memory(&m.smart_methods(), &allow, &skip, self.dry) {
+        match self.env.clean_memory(&methods, &allow, &skip, self.dry) {
             Ok((ids, freed)) => {
                 self.out.entries.extend(ids);
                 self.out.freed_mb = freed;
@@ -792,6 +801,7 @@ mod tests {
             game_priority: PriorityLevel::AboveNormal,
             background: vec!["Helper.exe".into(), "MsMpEng.exe".into()],
             clean_memory: true,
+            clean_memory_always: false,
             allow: vec![],
             high_performance_power: true,
             power_on_battery: false,
@@ -1143,6 +1153,18 @@ mod tests {
         assert_eq!(r.out.freed_mb, 512);
         assert!(e.calls.borrow()[0].contains("game.exe"), "the game is never trimmed");
         assert!(!e.calls.borrow()[0].contains("PurgeStandby"), "no standby purge unless Critical");
+
+        // "Always": gentle methods even when healthy, never the standby list.
+        let p = SessionProfile {
+            clean_memory_always: true,
+            ..profile()
+        };
+        let e = env();
+        let mut r = Run::new(&e, &p, game(), false);
+        r.memory(Some("game.exe"));
+        assert_eq!(r.out.steps[0].status, StepStatus::Done);
+        let call = e.calls.borrow()[0].clone();
+        assert!(call.contains("TrimWorkingSets") && !call.contains("Purge"), "{call}");
     }
 
     #[test]
