@@ -43,6 +43,12 @@ interface DetectedGame {
   antiCheat: string | null;
 }
 import { useLive } from "../store/live";
+
+// Apps closed for a session reopen when it ends. The Core's watchdog ends the session on its own
+// when the game exits, so reopen them then too (Step 8 review S1).
+useLive.subscribe((s, prev) => {
+  if (prev.runningGame && !s.runningGame) void invoke<string[]>("relaunch_closed").catch(() => []);
+});
 import { useSettings } from "../store/settings";
 import type { SystemSnapshot as WireSnapshot } from "./generated/SystemSnapshot";
 
@@ -236,7 +242,9 @@ export class TauriBackend extends MockBackend {
 
   override async cleanRam(methods: RamMethod[], trigger: RamCleanResult["trigger"]): Promise<RamCleanResult> {
     const allow = useSettings.getState().ramAllowList;
-    const r = await invoke<RamCleanReport>("ram_clean", { methods, allow, skip: [], dryRun: useSettings.getState().dryRun });
+    // Never trim the running game (MASTER_PROMPT 8.2; Step 8 review B3).
+    const game = useLive.getState().runningGame?.exe;
+    const r = await invoke<RamCleanReport>("ram_clean", { methods, allow, skip: game ? [game] : [], dryRun: useSettings.getState().dryRun });
     const res: RamCleanResult = {
       id: `ram-${Date.now()}`,
       at: Date.now(),
@@ -574,7 +582,9 @@ export class TauriBackend extends MockBackend {
     const s = useSettings.getState();
     await invoke<boolean>("keep_set", { exes: s.keepUntouched }).catch(() => false);
     const close = s.closeDuringPlay.filter((c) => !s.keepUntouched.some((k) => k.toLowerCase() === c.exe.toLowerCase()));
-    const closed = close.length ? closeStep(await invoke<Closed[]>("close_apps", { apps: close, dryRun: s.dryRun }), s.dryRun) : null;
+    const closed = close.length
+      ? closeStep(await invoke<Closed[]>("close_apps", { apps: close, keep: s.keepUntouched, game: target?.exe ?? null, dryRun: s.dryRun }), s.dryRun)
+      : null;
     const r = await startSession(target?.process ?? null, profile);
     const steps = stepsFrom(r);
     if (closed) steps.splice(Math.max(0, steps.findIndex((x) => x.id === "services")), 0, closed);

@@ -123,8 +123,8 @@ export function BackgroundTab() {
   return (
     <div className="space-y-5">
       <p className="text-[13px] text-t2">
-        What Game Mode does to other apps while you play. Nothing here runs outside a Game Mode session, and everything is put back when it ends. Protected apps
-        are never touched, whatever you pick.
+        What Game Mode does to other apps while you play. Nothing here runs outside a Game Mode session. When it ends, calmed apps and paused services are
+        put back; closed apps reopen only if you ticked Reopen after. Protected apps are never touched, whatever you pick.
       </p>
 
       <Panel

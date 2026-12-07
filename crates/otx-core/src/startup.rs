@@ -10,21 +10,58 @@ use crate::state::CoreState;
 use otx_protocol::{ActionResult, ErrorCode, Response};
 use otx_startup::{StartupControl, StartupItem, StartupLocation};
 
-/// Machine items with the signer of each program file.
+/// A local drive path (`C:\...`). The SYSTEM Core never opens UNC or device paths, which
+/// would make the machine account authenticate to another host.
+pub fn local_path(p: &str) -> bool {
+    let b = p.as_bytes();
+    b.len() > 3 && b[0].is_ascii_alphabetic() && b[1] == b':' && b[2] == b'\\' && !p.contains("..")
+}
+
+fn signer_of(exe: &str) -> Option<String> {
+    (local_path(exe) && std::path::Path::new(exe).is_file())
+        .then(|| otx_monitor::details::signature(exe).1)
+        .flatten()
+}
+
+/// Anti-cheat and security items are listed but can't be turned off or delayed (3.1.7, 3.3).
+pub fn guard(i: &mut StartupItem) {
+    if otx_monitor::policy::startup_protected(&i.name, i.exe.as_deref(), i.signer.as_deref()) {
+        i.control = StartupControl::ViewOnly;
+    }
+}
+
+/// Machine items with the signer of each program file; protected items become view-only.
 pub fn list(state: &CoreState) -> Vec<StartupItem> {
     let mut items = state.platform.startup_list();
-    if crate::checkup::real_sources() {
-        let mut cache = std::collections::HashMap::<String, Option<String>>::new();
-        for i in &mut items {
-            if let Some(exe) = i.exe.clone().filter(|e| std::path::Path::new(e).is_file()) {
-                i.signer = cache
-                    .entry(exe.to_ascii_lowercase())
-                    .or_insert_with(|| otx_monitor::details::signature(&exe).1)
-                    .clone();
+    let real = crate::checkup::real_sources();
+    let mut cache = std::collections::HashMap::<String, Option<String>>::new();
+    for i in &mut items {
+        if real {
+            if let Some(exe) = i.exe.clone() {
+                i.signer = cache.entry(exe.to_ascii_lowercase()).or_insert_with(|| signer_of(&exe)).clone();
             }
         }
+        guard(i);
     }
     items
+}
+
+/// Journal undo of a startup change: refused for items that are protected now.
+pub fn revert_allowed(p: &dyn crate::platform::Platform, location: StartupLocation, name: &str) -> Result<(), String> {
+    let found = p
+        .startup_list()
+        .into_iter()
+        .find(|i| i.location == location && i.name.eq_ignore_ascii_case(name));
+    if let Some(mut i) = found {
+        if crate::checkup::real_sources() {
+            i.signer = i.exe.as_deref().and_then(signer_of);
+        }
+        guard(&mut i);
+        if i.control == StartupControl::ViewOnly {
+            return Err(format!("{name} is anti-cheat or security software, so OTX.GNG doesn't change it"));
+        }
+    }
+    Ok(())
 }
 
 fn find(state: &CoreState, location: StartupLocation, name: &str) -> Result<StartupItem, ActionError> {
@@ -34,9 +71,7 @@ fn find(state: &CoreState, location: StartupLocation, name: &str) -> Result<Star
             "per-user startup items are changed by the app in your session",
         ));
     }
-    state
-        .platform
-        .startup_list()
+    list(state)
         .into_iter()
         .find(|i| i.location == location && i.name.eq_ignore_ascii_case(name))
         .ok_or_else(|| err(ErrorCode::Validation, format!("{name} is no longer in {}", location.label())))
@@ -87,6 +122,7 @@ pub fn set(state: &CoreState, location: StartupLocation, name: &str, enable: boo
         return Err(err(ErrorCode::SafeMode, "Safe Mode is on, so the Core makes no changes."));
     }
     let item = find(state, location, name)?;
+    refuse_view_only(&item)?;
     let word = if enable { "on" } else { "off" };
     let changes = vec![format!("Startup: {} ({}) → {word}", item.display, location.label())];
     if item.enabled == enable {
@@ -131,10 +167,25 @@ pub fn set(state: &CoreState, location: StartupLocation, name: &str, enable: boo
             let r = state.platform.startup_task_set(&item.name, enable);
             finish(state, entry, changes, r)
         }
-        StartupControl::DelayedStart | StartupControl::ViewOnly => Err(err(
+        StartupControl::DelayedStart | StartupControl::ViewOnly => unreachable!("refused above"),
+    }
+}
+
+/// Run-once entries, Store apps, services and protected software can't be switched here.
+fn refuse_view_only(item: &StartupItem) -> Result<(), ActionError> {
+    match item.control {
+        StartupControl::ViewOnly => Err(err(
             ErrorCode::NotAllowed,
-            "this item can't be turned off here (services can be delayed instead)",
+            format!(
+                "{} is view-only: run-once entries, Store apps, and anti-cheat or security software aren't changed here",
+                item.display
+            ),
         )),
+        StartupControl::DelayedStart => Err(err(
+            ErrorCode::NotAllowed,
+            "services can't be turned off here (they can be delayed instead)",
+        )),
+        _ => Ok(()),
     }
 }
 
@@ -143,6 +194,12 @@ pub fn delay(state: &CoreState, name: &str, delayed: bool, dry_run: bool) -> Res
         return Err(err(ErrorCode::SafeMode, "Safe Mode is on, so the Core makes no changes."));
     }
     let item = find(state, StartupLocation::Service, name)?;
+    if item.control != StartupControl::DelayedStart {
+        return Err(err(
+            ErrorCode::NotAllowed,
+            format!("{} is anti-cheat or security software, so OTX.GNG doesn't change it", item.display),
+        ));
+    }
     let prev = item.delayed.unwrap_or(false);
     let what = if delayed { "Automatic (Delayed Start)" } else { "Automatic" };
     let changes = vec![format!("Service {}: start type → {what}", item.display)];
@@ -195,6 +252,16 @@ mod tests {
             item(StartupLocation::Task, r"\VendorUpdate", StartupControl::Task),
             item(StartupLocation::Service, "VendorSvc", StartupControl::DelayedStart),
             item(StartupLocation::RunOnceMachine, "Once", StartupControl::ViewOnly),
+            // Protected: an anti-cheat service, an anti-cheat program's task, an antivirus tray.
+            item(StartupLocation::Service, "FACEIT", StartupControl::DelayedStart),
+            StartupItem {
+                exe: Some(r"C:\Program Files\EasyAntiCheat\EasyAntiCheat.exe".into()),
+                ..item(StartupLocation::Task, r"\EacUpdate", StartupControl::Task)
+            },
+            StartupItem {
+                signer: Some("ESET, spol. s r.o.".into()),
+                ..item(StartupLocation::RunMachine, "EsetTray", StartupControl::Approved)
+            },
         ];
         let dir = tempfile::tempdir().unwrap();
         let j = crate::journal::Journal::open(dir.path()).unwrap();
@@ -276,6 +343,22 @@ mod tests {
             set(&st, StartupLocation::Service, "VendorSvc", false, false).unwrap_err().code,
             ErrorCode::NotAllowed
         );
+        // Anti-cheat and security software: listed, view-only, refused (Step 8 review B1).
+        let l = list(&st);
+        for n in ["FACEIT", r"\EacUpdate", "EsetTray"] {
+            assert_eq!(l.iter().find(|i| i.name == n).unwrap().control, StartupControl::ViewOnly, "{n}");
+        }
+        assert_eq!(delay(&st, "FACEIT", true, false).unwrap_err().code, ErrorCode::NotAllowed);
+        assert_eq!(
+            set(&st, StartupLocation::Task, r"\EacUpdate", false, false).unwrap_err().code,
+            ErrorCode::NotAllowed
+        );
+        assert_eq!(
+            set(&st, StartupLocation::RunMachine, "EsetTray", false, false).unwrap_err().code,
+            ErrorCode::NotAllowed
+        );
+        assert!(st.journal.lock().unwrap().entries().is_empty());
+        assert!(!local_path(r"\\host\share\x.exe") && !local_path(r"\\?\C:\x.exe") && local_path(r"C:\x.exe"));
         // Tampered journal data is refused by the reverter.
         let r = st.reverter();
         use crate::journal::Reverter;
@@ -293,6 +376,14 @@ mod tests {
             RevertOp::StartupTask {
                 path: r"\Microsoft\Windows\Defrag\ScheduledDefrag".into(),
                 enabled: false,
+            },
+            RevertOp::StartupTask {
+                path: r"\EacUpdate".into(),
+                enabled: false,
+            },
+            RevertOp::ServiceDelayed {
+                name: "FACEIT".into(),
+                delayed: true,
             },
         ] {
             assert!(r.revert(&bad).is_err(), "{bad:?}");

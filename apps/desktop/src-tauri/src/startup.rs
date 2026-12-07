@@ -18,15 +18,32 @@ pub struct StartupView {
     core: bool,
 }
 
+/// A local drive path; UNC and device paths are never opened (no SMB authentication).
+fn local_path(p: &str) -> bool {
+    let b = p.as_bytes();
+    b.len() > 3 && b[0].is_ascii_alphabetic() && b[1] == b':' && b[2] == b'\\' && !p.contains("..")
+}
+
+fn signer_of(exe: &str) -> Option<String> {
+    (local_path(exe) && std::path::Path::new(exe).is_file())
+        .then(|| otx_monitor::details::signature(exe).1)
+        .flatten()
+}
+
+/// Anti-cheat and security software is listed but view-only (3.1.7, 3.3).
+fn guard(i: &mut StartupItem) {
+    if otx_monitor::policy::startup_protected(&i.name, i.exe.as_deref(), i.signer.as_deref()) {
+        i.control = otx_startup::StartupControl::ViewOnly;
+    }
+}
+
 fn with_signers(mut items: Vec<StartupItem>) -> Vec<StartupItem> {
     let mut cache = std::collections::HashMap::<String, Option<String>>::new();
     for i in &mut items {
-        if let Some(exe) = i.exe.clone().filter(|e| std::path::Path::new(e).is_file()) {
-            i.signer = cache
-                .entry(exe.to_ascii_lowercase())
-                .or_insert_with(|| otx_monitor::details::signature(&exe).1)
-                .clone();
+        if let Some(exe) = i.exe.clone() {
+            i.signer = cache.entry(exe.to_ascii_lowercase()).or_insert_with(|| signer_of(&exe)).clone();
         }
+        guard(i);
     }
     items
 }
@@ -54,6 +71,18 @@ fn set_user(location: StartupLocation, name: String, enable: bool, dry_run: bool
     let sub = location.approved_subkey().ok_or("this item can't be turned off here")?;
     if !otx_startup::item_name_valid(&name) || !otx_startup::win::exists(location, &name) {
         return Err(format!("{name} is no longer in {}", location.label()));
+    }
+    let protected = otx_startup::win::list_user()
+        .into_iter()
+        .find(|i| i.location == location && i.name.eq_ignore_ascii_case(&name))
+        .map(|mut i| {
+            i.signer = i.exe.as_deref().and_then(signer_of);
+            guard(&mut i);
+            i.control == otx_startup::StartupControl::ViewOnly
+        })
+        .unwrap_or(false);
+    if protected {
+        return Err(format!("{name} is anti-cheat or security software, so OTX.GNG doesn't change it"));
     }
     let prev = otx_startup::win::approved_flag(location, &name);
     let word = if enable { "on" } else { "off" };

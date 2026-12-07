@@ -54,6 +54,8 @@ pub struct AntiCheatProduct {
     pub name: String,
     pub signers: Vec<String>,
     pub processes: Vec<String>,
+    #[serde(default)]
+    pub services: Vec<String>,
     #[serde(rename = "kernelLevel")]
     pub kernel_level: bool,
 }
@@ -105,6 +107,25 @@ fn protected() -> &'static Protected {
         }
         Protected { names, signers }
     })
+}
+
+/// Anti-cheat services by service name (`data/anticheat.json`).
+pub fn is_anticheat_service(name: &str) -> bool {
+    anticheat_products()
+        .iter()
+        .any(|a| a.services.iter().any(|s| s.eq_ignore_ascii_case(name)))
+}
+
+/// Startup items OTX.GNG lists but never turns off or delays (3.1.7, 3.3, 3.4): anti-cheat
+/// services and programs, security software (by category or by its vendor's signature).
+/// `name` is the service or entry name, `exe` the program path, `signer` its signature.
+pub fn startup_protected(name: &str, exe: Option<&str>, signer: Option<&str>) -> bool {
+    let file = exe.map(|e| e.rsplit(['\\', '/']).next().unwrap_or(e).to_ascii_lowercase());
+    is_anticheat_service(name)
+        || file.as_deref().is_some_and(|f| {
+            is_anticheat(f) || lookup(f).is_some_and(|k| matches!(k.category.as_str(), "security" | "anticheat" | "system"))
+        })
+        || signer.is_some_and(|s| is_protected_signer(s) || is_anticheat_signer(s))
 }
 
 /// Anti-cheat processes: OTX.GNG never opens a handle to them at all.

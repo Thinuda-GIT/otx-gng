@@ -14,7 +14,7 @@ export interface CloseRule {
 export type Treatment = "protected" | "keep" | "close" | "calm" | "leave";
 
 export const TREATMENT_VIEW: Record<Treatment, { label: string; hint: string }> = {
-  protected: { label: "Protected", hint: "Never touched: Windows, security, anti-cheat, voice chat, streaming, input, audio and accessibility apps." },
+  protected: { label: "Protected", hint: "Never touched: Windows, security, anti-cheat, games and launchers, voice chat, streaming, input, audio and accessibility apps." },
   keep: { label: "Keep untouched", hint: "Never calmed, trimmed, closed or ended, by any OTX.GNG feature." },
   close: { label: "Close during play", hint: "Asked to close when Game Mode starts, like clicking X." },
   calm: { label: "Calm", hint: "Below Normal priority and efficiency mode while you play; restored afterwards." },
@@ -22,7 +22,7 @@ export const TREATMENT_VIEW: Record<Treatment, { label: string; hint: string }> 
 };
 
 /** Categories from data/processes.json that are on the never-touch list (3.3). */
-export const PROTECTED_CATEGORIES = new Set(["system", "security", "anticheat", "voice", "streaming", "peripheral", "audio", "accessibility"]);
+export const PROTECTED_CATEGORIES = new Set(["system", "security", "anticheat", "voice", "streaming", "peripheral", "audio", "accessibility", "game", "launcher"]);
 
 export const EXE_RE = /^[\w .()+-]+\.exe$/i;
 

@@ -11,7 +11,9 @@ const ui = () => useUi.getState();
  *  memory is under pressure; it returns [] on healthy memory, and the caller then does nothing. */
 export function autoRamMethods(level: RamLevel): RamMethod[] {
   if (useSettings.getState().ramSmartMode) return smartMethods(level);
-  return level === "healthy" ? [] : ["memoryPriority", "trimWorkingSets", "flushModified", "purgeStandby"];
+  // The standby list is Windows' cache: purge it only when memory is critical (8.2).
+  if (level === "healthy") return [];
+  return level === "critical" ? ["memoryPriority", "trimWorkingSets", "flushModified", "purgeStandby"] : ["memoryPriority", "trimWorkingSets", "flushModified"];
 }
 
 /** Automatic cleanup: measures first and skips healthy memory (MASTER_PROMPT 8.2). */

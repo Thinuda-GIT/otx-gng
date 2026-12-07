@@ -38,8 +38,10 @@ pub fn exe_name_ok(n: &str) -> bool {
     n.len() < 128 && n.to_ascii_lowercase().ends_with(".exe") && !n.contains(['\\', '/', ':', '"', '*', '?', '<', '>', '|'])
 }
 
-/// Why OTX never closes this app, if it doesn't.
-fn refusal(exe: &str, own: &str) -> Option<&'static str> {
+/// Why OTX never closes this app, if it doesn't (3.3: protected apps, the game and launchers,
+/// the user's keep-untouched list, OTX itself).
+fn refusal(exe: &str, own: &str, keep: &[String], game: Option<&str>) -> Option<&'static str> {
+    let category = otx_monitor::policy::lookup(exe).map(|k| k.category.as_str());
     if !exe_name_ok(exe) {
         Some("not a plain program name")
     } else if exe.eq_ignore_ascii_case(own) {
@@ -48,9 +50,20 @@ fn refusal(exe: &str, own: &str) -> Option<&'static str> {
         Some("anti-cheat software is never touched")
     } else if otx_monitor::policy::is_protected(exe) {
         Some("protected: Windows, security, voice chat, streaming, input and audio apps are never closed")
+    } else if game.is_some_and(|g| g.eq_ignore_ascii_case(exe)) || matches!(category, Some("game" | "launcher")) {
+        Some("games and game launchers are never closed")
+    } else if keep.iter().any(|k| k.eq_ignore_ascii_case(exe)) {
+        Some("it's on your Keep untouched list")
     } else {
         None
     }
+}
+
+/// 3.3 matches by signer too: a security or anti-cheat vendor's program under another name.
+fn signer_refusal(path: Option<&str>) -> Option<&'static str> {
+    let signer = otx_monitor::details::signature(path?).1?;
+    (otx_monitor::policy::is_protected_signer(&signer) || otx_monitor::policy::is_anticheat_signer(&signer))
+        .then_some("signed by a security or anti-cheat vendor, so it's never closed")
 }
 
 /// This user's running instances of `exe`: (pid, create time).
@@ -113,7 +126,13 @@ fn wait_gone(exe: &str, set: &[(u32, u64)]) -> Vec<(u32, u64)> {
 }
 
 #[tauri::command]
-pub async fn close_apps(state: tauri::State<'_, AppState>, apps: Vec<CloseApp>, dry_run: bool) -> Result<Vec<Closed>, String> {
+pub async fn close_apps(
+    state: tauri::State<'_, AppState>,
+    apps: Vec<CloseApp>,
+    keep: Vec<String>,
+    game: Option<String>,
+    dry_run: bool,
+) -> Result<Vec<Closed>, String> {
     let own = std::env::current_exe()
         .ok()
         .and_then(|p| p.file_name().map(|f| f.to_string_lossy().into_owned()))
@@ -126,7 +145,7 @@ pub async fn close_apps(state: tauri::State<'_, AppState>, apps: Vec<CloseApp>, 
             forced: false,
             note: String::new(),
         };
-        if let Some(why) = refusal(&a.exe, &own) {
+        if let Some(why) = refusal(&a.exe, &own, &keep, game.as_deref()) {
             r.note = format!("Left running: {why}");
             out.push(r);
             continue;
@@ -141,6 +160,15 @@ pub async fn close_apps(state: tauri::State<'_, AppState>, apps: Vec<CloseApp>, 
             continue;
         }
         let path = pids.iter().find_map(|p| path_of(p.0));
+        let p2 = path.clone();
+        if let Some(why) = tokio::task::spawn_blocking(move || signer_refusal(p2.as_deref()))
+            .await
+            .map_err(|e| e.to_string())?
+        {
+            r.note = format!("Left running: {why}");
+            out.push(r);
+            continue;
+        }
         if dry_run {
             r.closed = true;
             r.note = format!("Would ask it to close{}", if a.force { ", then end it if it doesn't" } else { "" });
@@ -237,7 +265,8 @@ mod tests {
 
     #[test]
     fn never_closes_protected_apps_or_itself() {
-        assert_eq!(refusal("otx-gng.exe", "otx-gng.exe"), Some("that's OTX.GNG itself"));
+        let none: Vec<String> = vec![];
+        assert_eq!(refusal("otx-gng.exe", "otx-gng.exe", &none, None), Some("that's OTX.GNG itself"));
         for p in [
             "explorer.exe",
             "MsMpEng.exe",
@@ -245,11 +274,16 @@ mod tests {
             "obs64.exe",
             "EasyAntiCheat.exe",
             "vgc.exe",
+            "steam.exe",
+            "EpicGamesLauncher.exe",
         ] {
-            assert!(refusal(p, "otx-gng.exe").is_some(), "{p}");
+            assert!(refusal(p, "otx-gng.exe", &none, None).is_some(), "{p}");
         }
-        assert!(refusal(r"..\x.exe", "otx-gng.exe").is_some());
-        assert_eq!(refusal("OneDrive.exe", "otx-gng.exe"), None);
+        assert!(refusal(r"..\x.exe", "otx-gng.exe", &none, None).is_some());
+        assert_eq!(refusal("OneDrive.exe", "otx-gng.exe", &none, None), None);
+        // The session's game and the user's keep-untouched apps (Step 8 review B2, S5).
+        assert!(refusal("MyIndieGame.exe", "otx-gng.exe", &none, Some("myindiegame.exe")).is_some());
+        assert!(refusal("OneDrive.exe", "otx-gng.exe", &["onedrive.exe".into()], None).is_some());
     }
 
     /// Read-only: finds this test's own process in its session; never posts anything.

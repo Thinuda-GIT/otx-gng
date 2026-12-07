@@ -66,6 +66,8 @@ fn signed_by(state: &CoreState, p: &Pausable, exe: Option<&str>) -> bool {
     p.signers.iter().any(|s| s == "Microsoft Windows") && exe.to_ascii_lowercase().starts_with(&sys32) && !exe.contains("..")
 }
 
+pub const MAX_SERVICES: usize = 12;
+
 #[derive(Debug, Default, PartialEq)]
 pub struct Paused {
     /// Display names of the services stopped (or that would be, in dry run).
@@ -80,7 +82,8 @@ pub struct Paused {
 /// Stops each chosen service that is running, journaling a session-scoped "start it again".
 pub fn pause_all(state: &CoreState, names: &[String], dry: bool) -> Paused {
     let mut out = Paused::default();
-    for asked in names.iter().take(32) {
+    // Each stop can take up to 15 s and the session waits for them: keep the list short.
+    for asked in names.iter().take(MAX_SERVICES) {
         let Some(p) = entry_for(asked) else {
             out.refused
                 .push(format!("{asked}: not on OTX.GNG's list of services that may be paused"));
@@ -94,7 +97,10 @@ pub fn pause_all(state: &CoreState, names: &[String], dry: bool) -> Paused {
         if concrete.is_empty() {
             out.idle += 1;
         }
-        for name in concrete.into_iter().filter(|n| entry_for(n).is_some()) {
+        let before = concrete.len();
+        let concrete: Vec<String> = concrete.into_iter().filter(|n| entry_for(n).is_some()).collect();
+        out.idle += before - concrete.len();
+        for name in concrete {
             match state.platform.service_query(&name) {
                 Ok(Some(s)) if s.running => {
                     if !signed_by(state, p, s.exe.as_deref()) {
@@ -132,9 +138,13 @@ pub fn pause_all(state: &CoreState, names: &[String], dry: bool) -> Paused {
                             out.ids.push(id);
                         }
                         Err(e) => {
-                            // Start it again if the stop half-happened, then drop the entry.
-                            let _ = state.platform.service_run(&name, true);
-                            let _ = state.journal.lock().unwrap_or_else(|e| e.into_inner()).forget(&id);
+                            // Start it again if the stop half-happened. Only drop the journal entry
+                            // once it runs again; otherwise the session's undo starts it later.
+                            if state.platform.service_run(&name, true).is_ok() {
+                                let _ = state.journal.lock().unwrap_or_else(|e| e.into_inner()).forget(&id);
+                            } else {
+                                out.ids.push(id);
+                            }
                             out.refused.push(format!("{}: {e}", p.display_name));
                         }
                     }
@@ -263,6 +273,25 @@ mod tests {
         assert_eq!(j.revert_where(&st.reverter(), |e| r.ids.contains(&e.id)).unwrap(), (2, 0));
         drop(j);
         assert!(p.snapshot().services.values().filter(|s| s.name != "edgeupdate").all(|s| s.running));
+    }
+
+    /// A stop that fails and can't be undone right away stays journaled, so the session's
+    /// undo starts the service later (Step 8 review S2).
+    #[test]
+    fn a_failed_stop_stays_in_the_journal_when_it_cant_be_started_again() {
+        let (st, p, _d) = state();
+        p.state
+            .lock()
+            .unwrap()
+            .fail_on
+            .extend(["service_stop".to_string(), "service_start".to_string()]);
+        let r = pause_all(&st, &["AdobeARMservice".to_string()], false);
+        assert!(r.paused.is_empty());
+        assert_eq!(r.ids.len(), 1);
+        assert_eq!(st.journal.lock().unwrap().entries().len(), 1);
+        p.state.lock().unwrap().fail_on.clear();
+        let mut j = st.journal.lock().unwrap();
+        assert_eq!(j.revert_where(&st.reverter(), |_| true).unwrap(), (1, 0));
     }
 
     #[test]

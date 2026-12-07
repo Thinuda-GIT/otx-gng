@@ -234,18 +234,21 @@ impl Reverter for PlatformReverter<'_> {
                 {
                     return Err("the journal's startup undo data is not valid, so it was not reverted".into());
                 }
+                crate::startup::revert_allowed(p, *location, name)?;
                 p.startup_flag_set(*location, name, value.as_deref())
             }
             RevertOp::StartupTask { path, enabled } => {
                 if !otx_startup::third_party_task(path) {
                     return Err("the journal names a Windows task, so it was not reverted".into());
                 }
+                crate::startup::revert_allowed(p, otx_startup::StartupLocation::Task, path)?;
                 p.startup_task_set(path, *enabled)
             }
             RevertOp::ServiceDelayed { name, delayed } => {
                 if !otx_startup::item_name_valid(name) {
                     return Err("the journal's service name is not valid".into());
                 }
+                crate::startup::revert_allowed(p, otx_startup::StartupLocation::Service, name)?;
                 p.service_delayed_set(name, *delayed)
             }
             RevertOp::ServiceRunning { name, running } => {

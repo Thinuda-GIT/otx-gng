@@ -64,7 +64,6 @@ pub fn is_change(r: &Request) -> bool {
             | Request::GetTraffic
             | Request::GetCoreMetrics
             | Request::GetCheckupFacts { .. }
-            | Request::ListStartup
     )
 }
 

@@ -124,7 +124,8 @@ export function StartupTab() {
     <div className="space-y-5">
       <p className="text-[13px] text-t2">
         Turning an item off works like Task Manager's Startup apps: the program stays installed and still works when you open it; it just doesn't start by
-        itself. Task Manager and Settings show the same state.
+        itself. For Run-key and Startup-folder items, Task Manager and Settings show the same state; sign-in tasks show as Disabled in Task Scheduler. Anti-cheat
+        and security software is listed but never changed.
       </p>
       {!view.core && (
         <p className="text-[13px] text-warn" role="note">
