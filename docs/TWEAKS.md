@@ -34,6 +34,9 @@ OTX.GNG never promises FPS gains. Each tweak explains what it changes and how to
 | [Pause selected services during play](#services-pause) | System | Moderate | Community-reported | Works | None |
 | [Close chosen apps during play](#close-on-boost) | System | Moderate | Community-reported | Works | None |
 | [Wi-Fi game mode](#wifi-game-mode) | Network | Safe | Experimental | Not available | None |
+| [MSI mode for the graphics card](#msi-mode) | System | Advanced | Experimental | Held back | Reboot |
+| [HPET and dynamic tick boot settings](#hpet-dynamic-tick) | System | Advanced | Experimental | Held back | Reboot |
+| [Turn off multiplane overlay (MPO)](#mpo-off) | System | Moderate | Experimental | Held back | Reboot |
 
 ## Unreal Engine config tuner <a id="ue-config"></a>
 
@@ -489,3 +492,52 @@ Reduces background Wi-Fi scanning while a game runs.
 - **Scope:** Session · **Restart:** None · **Applied from:** Game session
 - **Preconditions:** Windows 10 22H2 or Windows 11
 - **Status:** Not available — Not available yet: arrives with Network 2.0 (Wi-Fi Doctor).
+
+## MSI mode for the graphics card <a id="msi-mode"></a>
+
+Would switch a device's interrupts to message-signaled (MSI). Held back: device-level, needs a restart, and can stop a device from working.
+
+- **Problem it solves:** Some guides claim line-based interrupts add input latency.
+- **Mechanism:** Would set MSISupported under the device's Interrupt Management key in the registry, then restart. ([documentation](https://learn.microsoft.com/en-us/windows-hardware/drivers/kernel/enabling-message-signaled-interrupts-in-the-registry))
+  - `HKLM\SYSTEM\CurrentControlSet\Enum\<device>\Device Parameters\Interrupt Management\MessageSignaledInterruptProperties: MSISupported = 1`
+- **Helps when:** A specific device whose driver supports MSI but ships with it off
+- **Does not help when:** Most modern GPUs and NVMe drives, which already use MSI
+- **Risk:** Advanced — side effects: A device that doesn't support MSI can stop working until the value is removed (possibly from Safe Mode)
+- **Evidence:** Experimental — sources: https://learn.microsoft.com/en-us/windows-hardware/drivers/kernel/enabling-message-signaled-interrupts-in-the-registry
+- **Success metric:** Latency — DPC/ISR latency of the device's driver. Test plan: PC Checkup's DPC/ISR trace before and after, plus a Benchmark Lab A/B; needs per-device proof.
+- **Scope:** Persistent · **Restart:** Reboot · **Applied from:** PC Boost
+- **Preconditions:** Windows 10 22H2 or Windows 11
+- **Status:** Held back — Held back: device-level, needs a restart and can stop devices from working; it would need per-device proof first.
+
+## HPET and dynamic tick boot settings <a id="hpet-dynamic-tick"></a>
+
+Would change the boot configuration's platform clock or dynamic tick. Held back: often harmful; PC Checkup offers to restore the defaults instead.
+
+- **Problem it solves:** Guides claim forcing or disabling HPET, or turning off dynamic tick, lowers latency.
+- **Mechanism:** Would set useplatformclock or disabledynamictick in the boot configuration (BCD). ([documentation](https://learn.microsoft.com/en-us/windows-hardware/drivers/devtest/bcdedit--set))
+  - `bcdedit /set useplatformclock …`
+  - `bcdedit /set disabledynamictick …`
+- **Helps when:** Rare hardware with a broken timer, on a vendor's advice
+- **Does not help when:** Almost every gaming PC: forcing the platform clock usually raises timer overhead
+- **Risk:** Advanced — side effects: Higher timer overhead and lower frame rates on many PCs; Boot configuration changes need a restart and can trigger BitLocker recovery
+- **Evidence:** Experimental — sources: https://learn.microsoft.com/en-us/windows-hardware/drivers/devtest/bcdedit--set
+- **Success metric:** FPS and smoothness — 1% low FPS. Test plan: Benchmark Lab A/B: 5 runs off vs 5 runs on, same scene; compare 1% low FPS and frame-time variance (Mann-Whitney U).
+- **Scope:** Persistent · **Restart:** Reboot · **Applied from:** PC Boost
+- **Preconditions:** Windows 10 22H2 or Windows 11
+- **Status:** Held back — Held back: often harmful. PC Checkup finds these settings and offers to restore Windows' defaults.
+
+## Turn off multiplane overlay (MPO) <a id="mpo-off"></a>
+
+Would turn off the display driver's multiplane overlays. Held back: a troubleshooting fix for flicker on some setups, not a boost.
+
+- **Problem it solves:** On some driver and monitor setups, multiplane overlays cause flicker or stutter in windowed games.
+- **Mechanism:** Would set the Desktop Window Manager's overlay test value in the registry so overlays aren't used, then restart. ([documentation](https://learn.microsoft.com/en-us/windows-hardware/drivers/display/multiplane-overlay-support))
+  - `HKLM\SOFTWARE\Microsoft\Windows\Dwm: OverlayTestMode = 5`
+- **Helps when:** Flicker or black flashes in windowed or borderless games on affected drivers
+- **Does not help when:** PCs without flicker: overlays save GPU work and power
+- **Risk:** Moderate — side effects: More GPU and power use for video and windowed games; Behaviour depends on the Windows version
+- **Evidence:** Experimental — sources: https://learn.microsoft.com/en-us/windows-hardware/drivers/display/multiplane-overlay-support
+- **Success metric:** FPS and smoothness — Frame-time spikes in windowed mode. Test plan: Benchmark Lab A/B: 5 runs off vs 5 runs on, same scene; compare 1% low FPS and frame-time variance (Mann-Whitney U).
+- **Scope:** Persistent · **Restart:** Reboot · **Applied from:** PC Boost
+- **Preconditions:** Windows 10 22H2 or Windows 11
+- **Status:** Held back — Held back: a troubleshooting fix, not a boost, and its behaviour depends on the Windows version. It may come back as a verified PC Checkup fix.

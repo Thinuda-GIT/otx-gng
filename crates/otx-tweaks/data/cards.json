@@ -1339,5 +1339,149 @@
       "measure": "Ping spikes on Wi-Fi",
       "testPlan": "Network Analyzer 10-minute test, off vs on."
     }
+  },
+  {
+    "id": "msi-mode",
+    "name": "MSI mode for the graphics card",
+    "description": "Would switch a device's interrupts to message-signaled (MSI). Held back: device-level, needs a restart, and can stop a device from working.",
+    "category": "system",
+    "icon": "Cpu",
+    "problem": "Some guides claim line-based interrupts add input latency.",
+    "mechanism": {
+      "summary": "Would set MSISupported under the device's Interrupt Management key in the registry, then restart.",
+      "changes": [
+        "HKLM\\SYSTEM\\CurrentControlSet\\Enum\\<device>\\Device Parameters\\Interrupt Management\\MessageSignaledInterruptProperties: MSISupported = 1"
+      ],
+      "docsUrl": "https://learn.microsoft.com/en-us/windows-hardware/drivers/kernel/enabling-message-signaled-interrupts-in-the-registry"
+    },
+    "helpsWhen": [
+      "A specific device whose driver supports MSI but ships with it off"
+    ],
+    "doesNotHelpWhen": [
+      "Most modern GPUs and NVMe drives, which already use MSI"
+    ],
+    "risk": "advanced",
+    "sideEffects": [
+      "A device that doesn't support MSI can stop working until the value is removed (possibly from Safe Mode)"
+    ],
+    "evidence": "experimental",
+    "sources": [
+      "https://learn.microsoft.com/en-us/windows-hardware/drivers/kernel/enabling-message-signaled-interrupts-in-the-registry"
+    ],
+    "successMetric": {
+      "kind": "latency",
+      "measure": "DPC/ISR latency of the device's driver",
+      "testPlan": "PC Checkup's DPC/ISR trace before and after, plus a Benchmark Lab A/B; needs per-device proof."
+    },
+    "scope": "persistent",
+    "restart": "reboot",
+    "preconditions": [
+      "Windows 10 22H2 or Windows 11"
+    ],
+    "appliesTo": [
+      "win10",
+      "win11"
+    ],
+    "appliedFrom": "pcBoost",
+    "status": "heldBack",
+    "statusReason": "Held back: device-level, needs a restart and can stop devices from working; it would need per-device proof first.",
+    "inHighPerformance": false
+  },
+  {
+    "id": "hpet-dynamic-tick",
+    "name": "HPET and dynamic tick boot settings",
+    "description": "Would change the boot configuration's platform clock or dynamic tick. Held back: often harmful; PC Checkup offers to restore the defaults instead.",
+    "category": "system",
+    "icon": "Timer",
+    "problem": "Guides claim forcing or disabling HPET, or turning off dynamic tick, lowers latency.",
+    "mechanism": {
+      "summary": "Would set useplatformclock or disabledynamictick in the boot configuration (BCD).",
+      "changes": [
+        "bcdedit /set useplatformclock …",
+        "bcdedit /set disabledynamictick …"
+      ],
+      "docsUrl": "https://learn.microsoft.com/en-us/windows-hardware/drivers/devtest/bcdedit--set"
+    },
+    "helpsWhen": [
+      "Rare hardware with a broken timer, on a vendor's advice"
+    ],
+    "doesNotHelpWhen": [
+      "Almost every gaming PC: forcing the platform clock usually raises timer overhead"
+    ],
+    "risk": "advanced",
+    "sideEffects": [
+      "Higher timer overhead and lower frame rates on many PCs",
+      "Boot configuration changes need a restart and can trigger BitLocker recovery"
+    ],
+    "evidence": "experimental",
+    "sources": [
+      "https://learn.microsoft.com/en-us/windows-hardware/drivers/devtest/bcdedit--set"
+    ],
+    "successMetric": {
+      "kind": "fps",
+      "measure": "1% low FPS",
+      "testPlan": "Benchmark Lab A/B: 5 runs off vs 5 runs on, same scene; compare 1% low FPS and frame-time variance (Mann-Whitney U)."
+    },
+    "scope": "persistent",
+    "restart": "reboot",
+    "preconditions": [
+      "Windows 10 22H2 or Windows 11"
+    ],
+    "appliesTo": [
+      "win10",
+      "win11"
+    ],
+    "appliedFrom": "pcBoost",
+    "status": "heldBack",
+    "statusReason": "Held back: often harmful. PC Checkup finds these settings and offers to restore Windows' defaults.",
+    "inHighPerformance": false
+  },
+  {
+    "id": "mpo-off",
+    "name": "Turn off multiplane overlay (MPO)",
+    "description": "Would turn off the display driver's multiplane overlays. Held back: a troubleshooting fix for flicker on some setups, not a boost.",
+    "category": "system",
+    "icon": "Layers",
+    "problem": "On some driver and monitor setups, multiplane overlays cause flicker or stutter in windowed games.",
+    "mechanism": {
+      "summary": "Would set the Desktop Window Manager's overlay test value in the registry so overlays aren't used, then restart.",
+      "changes": [
+        "HKLM\\SOFTWARE\\Microsoft\\Windows\\Dwm: OverlayTestMode = 5"
+      ],
+      "docsUrl": "https://learn.microsoft.com/en-us/windows-hardware/drivers/display/multiplane-overlay-support"
+    },
+    "helpsWhen": [
+      "Flicker or black flashes in windowed or borderless games on affected drivers"
+    ],
+    "doesNotHelpWhen": [
+      "PCs without flicker: overlays save GPU work and power"
+    ],
+    "risk": "moderate",
+    "sideEffects": [
+      "More GPU and power use for video and windowed games",
+      "Behaviour depends on the Windows version"
+    ],
+    "evidence": "experimental",
+    "sources": [
+      "https://learn.microsoft.com/en-us/windows-hardware/drivers/display/multiplane-overlay-support"
+    ],
+    "successMetric": {
+      "kind": "fps",
+      "measure": "Frame-time spikes in windowed mode",
+      "testPlan": "Benchmark Lab A/B: 5 runs off vs 5 runs on, same scene; compare 1% low FPS and frame-time variance (Mann-Whitney U)."
+    },
+    "scope": "persistent",
+    "restart": "reboot",
+    "preconditions": [
+      "Windows 10 22H2 or Windows 11"
+    ],
+    "appliesTo": [
+      "win10",
+      "win11"
+    ],
+    "appliedFrom": "pcBoost",
+    "status": "heldBack",
+    "statusReason": "Held back: a troubleshooting fix, not a boost, and its behaviour depends on the Windows version. It may come back as a verified PC Checkup fix.",
+    "inHighPerformance": false
   }
 ]
