@@ -28,6 +28,15 @@ export function sessionProfileFrom(p: GameProfile): SessionProfile {
     powerOnBattery: s.boostPowerOnBattery,
     pauseServices: p.pauseServices === "off" ? [] : s.pauseServices,
     keep: s.keepUntouched,
+    wifiGameMode: p.wifiGameMode,
+    pauseNetwork:
+      p.networkProfile === "none"
+        ? []
+        : s.pauseNetwork.filter(
+            (x) =>
+              /^[\w .()-]+\.exe$/i.test(x) &&
+              !s.keepUntouched.some((k) => k.toLowerCase() === x.toLowerCase()),
+          ),
   };
 }
 

@@ -27,7 +27,7 @@ export interface Settings {
   sensorBridgePort: number;
   restartShortcut: string;
   restoreShortcut: string;
-  redirectionMethod: "auto" | "firewall-qos" | "wireguard" | "windivert";
+  redirectionMethod: "auto" | "firewall-qos" | "wireguard";
   // Appearance
   glassQuality: GlassQuality;
   /** Boost may change the power mode or plan on battery too (default: leave it as is). */
@@ -70,6 +70,8 @@ export interface Settings {
   closeDuringPlay: CloseRule[];
   /** Curated services (data/services_pausable.json) to pause during play. Off by default. */
   pauseServices: string[];
+  /** "Pause during play": apps whose internet is blocked for a game session (Step 11.5). */
+  pauseNetwork: string[];
   // Game Mode
   autoGameMode: boolean;
   multiFailover: boolean;
@@ -126,6 +128,7 @@ export const DEFAULT_SETTINGS: Settings = {
   keepUntouched: [],
   closeDuringPlay: [],
   pauseServices: [],
+  pauseNetwork: [],
   autoGameMode: true,
   multiFailover: true,
   relays: [],

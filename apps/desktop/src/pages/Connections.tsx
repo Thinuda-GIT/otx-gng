@@ -1,7 +1,9 @@
 import { Route, Waypoints } from "lucide-react";
 import { useEffect, useState } from "react";
 import { backend } from "../backend";
-import type { Game, Hop } from "../backend/types";
+import type { CommunityEntry, Game, Hop } from "../backend/types";
+import { RELAY_CAVEATS, relayEstimate } from "../lib/relayEstimate";
+import { DbIpCredit } from "./settings/NetworkNames";
 import { PageHeader, Panel, Stat } from "../components/ui";
 import { Glass, GlassBadge, GlassButton, GlassSelect, LiveChart, TierBadge } from "../design-system";
 import { useLive } from "../store/live";
@@ -22,10 +24,15 @@ function diagnose(hops: Hop[]): string {
   const dest = hops[hops.length - 1];
   if (!dest) return "";
   const first = hops[0]!;
-  if (first.avgMs > 10) return "Most of the delay starts inside your home network. Wi-Fi quality or a busy router is the likely cause: try Ethernet or the Tune-up tab.";
-  const ispJump = hops.find((h) => h.segment === "isp" && h.avgMs - first.avgMs > 25);
-  if (ispJump) return "Delay jumps at your ISP's first hops. That is outside this PC; a relay route or contacting your ISP are the honest options.";
-  if (dest.lossPct > 1) return "Packets are lost all the way to the game server. The problem is outside this PC.";
+  if (first.avgMs > 10)
+    return "Most of the delay starts inside your home network. Wi-Fi quality or a busy router is the likely cause: try Ethernet or the Tune-up tab.";
+  const ispJump = hops.find(
+    (h) => h.segment === "isp" && h.avgMs - first.avgMs > 25,
+  );
+  if (ispJump)
+    return 'Delay jumps at your ISP\'s first hops. That is outside this PC; contacting your ISP is the honest option (see also "Would a relay help?" below).';
+  if (dest.lossPct > 1)
+    return "Packets are lost all the way to the game server. The problem is outside this PC.";
   const fakeLoss = hops.find((h) => h.lossPct > 0 && h !== dest);
   return `Your path looks healthy: ${dest.avgMs.toFixed(0)} ms to the server.${fakeLoss ? ` Hop ${fakeLoss.n} shows ${fakeLoss.lossPct}% loss, but later hops do not, so that router is only deprioritising test replies. It is not real loss.` : ""}`;
 }
@@ -54,6 +61,33 @@ export function Connections() {
   };
 
   const maxMs = Math.max(1, ...(hops ?? []).map((h) => h.avgMs));
+
+  const [relays, setRelays] = useState<CommunityEntry[]>([]);
+  const [relayId, setRelayId] = useState<string | null>(null);
+  const [relayMs, setRelayMs] = useState<number | null>(null);
+  const [pinging, setPinging] = useState(false);
+  useEffect(
+    () =>
+      void backend
+        .getCommunity()
+        .then((c) => setRelays(c.filter((x) => x.kind === "relay")))
+        .catch(() => setRelays([])),
+    [],
+  );
+  const directMs = hops?.length
+    ? hops[hops.length - 1]!.avgMs
+    : (latest?.ping?.ms ?? null);
+  const pingRelay = async () => {
+    const id = relayId ?? relays[0]?.id;
+    if (!id) return;
+    setPinging(true);
+    try {
+      setRelayMs(await backend.pingCommunity(id));
+    } finally {
+      setPinging(false);
+    }
+  };
+  const est = relayEstimate(directMs, relayMs, null);
 
   return (
     <div>
@@ -84,7 +118,10 @@ export function Connections() {
           <LiveChart ariaLabel="Ping over time" height={150} series={[{ values: history.map((m) => m.ping?.ms ?? 0), color: "45 226 255", fill: true }]} />
         </Panel>
 
-        <Panel title="Route analysis" help="Traceroute with network names from an offline database. The slowest step is highlighted.">
+        <Panel
+          title="Route analysis"
+          help="Traceroute. Network names come from the DB-IP files in Settings, looked up on this PC. The slowest step is highlighted."
+        >
           {!hops ? (
             <p className="text-t2">Choose a game and region, then select Analyze route.</p>
           ) : (
@@ -114,7 +151,13 @@ export function Connections() {
                   );
                 })}
               </ol>
-              <p className="mt-4 rounded-[14px] bg-white/[0.04] p-4 text-t1">{diagnose(hops)}</p>
+              <p className="mt-4 rounded-[14px] bg-white/[0.04] p-4 text-t1">
+                {diagnose(hops)}
+              </p>
+              <p className="mt-2 text-[12px] text-t2">
+                Network names: <DbIpCredit /> (download them in Settings →
+                Network names).
+              </p>
             </>
           )}
         </Panel>
@@ -130,11 +173,51 @@ export function Connections() {
           <GlassButton onClick={() => go("community")}>Add a relay</GlassButton>
         </div>
         <p className="mt-3 max-w-3xl text-t2">
-          When the delay is outside your PC, the only real fix is a different path. Community-run OTX Relays can carry your game traffic over a better route, and dual routes can send each packet over two paths to hide packet loss. No relay is configured yet, so automatic best route and before/after graphs are unavailable.
+          Would a relay help? When the delay is outside your PC, a different
+          path is the only real fix. This compares the direct ping with your
+          ping to a relay plus the relay's own ping to the game server.
         </p>
+        {relays.length === 0 ? (
+          <p className="mt-3 text-[13px] text-t2">
+            No relay is added yet. Add one in Community Servers to estimate.
+          </p>
+        ) : (
+          <div className="mt-3 flex flex-wrap items-end gap-3">
+            <div>
+              <div className="mb-1 text-[13px] text-t2">Relay</div>
+              <GlassSelect
+                label="Relay"
+                value={relayId ?? relays[0]!.id}
+                onChange={(v) => {
+                  setRelayId(v);
+                  setRelayMs(null);
+                }}
+                options={relays.map((r) => ({ value: r.id, label: r.name }))}
+              />
+            </div>
+            <GlassButton loading={pinging} onClick={() => void pingRelay()}>
+              Ping relay
+            </GlassButton>
+            <span className="num text-[13px] text-t2">
+              Direct: {directMs !== null ? `${directMs.toFixed(0)} ms` : "-"} ·
+              To relay: {relayMs !== null ? `${relayMs.toFixed(0)} ms` : "-"} ·
+              Relay to game server: not measured yet
+            </span>
+          </div>
+        )}
+        {relays.length > 0 && (
+          <p
+            className="mt-3 rounded-[14px] bg-white/[0.04] p-4 text-t1"
+            role="status"
+          >
+            {est.text}
+          </p>
+        )}
+        <p className="mt-3 max-w-3xl text-[13px] text-t2">{RELAY_CAVEATS}</p>
         <div className="mt-3 flex gap-2">
-          <GlassBadge tone="neutral">Automatic best route: needs a relay</GlassBadge>
-          <GlassBadge tone="neutral">Dual routes: needs a relay</GlassBadge>
+          <GlassBadge tone="neutral">
+            Routing through a relay: Not available
+          </GlassBadge>
         </div>
       </Glass>
     </div>

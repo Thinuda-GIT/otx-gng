@@ -431,3 +431,43 @@ test("library 2.0: launchers, add a game, profile template applies and reverts (
   await expect(orb).toHaveAccessibleName(/^BOOST/, { timeout: 10_000 });
   await expect(page.getByRole("button", { name: "End boost and revert" })).toHaveCount(0);
 });
+
+test("network 2.0: bufferbloat wizard, Wi-Fi Doctor, pause during play, shaper safeguards (Step 11)", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await boot(page, "full");
+  await open(page, "Network Analyzer");
+  await page.getByRole("tab", { name: "Bufferbloat" }).click();
+  await expect(page.getByRole("list", { name: "Bufferbloat grade scale" })).toContainText("400 ms or more");
+  await page.getByRole("button", { name: "Start test" }).click();
+  await expect(page.getByText("Grade D", { exact: true })).toBeVisible({ timeout: 10_000 });
+  await expect(page.getByText("Fix it on your router")).toBeVisible();
+  await expect(page.getByText("OTX.GNG can't change that queue from this PC.", { exact: false })).toBeVisible();
+  await expect(page.getByText("OneDrive")).toBeVisible();
+  await page.getByRole("button", { name: "Re-test and compare" }).click();
+  await expect(page.getByRole("status").filter({ hasText: "Better: grade D → B" })).toBeVisible({ timeout: 10_000 });
+
+  await page.getByRole("tab", { name: "Wi-Fi Doctor" }).click();
+  await expect(page.getByText("-67 dBm", { exact: true })).toBeVisible();
+  await expect(page.getByText("Neighbour-5G-ext")).toBeVisible();
+
+  await page.getByRole("tab", { name: "Background" }).click();
+  const field = page.getByLabel("App to pause during play");
+  await field.fill("Discord.exe");
+  await expect(page.getByText("Never paused: voice chat is kept working during play.")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Add", exact: true })).toBeDisabled();
+  await field.fill("OneDrive.exe");
+  await page.getByRole("button", { name: "Add", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Remove OneDrive.exe" })).toBeVisible();
+  await expect(page.getByText('Settings shows "Some settings are managed by your organization"', { exact: false })).toBeVisible();
+
+  // Traffic Shaper: a rule for voice chat can't be saved; download limits and DSCP are honest.
+  await open(page, "Traffic Shaper");
+  await page.getByRole("button", { name: "Add rule" }).click();
+  const dlg = page.getByRole("dialog");
+  await dlg.getByLabel("App exe name").fill("Discord.exe");
+  await expect(dlg.getByText("Discord.exe is never blocked or limited: voice chat is kept working during play.")).toBeVisible();
+  await expect(dlg.getByRole("button", { name: "Save" })).toBeDisabled();
+  await expect(dlg.getByText("Download limits and DSCP priority are Not available", { exact: false })).toBeVisible();
+  await dlg.getByRole("button", { name: "Cancel" }).click();
+  await expect(page.getByText("Download limits are Not available", { exact: false })).toBeVisible();
+});

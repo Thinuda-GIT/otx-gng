@@ -11,6 +11,7 @@ mod checkup;
 mod core_client;
 mod foreground;
 mod games;
+mod geo;
 mod net;
 mod quality;
 mod recorder;
@@ -382,6 +383,7 @@ pub fn run() {
             games::games_remove_manual,
             games::game_art,
             games::profile_vet,
+            games::shape_vet,
             games::games_running,
             games::game_settings,
             games::session_start,
@@ -397,6 +399,11 @@ pub fn run() {
             quality::net_mtu,
             quality::net_adapters,
             quality::net_vpn,
+            quality::net_wifi,
+            geo::geo_status,
+            geo::geo_download,
+            geo::geo_remove,
+            geo::geo_lookup,
             quality::net_prefer,
             quality::relay_ping,
             ui_visibility,

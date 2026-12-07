@@ -86,3 +86,14 @@ Record each run in `PROGRESS.md` with date, Windows build and result.
 | L1 | Community launch commands | On a PC or VM with GOG Galaxy, Ubisoft Connect, Battle.net, Rockstar and Amazon Games and one free game each: Library → Play | Each game starts through its launcher (the launcher window or overlay appears; no "run the launcher first" error). Record launcher versions; mark any that fail Held back in docs/LAUNCHERS.md |
 | L2 | Parsers on real installs | Same PC: open the Library | Every installed game appears once with the right launcher; uninstalled ones don't; launcher files' modified times are unchanged |
 | L3 | Profile applies on detection | Automatic Game Mode on; give a game the Competitive template plus one app to close; start it from its launcher | Game Mode starts when the game appears, the app closes, Focus mode turns on; all reverts when the game closes |
+
+## Network 2.0 (Step 11)
+
+| ID | What | How | Pass when |
+|----|------|-----|-----------|
+| N1 | DB-IP download and names | On a VM or test PC: Settings → Network names → Download; then Connections and Route Lab | Both files install (badge shows this month), Connections shows countries and "AS… name" for public addresses and "Private" for LAN ones; if the ASN column stays "-", record the ASN file's field names and fix `geo.rs` |
+| N2 | Wi-Fi game mode | Laptop or VM with Wi-Fi: profile with Wi-Fi game mode on, start a session; `netsh wlan show interfaces` before, during, after; then repeat and kill the Core during the session, restart it | During: the session's Network step says what was turned; after the session (and after the Core restarts) the journal is empty and nothing stays changed. Record whether Windows kept the values after the handle closed and after a reboot (DECISIONS D-v3-19) |
+| N3 | Pause during play | VM: add an app that downloads (e.g. OneDrive) to Background → Pause during play, turn the toggle on in a game profile, start the game | `Get-NetFirewallRule -Group OTX.GNG` shows `OTX.GNG: pause …` rules while the game runs; they're gone when it closes; the game, Steam and Discord are never in the list |
+| N4 | Focus rule for the game | VM: Focus mode with a Block rule for the test game, then start it | The rule says "Paused while you play" and no firewall rule exists for the game while it runs; it's back after the game closes |
+| N5 | Delivery Optimization | VM: turn both switches on in Network Analyzer → Background; open Settings → Windows Update → Delivery Optimization; turn them off again | Settings shows "Some settings are managed by your organization" while on; the policy values are gone after turning off |
+

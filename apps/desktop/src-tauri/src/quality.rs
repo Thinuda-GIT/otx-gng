@@ -83,6 +83,12 @@ pub async fn net_adapters() -> Result<Vec<AdapterHealth>, String> {
     .map_err(|e| e.to_string())
 }
 
+/// Wi-Fi Doctor: read-only WLAN API facts and advice (Step 11.3).
+#[tauri::command]
+pub async fn net_wifi() -> Result<otx_net::wlan::WifiReport, String> {
+    tokio::task::spawn_blocking(otx_net::wlan::report).await.map_err(|e| e.to_string())
+}
+
 /// Name of a running VPN client that carries all traffic, if any.
 #[tauri::command]
 pub async fn net_vpn() -> Result<Option<String>, String> {

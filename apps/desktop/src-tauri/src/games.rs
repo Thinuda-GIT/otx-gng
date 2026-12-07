@@ -249,6 +249,37 @@ pub fn profile_vet(exes: Vec<String>) -> Vec<Option<String>> {
         .collect()
 }
 
+#[derive(serde::Serialize, Debug, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct ShapeCheck {
+    /// "allowed" | "never" | "suspended"
+    kind: &'static str,
+    why: Option<&'static str>,
+}
+
+/// Traffic Shaper and "pause during play" safeguards for the UI (the Core checks again).
+#[tauri::command]
+pub fn shape_vet(exes: Vec<String>, game: Option<String>) -> Vec<ShapeCheck> {
+    use otx_monitor::policy::{shape_verdict, ShapeVerdict};
+    exes.iter()
+        .take(200)
+        .map(|e| match shape_verdict(e, game.as_deref()) {
+            ShapeVerdict::Allowed => ShapeCheck {
+                kind: "allowed",
+                why: None,
+            },
+            ShapeVerdict::Never(w) => ShapeCheck {
+                kind: "never",
+                why: Some(w),
+            },
+            ShapeVerdict::Suspended(w) => ShapeCheck {
+                kind: "suspended",
+                why: Some(w),
+            },
+        })
+        .collect()
+}
+
 #[derive(serde::Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct RunningGame {

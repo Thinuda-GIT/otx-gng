@@ -83,14 +83,16 @@ Resume rule: re-read `CLAUDE.md`, the master prompt and this file, then continue
 - [x] Anti-cheat badge: games.json by exe, then the anti-cheat's own folder in the game folder; "Strict policy" badge
 - [x] Profiles 2.0: Clean RAM "when memory is low" (default) or "always" (gentle methods only, Core `clean_memory_always`), Boost policy auto/strict (no CPU core changes; Mini HUD only after a notice), Mini HUD allowed, session recording, apps to close, services to pause, Focus template, Wi-Fi game mode, power mode, notes; templates Competitive / Story / Laptop on battery; JSON import/export validated against the profile schema and re-checked against Part 3 (`profile_vet`)
 - [x] Play through each launcher's own URI or command (docs/LAUNCHERS.md, with sources); the program directly only for games added by hand; `game_launch` re-checks every command against an allow-list. The profile applies when the game's process is detected (automatic Game Mode now also closes the profile's apps and follows its recording choice; Focus template turns Focus mode on and off with the game)
-- Deferred, labelled "Applies from …" in the editor: CPU cores and I/O priority (Step 12), network profile and Wi-Fi game mode (Step 11), Mini HUD (Step 13). Launch commands marked Community need manual checks L1–L3
+- Deferred, labelled "Applies from …" in the editor: CPU cores and I/O priority (Step 12), Mini HUD (Step 13) (network profile and Wi-Fi game mode now apply: Step 11). Launch commands marked Community need manual checks L1–L3
 
 ## Step 11 — Network 2.0
-- [ ] Honest labels; Bufferbloat Wizard with grades + router guide
-- [ ] Wi-Fi Doctor; Wi-Fi game mode (Experimental, session)
-- [ ] Background downloads (Delivery Optimization, pause during play)
-- [ ] Game-server monitor; Traffic Shaper safeguards
-- [ ] Route Lab "Would a relay help?"; DB-IP network names + attribution
+- [x] Honest labels: Traffic Shaper (Focus text, templates now apply real rules, download limits and DSCP priority Not available, rule lifetime), Live Traffic adapter stat from the WLAN API (was hard-coded), Settings (no driver modules, relay routing has no effect yet, WinDivert option removed), Route Lab relay text
+- [x] Bufferbloat Wizard: connection type, idle/download/upload latency, grades A+…F on the spec scale shown in the UI, measured speeds, router guide (SQM/fq_codel/CAKE at ~90%), re-test and compare, top uploaders with Traffic Shaper offer (`lib/bufferbloat.ts`, vitest)
+- [x] Wi-Fi Doctor (`otx-net/wlan.rs`, read-only: band, channel, dBm, link speed, PHY, same-channel networks, advice; location-permission note); Wi-Fi game mode (Experimental, session; journaled `WlanSetting`, restored at session end and in crash recovery; fake-platform tests). Behaviour on real Wi-Fi: MANUAL_CHECKS N2
+- [x] Background: background apps using the connection, Delivery Optimization switches with the "managed by your organization" warning, "pause during play" list (Session-scope firewall blocks in the Boost network step; safeguards tested)
+- [x] Game-server monitor: active game card and session reports since Step 5 (Mini HUD: Step 13); Traffic Shaper safeguards (`shape_verdict` in Core and UI, suspended rules re-applied when the game closes; tests)
+- [x] Route Lab "Would a relay help?" estimate with caveats (`lib/relayEstimate.ts`, vitest); DB-IP Lite network names: download on request (WinHTTP, allow-listed), MMDB validation, local lookups in Connections and traceroute, attribution there, in Settings and About; tests use a synthetic MMDB written by the test (D-v3-19)
+- Multi Internet and the network reset are unchanged
 - [ ] Step 11 independent review (2.10)
 
 ## Step 12 — Benchmark Lab 2.0
@@ -161,3 +163,4 @@ Resume rule: re-read `CLAUDE.md`, the master prompt and this file, then continue
 | 2026-12-07 | 8.1 (UI, presets) | 7606857 | Tweak Cards everywhere in System Tweaks, presets via one pure rule (`lib/presets.ts`) for mock and real backends; presets only add, Default undoes. First-run wizard moved out of the entry bundle (budget) |
 | 2026-12-07 | 8.1 (new tweaks) | cb486a0 | 8 new cards (4 switchable), DxPref op with injection-safe values and journal check, TWEAKS.md regenerated; Tweak Cards JSON moved out of the entry bundle (581 KB). Mechanisms checked against Microsoft docs: only the policy keys are documented for Delivery Optimization and active hours (D-v3-13) |
 | 2026-12-07 | Step 10 | (this commit) | Library 2.0: 8 more launchers + manual add with fixture tests, local art and placeholder, folder anti-cheat detection, Profiles 2.0 with templates and checked import/export, Play by launcher command (docs/LAUNCHERS.md), automatic Game Mode closes the profile's apps. Rust + vitest + e2e |
+| 2026-12-07 | Step 11 | (this commit) | Network 2.0: shared shaping safeguards (Core + UI) with suspend/re-apply, Boost network step (pause during play, Wi-Fi game mode with journaled WLAN undo), Bufferbloat Wizard, Wi-Fi Doctor, Background tab, relay estimate, DB-IP names via WinHTTP + maxminddb (download on request), honest Traffic Shaper/Settings labels. Rust (fake platform, synthetic MMDB) + vitest + e2e. Nothing changed on this PC: Wi-Fi Doctor's read-only test ran; Wi-Fi set, firewall and DB-IP download are manual checks N1–N5 |

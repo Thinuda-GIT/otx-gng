@@ -1,14 +1,19 @@
-import { Activity, CheckCircle2, Info, Play, Wrench } from "lucide-react";
+import { Activity, CheckCircle2, Info, Wrench } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { backend } from "../backend";
-import type { Connection, QualityResult, TrafficApp, TuneFinding } from "../backend/types";
+import type { Connection, TrafficApp, TuneFinding } from "../backend/types";
 import { PageHeader, Panel, Stat } from "../components/ui";
 import { Glass, GlassBadge, GlassButton, GlassSegmented, GlassTable, Sparkline, type Column } from "../design-system";
 import { formatRate } from "../lib/format";
 import { useLive } from "../store/live";
 import { useUi } from "../store/ui";
+import { BackgroundNet } from "./network/BackgroundNet";
+import { DbIpCredit } from "./settings/NetworkNames";
+import { BufferbloatWizard } from "./network/BufferbloatWizard";
+import { WifiDoctor } from "./network/WifiDoctor";
 
-type Tab = "live" | "connections" | "quality" | "tuneup";
+type Tab =
+  "live" | "connections" | "quality" | "wifi" | "background" | "tuneup";
 
 const PURPOSE: Record<TrafficApp["purpose"], { label: string; tone: "ok" | "info" | "warn" | "violet" | "neutral" | "danger" }> = {
   game: { label: "Game traffic", tone: "ok" },
@@ -38,14 +43,18 @@ export function NetworkAnalyzer() {
           options={[
             { value: "live", label: "Live Traffic" },
             { value: "connections", label: "Connections" },
-            { value: "quality", label: "Quality Test" },
+            { value: "quality", label: "Bufferbloat" },
+            { value: "wifi", label: "Wi-Fi Doctor" },
+            { value: "background", label: "Background" },
             { value: "tuneup", label: "Tune-up" },
           ]}
         />
       </div>
       {tab === "live" && <LiveTraffic />}
       {tab === "connections" && <Connections />}
-      {tab === "quality" && <QualityTest />}
+      {tab === "quality" && <BufferbloatWizard />}
+      {tab === "wifi" && <WifiDoctor />}
+      {tab === "background" && <BackgroundNet />}
       {tab === "tuneup" && <TuneUp />}
     </div>
   );
@@ -70,14 +79,47 @@ function LiveTraffic() {
     const h = setInterval(load, 1000);
     return () => clearInterval(h);
   }, [paused]);
-  const sorted = [...apps].sort((a, b) => b.downKbps + b.upKbps - (a.downKbps + a.upKbps));
+  const [link, setLink] = useState<{ value: string; sub?: string } | null>(
+    null,
+  );
+  useEffect(() => {
+    void backend
+      .getWifi()
+      .then((w) =>
+        setLink(
+          w.connected
+            ? {
+                value: "Wi-Fi",
+                sub: [
+                  w.rxMbps !== null ? `${w.rxMbps.toFixed(0)} Mbps link` : null,
+                  w.band ? `${w.band} GHz` : null,
+                ]
+                  .filter(Boolean)
+                  .join(", "),
+              }
+            : { value: "Not on Wi-Fi", sub: "Ethernet or another adapter" },
+        ),
+      )
+      .catch(() => setLink(null));
+  }, []);
+  const sorted = [...apps].sort(
+    (a, b) => b.downKbps + b.upKbps - (a.downKbps + a.upKbps),
+  );
   const max = Math.max(1, ...sorted.map((a) => a.downKbps + a.upKbps));
   return (
     <div className="space-y-5">
       <Glass className="grid grid-cols-2 gap-5 p-5 md:grid-cols-4">
-        <Stat label="Download (all apps)" value={latest ? formatRate(latest.net.downKbps) : "-"} color="var(--accent-cyan)" />
-        <Stat label="Upload (all apps)" value={latest ? formatRate(latest.net.upKbps) : "-"} color="var(--accent-violet)" />
-        <Stat label="Adapter" value="Wi-Fi" sub="866 Mbps link, 5 GHz" />
+        <Stat
+          label="Download (all apps)"
+          value={latest ? formatRate(latest.net.downKbps) : "-"}
+          color="var(--accent-cyan)"
+        />
+        <Stat
+          label="Upload (all apps)"
+          value={latest ? formatRate(latest.net.upKbps) : "-"}
+          color="var(--accent-violet)"
+        />
+        <Stat label="Connection" value={link?.value ?? "-"} sub={link?.sub} />
         <Stat label="Apps using the network" value={apps.length} />
       </Glass>
       {error && <p className="text-warn">{error}</p>}
@@ -131,74 +173,22 @@ function Connections() {
   return (
     <Glass className="overflow-hidden">
       <div className="flex items-center justify-between gap-3 p-4">
-        <input className="otx-input max-w-sm" type="search" placeholder="Filter by app, address or network" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Filter connections" />
-        <span className="text-[13px] text-t2">Country and network names come from an offline database (DB-IP Lite, CC BY 4.0); nothing is looked up online.</span>
+        <input
+          className="otx-input max-w-sm"
+          type="search"
+          placeholder="Filter by app, address or network"
+          value={q}
+          onChange={(e) => setQ(e.target.value)}
+          aria-label="Filter connections"
+        />
+        <span className="text-[13px] text-t2">
+          Country and network names come from the DB-IP Lite files you download
+          in Settings → Network names (shown as "-" until then); nothing is
+          looked up online. <DbIpCredit />.
+        </span>
       </div>
       <GlassTable label="Connections" rows={filtered} columns={columns} rowKey={(r) => r.id} height={480} initialSort={{ key: "app", dir: "asc" }} />
     </Glass>
-  );
-}
-
-function QualityTest() {
-  const [target, setTarget] = useState("game server (auto-detected)");
-  const [pct, setPct] = useState<number | null>(null);
-  const [res, setRes] = useState<QualityResult | null>(null);
-  const run = async () => {
-    setRes(null);
-    setPct(0);
-    setRes(await backend.runQualityTest(target, setPct));
-    setPct(null);
-  };
-  const ms = (v: number) => (Number.isFinite(v) ? `${v.toFixed(0)} ms` : "-");
-  const worst = res ? Math.max(Number.isFinite(res.loadedUpMs) ? res.loadedUpMs : res.idleMs, Number.isFinite(res.loadedDownMs) ? res.loadedDownMs : res.idleMs) : 0;
-  const rise = res ? worst - res.idleMs : 0;
-  const loadedKnown = !!res && (Number.isFinite(res.loadedUpMs) || Number.isFinite(res.loadedDownMs));
-  const grade = !res || !loadedKnown ? null : rise < 30 ? "A" : rise < 60 ? "B" : rise < 120 ? "C" : "D";
-  return (
-    <div className="grid grid-cols-1 gap-5 xl:grid-cols-2">
-      <Panel title="Run a test">
-        <label className="mb-1 block text-[13px] text-t2" htmlFor="qt-target">
-          Target
-        </label>
-        <input id="qt-target" className="otx-input mb-4" value={target} onChange={(e) => setTarget(e.target.value)} />
-        <p className="mb-4 text-[13px] text-t2">
-          Ping, jitter and loss use ICMP, and TCP connects when the target ignores ICMP. The bufferbloat part downloads about 25 MB and uploads about 10 MB from Cloudflare's public speed-test servers (35 MB in total). "auto" uses the running game's server when one is detected.
-        </p>
-        <GlassButton kind="primary" icon={<Play size={16} />} loading={pct !== null} onClick={() => void run()}>
-          Start test
-        </GlassButton>
-        {pct !== null && (
-          <div className="otx-progress mt-4" role="progressbar" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100}>
-            <span style={{ width: `${pct}%` }} />
-          </div>
-        )}
-      </Panel>
-      <Panel title="Results">
-        {!res ? (
-          <p className="text-t2">No results yet.</p>
-        ) : (
-          <div className="space-y-5">
-            <div className="grid grid-cols-3 gap-4">
-              <Stat label="Ping" value={ms(res.pingMs)} sub={`${res.method} probe`} color="var(--accent-cyan)" />
-              <Stat label="Jitter" value={`${res.jitterMs.toFixed(1)} ms`} />
-              <Stat label="Loss" value={`${res.lossPct.toFixed(1)}%`} />
-            </div>
-            <div>
-              <div className="mb-2 flex items-center gap-2">
-                <span className="font-medium text-t1">Bufferbloat</span>
-                {grade ? <GlassBadge tone={grade === "A" || grade === "B" ? "ok" : "warn"}>Grade {grade}</GlassBadge> : <GlassBadge tone="neutral">Load test unavailable</GlassBadge>}
-              </div>
-              <div className="grid grid-cols-3 gap-4">
-                <Stat label="Idle" value={ms(res.idleMs)} />
-                <Stat label="While downloading" value={ms(res.loadedDownMs)} />
-                <Stat label="While uploading" value={ms(res.loadedUpMs)} color="var(--accent-amber)" />
-              </div>
-            </div>
-            <p className="text-[13px] text-t2">Data used: {res.dataUsedMB} MB.</p>
-          </div>
-        )}
-      </Panel>
-    </div>
   );
 }
 

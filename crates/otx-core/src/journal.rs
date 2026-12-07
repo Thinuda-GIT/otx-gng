@@ -66,6 +66,9 @@ pub enum RevertOp {
     ServiceDelayed { name: String, delayed: bool },
     /// A curated service paused for a session: start (or stop) it again.
     ServiceRunning { name: String, running: bool },
+    /// Wi-Fi game mode: write a saved WLAN interface setting back ("backgroundScan" or
+    /// "mediaStreaming") and let go of the session's WLAN handle.
+    WlanSetting { interface: String, setting: String, value: bool },
 }
 
 /// The change class of a journal entry (see the module docs).

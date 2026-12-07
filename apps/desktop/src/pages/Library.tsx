@@ -474,11 +474,20 @@ function ProfileEditor({ game, onChange, onRemove }: { game: Game; onChange: (p:
         <GlassSelect label="Focus template" value={p.focusTemplate} onChange={(v) => set("focusTemplate", v)} options={[{ value: "none", label: "Off" }, { value: "focus", label: "Focus mode" }]} />
       </Row>
       <Divider />
-      <Row label="Network profile" badge={later("Network 2.0 (Step 11)")}>
-        <GlassSelect label="Network profile" value={p.networkProfile} onChange={(v) => set("networkProfile", v)} options={[{ value: "none", label: "None" }, { value: "focus", label: "Focus mode" }, { value: "esports", label: "Esports" }, { value: "streaming", label: "Streaming" }]} />
-      </Row>
+      <ToggleRow
+        label="Pause internet for chosen apps"
+        hint="Blocks the apps in Network Analyzer → Background for this session only (temporary firewall rules). Never the game, its launcher, voice chat or anti-cheat."
+        checked={p.networkProfile !== "none"}
+        onChange={(v) => set("networkProfile", v ? "focus" : "none")}
+      />
       <Divider />
-      <ToggleRow label="Wi-Fi game mode" hint="Fewer background Wi-Fi scans while you play (Experimental)." badge={later("Network 2.0 (Step 11)")} checked={p.wifiGameMode} onChange={(v) => set("wifiGameMode", v)} />
+      <ToggleRow
+        label="Wi-Fi game mode"
+        hint="Asks Windows to pause background Wi-Fi scans and use media streaming mode while you play; both are put back when the game closes."
+        badge={<GlassBadge tone="warn">Experimental</GlassBadge>}
+        checked={p.wifiGameMode}
+        onChange={(v) => set("wifiGameMode", v)}
+      />
 
       <h3 className="otx-section-title mt-4">Notes</h3>
       <textarea

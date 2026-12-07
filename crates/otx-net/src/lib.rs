@@ -2,7 +2,10 @@
 
 pub mod conn;
 pub mod dns;
+pub mod geo;
+pub mod http;
 pub mod probe;
+pub mod wlan;
 
 use std::net::IpAddr;
 use windows::Win32::Foundation::{ERROR_BUFFER_OVERFLOW, ERROR_SUCCESS};

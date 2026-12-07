@@ -5,12 +5,16 @@
 //!   applied with a Group Policy refresh. UNVERIFIED on every Windows edition: if Windows ignores
 //!   the policy, nothing breaks, the limit simply has no effect (the UI labels limits Experimental).
 //!
-//! Everything is journaled as temporary: "Restore normal internet", the end of a session, a crash
-//! or a reboot removes it.
+//! Everything is journaled. Focus mode rules are `Persistent` (they stay across restarts until Focus
+//! mode is turned off, "Restore normal internet" or Revert everything; D-v3-05). "Pause during
+//! play" blocks are `Session` scope: the end of the session, or recovery after a crash, removes them.
+//! Safeguards (`otx_monitor::policy::shape_verdict`): never Windows networking, anti-cheat, voice or
+//! streaming apps; the running game and launchers while it runs are suspended (Step 11.7).
 
 use crate::journal::{Entry, RevertOp};
 use crate::process::ActionError;
 use crate::state::CoreState;
+use otx_monitor::policy::ShapeVerdict;
 use otx_protocol::{ActionResult, ErrorCode, Response, ShaperAction, ShaperRuleSpec};
 use windows::core::BSTR;
 use windows::Win32::Foundation::VARIANT_TRUE;
@@ -25,25 +29,23 @@ use winreg::RegKey;
 pub const GROUP: &str = "OTX.GNG";
 const QOS_KEY: &str = r"SOFTWARE\Policies\Microsoft\Windows\QoS";
 
-/// Never blocked or limited: Windows networking, security, DNS/DHCP/time (all in svchost),
-/// anti-cheat and the Core itself.
-pub fn may_shape(exe: &str) -> bool {
-    let e = exe.to_ascii_lowercase();
-    !otx_monitor::policy::is_protected(&e)
-        && ![
-            "svchost.exe",
-            "system",
-            "lsass.exe",
-            "services.exe",
-            "wininit.exe",
-            "dnscache",
-            "otx-gng.exe",
-            "otx.gng.exe",
-        ]
-        .contains(&e.as_str())
-        && e.ends_with(".exe")
-        && !e.contains(['\\', '/', ':', '"'])
-        && e.len() < 128
+/// Why a rule for `exe` is left alone right now, if it is: the session's running game and its
+/// launchers, or an app on the user's "keep untouched" list.
+pub fn held_back(state: &CoreState, exe: &str) -> Option<String> {
+    let game = state
+        .session
+        .lock()
+        .unwrap_or_else(|p| p.into_inner())
+        .as_ref()
+        .and_then(|a| a.game_exe.clone());
+    if let ShapeVerdict::Suspended(why) = otx_monitor::policy::shape_verdict(exe, game.as_deref()) {
+        return Some(format!("{exe}: paused because {why}"));
+    }
+    let lower = exe.to_ascii_lowercase();
+    if state.keep.lock().unwrap_or_else(|p| p.into_inner()).contains(&lower) {
+        return Some(format!("{exe}: left alone (on your keep-untouched list)"));
+    }
+    None
 }
 
 fn com() {
@@ -67,7 +69,7 @@ pub fn add_block(name: &str, path: &str, inbound: bool) -> Result<(), String> {
     unsafe {
         rule.SetName(&BSTR::from(name)).map_err(|e| e.to_string())?;
         rule.SetDescription(&BSTR::from(
-            "Temporary rule from OTX.GNG Focus mode. Removed by \"Restore normal internet\", after a crash or at reboot.",
+            "Rule from OTX.GNG (Focus mode or pause during play). Removed when you turn Focus mode off or the game session ends; \"Restore normal internet\" in OTX.GNG removes all of them.",
         ))
         .map_err(|e| e.to_string())?;
         rule.SetApplicationName(&BSTR::from(path)).map_err(|e| e.to_string())?;
@@ -101,6 +103,11 @@ pub fn rule_exists(name: &str) -> bool {
         unsafe { r.Item(&BSTR::from(name)) }
             .is_ok_and(|rule| unsafe { rule.Enabled() }.is_ok_and(|e| e != windows::Win32::Foundation::VARIANT_FALSE))
     })
+}
+
+/// Session "pause during play" rules: same group, different name from Focus mode rules.
+pub fn pause_rule_name(exe: &str, path_index: usize, inbound: bool) -> String {
+    format!("{GROUP}: pause {exe} #{path_index} {}", if inbound { "in" } else { "out" })
 }
 
 pub fn qos_name(exe: &str) -> String {
@@ -146,7 +153,7 @@ pub fn remove_qos(exe: &str) -> Result<(), String> {
 }
 
 /// Distinct full paths of running processes with this exe name.
-fn paths_of(exe: &str) -> Vec<String> {
+pub fn paths_of(exe: &str) -> Vec<String> {
     let mut out: Vec<String> = Vec::new();
     let devices = otx_monitor::dos_device_map();
     for p in otx_monitor::nt::processes().unwrap_or_default() {
@@ -175,20 +182,26 @@ pub fn apply(state: &CoreState, rules: &[ShaperRuleSpec], dry_run: bool) -> Resu
         return Err(err(ErrorCode::Validation, "too many rules"));
     }
     for r in rules {
-        if !may_shape(&r.exe) {
+        if let ShapeVerdict::Never(why) = otx_monitor::policy::shape_verdict(&r.exe, None) {
             return Err(err(
                 ErrorCode::ProtectedProcess,
-                format!("{} is essential to Windows or protected and is never blocked or limited.", r.exe),
+                format!("{} is never blocked or limited: {why}.", r.exe),
             ));
         }
     }
     let dry = dry_run || state.dry_run;
     let mut changes = Vec::new();
     if !dry {
-        restore(state);
+        clear_focus(state);
+        *state.shaper_rules.lock().unwrap_or_else(|p| p.into_inner()) = rules.to_vec();
     }
+    let held: Vec<Option<String>> = rules.iter().map(|r| held_back(state, &r.exe)).collect();
     let mut j = state.journal.lock().unwrap_or_else(|p| p.into_inner());
-    for r in rules {
+    for (r, held) in rules.iter().zip(held) {
+        if let Some(why) = held {
+            changes.push(why);
+            continue;
+        }
         match r.action {
             ShaperAction::Block => {
                 let paths = paths_of(&r.exe);
@@ -259,8 +272,22 @@ pub fn apply(state: &CoreState, rules: &[ShaperRuleSpec], dry_run: bool) -> Resu
     }))
 }
 
-/// Removes every shaper rule OTX.GNG added (the "Restore normal internet" button).
+/// Removes the Focus mode rules (persistent scope) but not a session's "pause during play" blocks.
+fn clear_focus(state: &CoreState) -> u32 {
+    let mut j = state.journal.lock().unwrap_or_else(|p| p.into_inner());
+    let (ok, _) = j
+        .revert_where(&state.reverter(), |e| {
+            e.scope == crate::journal::ChangeScope::Persistent
+                && matches!(e.revert, RevertOp::FirewallRule { .. } | RevertOp::QosPolicy { .. })
+        })
+        .unwrap_or((0, 0));
+    ok
+}
+
+/// Removes every shaper rule OTX.GNG added (the "Restore normal internet" button), including a
+/// session's "pause during play" blocks, and forgets the Focus rules.
 pub fn restore(state: &CoreState) -> u32 {
+    state.shaper_rules.lock().unwrap_or_else(|p| p.into_inner()).clear();
     let mut j = state.journal.lock().unwrap_or_else(|p| p.into_inner());
     let (ok, _) = j
         .revert_where(&state.reverter(), |e| {
@@ -268,6 +295,18 @@ pub fn restore(state: &CoreState) -> u32 {
         })
         .unwrap_or((0, 0));
     ok
+}
+
+/// Focus mode is on and a game started or ended: apply the same rules again, so a rule for the
+/// game or its launcher is suspended while it runs and comes back when it closes.
+pub fn reapply(state: &CoreState) {
+    let rules = state.shaper_rules.lock().unwrap_or_else(|p| p.into_inner()).clone();
+    if rules.is_empty() || state.dry_run {
+        return;
+    }
+    if let Err(e) = apply(state, &rules, false) {
+        tracing::warn!(error = %e.message, "could not re-apply Focus mode rules");
+    }
 }
 
 #[cfg(test)]
@@ -286,10 +325,10 @@ mod tests {
             "C:\\x\\a.exe",
             "a\"b.exe",
         ] {
-            assert!(!may_shape(e), "{e}");
+            assert!(matches!(otx_monitor::policy::shape_verdict(e, None), ShapeVerdict::Never(_)), "{e}");
         }
         for e in ["OneDrive.exe", "steam.exe", "chrome.exe"] {
-            assert!(may_shape(e), "{e}");
+            assert_eq!(otx_monitor::policy::shape_verdict(e, None), ShapeVerdict::Allowed, "{e}");
         }
         assert_eq!(rule_name("x.exe", 0, true), "OTX.GNG: block x.exe #0 in");
     }

@@ -8,6 +8,7 @@
 
 use crate::process::ActionError;
 use crate::state::CoreState;
+use otx_monitor::policy::ShapeVerdict;
 use otx_protocol::{ErrorCode, PriorityLevel, ProcessRef, RamMethod, Response, SessionProfile, SessionStep, StepStatus};
 
 /// Other optimizers that may fight over the same settings (warning only; OTX never touches them).
@@ -116,6 +117,30 @@ pub trait BoostEnv {
     }
     /// Stops the chosen curated services that are running (journaled per service).
     fn pause_services(&self, names: &[String], dry: bool) -> crate::services::Paused;
+    /// Blocks the internet of these apps for the session (already checked against the
+    /// safeguards): temporary firewall rules, journaled per rule.
+    fn pause_network(&self, exes: &[String], dry: bool) -> crate::services::Paused;
+    /// Wi-Fi game mode on every connected Wi-Fi interface, journaled per setting.
+    fn wifi_game_mode(&self, dry: bool) -> Result<WifiOutcome, String>;
+}
+
+#[derive(Debug, Default, PartialEq)]
+pub struct WifiOutcome {
+    pub ids: Ids,
+    /// What changed (or would), e.g. "background scanning off".
+    pub changed: Vec<String>,
+    pub failed: Vec<String>,
+    /// No connected Wi-Fi interface.
+    pub no_wifi: bool,
+}
+
+/// What Wi-Fi game mode wants for a setting, and how to say it.
+pub fn wifi_target(setting: &str) -> Option<(bool, &'static str)> {
+    match setting {
+        "backgroundScan" => Some((false, "background scanning off")),
+        "mediaStreaming" => Some((true, "media streaming mode on")),
+        _ => None,
+    }
 }
 
 #[derive(Debug, Default)]
@@ -198,7 +223,7 @@ impl<'a> Run<'a> {
         self.prioritize(exe.as_deref());
         self.calm_background(&ps, exe.as_deref());
         self.services();
-        self.network();
+        self.network(exe.as_deref());
         self.power();
         self.memory(exe.as_deref());
         self.watchdog();
@@ -399,14 +424,90 @@ impl<'a> Run<'a> {
         self.push(step("services", L, status, parts.join("; ")));
     }
 
-    /// 6. Network: Focus mode and Wi-Fi game mode are separate switches with their own undo.
-    pub fn network(&mut self) {
-        self.push(step(
-            "network",
-            "Focus network on the game",
-            StepStatus::Skipped,
-            "Focus mode is a separate switch in Traffic Shaper",
-        ));
+    /// Step 6, network: "pause during play" (temporary firewall blocks) and Wi-Fi game mode, which is
+    /// Experimental. Focus mode stays a separate switch in Traffic Shaper.
+    pub fn network(&mut self, game_exe: Option<&str>) {
+        const L: &str = "Network";
+        let mut parts: Vec<String> = Vec::new();
+        let (mut did, mut failed) = (false, false);
+        if !self.profile.pause_network.is_empty() {
+            let keep = self.keep();
+            let mut ok: Vec<String> = Vec::new();
+            let mut refused: Vec<String> = Vec::new();
+            for exe in self.profile.pause_network.iter().take(32) {
+                if ok.iter().any(|o| o.eq_ignore_ascii_case(exe)) {
+                    continue;
+                }
+                match otx_monitor::policy::shape_verdict(exe, game_exe) {
+                    ShapeVerdict::Never(why) | ShapeVerdict::Suspended(why) => refused.push(format!("{exe} ({why})")),
+                    ShapeVerdict::Allowed if keep.contains(&exe.to_ascii_lowercase()) => {
+                        refused.push(format!("{exe} (on your keep-untouched list)"))
+                    }
+                    ShapeVerdict::Allowed => ok.push(exe.clone()),
+                }
+            }
+            let r = if ok.is_empty() {
+                crate::services::Paused::default()
+            } else {
+                self.env.pause_network(&ok, self.dry)
+            };
+            self.out.entries.extend(r.ids);
+            if !r.paused.is_empty() {
+                did = true;
+                let verb = if self.dry { "Would pause" } else { "Paused" };
+                parts.push(format!("{verb} internet for {} until the session ends", r.paused.join(", ")));
+            }
+            if r.idle > 0 {
+                parts.push(format!("{} not running", r.idle));
+            }
+            refused.extend(r.refused);
+            if !refused.is_empty() {
+                failed |= r.paused.is_empty();
+                parts.push(format!("left alone: {}", refused.join("; ")));
+            }
+        }
+        if self.profile.wifi_game_mode {
+            match self.env.wifi_game_mode(self.dry) {
+                Ok(w) if w.no_wifi => parts.push("Wi-Fi game mode: no Wi-Fi connection".into()),
+                Ok(w) => {
+                    self.out.entries.extend(w.ids);
+                    if !w.changed.is_empty() {
+                        did = true;
+                        let verb = if self.dry { "would turn" } else { "turned" };
+                        parts.push(format!(
+                            "Wi-Fi game mode (Experimental) {verb} {}; restored when the session ends",
+                            w.changed.join(" and ")
+                        ));
+                    } else if w.failed.is_empty() {
+                        parts.push("Wi-Fi game mode: already set".into());
+                    }
+                    if !w.failed.is_empty() {
+                        failed = true;
+                        parts.push(format!("Wi-Fi game mode failed: {}", w.failed.join("; ")));
+                    }
+                }
+                Err(e) => {
+                    failed = true;
+                    parts.push(format!("Wi-Fi game mode unavailable: {e}"));
+                }
+            }
+        }
+        if parts.is_empty() {
+            return self.push(step(
+                "network",
+                L,
+                StepStatus::Skipped,
+                "Nothing to pause in this profile; Focus mode is a separate switch in Traffic Shaper",
+            ));
+        }
+        let status = if did {
+            StepStatus::Done
+        } else if failed {
+            StepStatus::Failed
+        } else {
+            StepStatus::Skipped
+        };
+        self.push(step("network", L, status, parts.join("; ")));
     }
 
     /// 7. Windows 11: power mode Best performance. Windows 10 (no power modes): the performance plan.
@@ -679,6 +780,90 @@ impl BoostEnv for CoreEnv<'_> {
     fn pause_services(&self, names: &[String], dry: bool) -> crate::services::Paused {
         crate::services::pause_all(self.state, names, dry)
     }
+    fn pause_network(&self, exes: &[String], dry: bool) -> crate::services::Paused {
+        let dry = dry || self.state.dry_run;
+        let mut out = crate::services::Paused::default();
+        for exe in exes {
+            let paths = crate::shaper::paths_of(exe);
+            if paths.is_empty() {
+                out.idle += 1;
+                continue;
+            }
+            let mut ok = false;
+            for (i, path) in paths.iter().enumerate() {
+                for inbound in [false, true] {
+                    if dry {
+                        ok = true;
+                        continue;
+                    }
+                    let name = crate::shaper::pause_rule_name(exe, i, inbound);
+                    let ids = match self.record(Self::entry(
+                        format!("Paused internet for {exe} (session)"),
+                        path.clone(),
+                        crate::journal::RevertOp::FirewallRule { name: name.clone() },
+                    )) {
+                        Ok(ids) => ids,
+                        Err(e) => {
+                            out.refused.push(format!("{exe} ({e})"));
+                            continue;
+                        }
+                    };
+                    match self.state.platform.firewall_add_block(&name, path, inbound) {
+                        Ok(()) => {
+                            ok = true;
+                            out.ids.extend(ids);
+                        }
+                        Err(e) => {
+                            self.forget(&ids);
+                            out.refused.push(format!("{exe} (firewall rule failed: {e})"));
+                        }
+                    }
+                }
+            }
+            if ok {
+                out.paused.push(exe.clone());
+            }
+        }
+        out
+    }
+    fn wifi_game_mode(&self, dry: bool) -> Result<WifiOutcome, String> {
+        let dry = dry || self.state.dry_run;
+        let now = self.state.platform.wlan_settings()?;
+        let mut out = WifiOutcome {
+            no_wifi: now.is_empty(),
+            ..Default::default()
+        };
+        for (interface, setting, current) in now {
+            let Some((want, label)) = wifi_target(&setting) else { continue };
+            if current == want {
+                continue;
+            }
+            if dry {
+                out.changed.push(label.into());
+                continue;
+            }
+            let ids = self.record(Self::entry(
+                format!("Wi-Fi: {label} (session)"),
+                format!("interface {interface}; was {}", if current { "on" } else { "off" }),
+                crate::journal::RevertOp::WlanSetting {
+                    interface: interface.clone(),
+                    setting: setting.clone(),
+                    value: current,
+                },
+            ))?;
+            match self.state.platform.wlan_set(&interface, &setting, want) {
+                Ok(()) => {
+                    out.ids.extend(ids);
+                    out.changed.push(label.into());
+                }
+                Err(e) => {
+                    self.forget(&ids);
+                    out.failed.push(format!("{label}: {e}"));
+                }
+            }
+        }
+        Ok(out)
+    }
 }
 
 /* ---------- Tests (fake environment; nothing touches Windows) ---------- */
@@ -699,6 +884,8 @@ pub mod fake {
         pub calls: RefCell<Vec<String>>,
         pub next: RefCell<u32>,
         pub keep: Vec<String>,
+        /// Connected Wi-Fi: (setting, current value); None = no Wi-Fi.
+        pub wifi: Option<Vec<(String, bool)>>,
     }
 
     impl FakeEnv {
@@ -765,6 +952,37 @@ pub mod fake {
         fn kept(&self) -> Vec<String> {
             self.keep.clone()
         }
+        fn pause_network(&self, exes: &[String], dry: bool) -> crate::services::Paused {
+            let mut p = crate::services::Paused::default();
+            for x in exes {
+                if self.procs.iter().any(|q| q.name.eq_ignore_ascii_case(x)) {
+                    p.paused.push(x.clone());
+                    p.ids.extend(self.id(format!("block {x}"), dry));
+                } else {
+                    p.idle += 1;
+                }
+            }
+            p
+        }
+        fn wifi_game_mode(&self, dry: bool) -> Result<WifiOutcome, String> {
+            match &self.wifi {
+                None => Ok(WifiOutcome {
+                    no_wifi: true,
+                    ..Default::default()
+                }),
+                Some(now) => {
+                    let mut o = WifiOutcome::default();
+                    for (setting, cur) in now {
+                        let (want, label) = wifi_target(setting).unwrap();
+                        if *cur != want {
+                            o.ids.extend(self.id(format!("wifi {setting}={want}"), dry));
+                            o.changed.push(label.into());
+                        }
+                    }
+                    Ok(o)
+                }
+            }
+        }
         fn pause_services(&self, names: &[String], dry: bool) -> crate::services::Paused {
             let mut p = crate::services::Paused::default();
             for n in names {
@@ -807,6 +1025,8 @@ mod tests {
             power_on_battery: false,
             pause_services: vec![],
             keep: vec![],
+            wifi_game_mode: false,
+            pause_network: vec![],
         }
     }
     fn env() -> FakeEnv {
@@ -1068,8 +1288,83 @@ mod tests {
         let p = profile();
         let mut r = Run::new(&e, &p, game(), false);
         r.services();
-        r.network();
+        r.network(Some("game.exe"));
         assert!(r.out.steps.iter().all(|s| s.status == StepStatus::Skipped && s.detail.is_some()));
+    }
+
+    #[test]
+    fn pause_during_play_never_touches_the_game_launchers_voice_or_anti_cheat() {
+        let mut e = env();
+        for n in ["OneDrive.exe", "steam.exe", "Discord.exe", "vgc.exe", "chrome.exe"] {
+            e.procs.push(proc(600, n));
+        }
+        e.keep = vec!["chrome.exe".into()];
+        let p = SessionProfile {
+            pause_network: [
+                "OneDrive.exe",
+                "game.exe",
+                "steam.exe",
+                "Discord.exe",
+                "vgc.exe",
+                "svchost.exe",
+                "chrome.exe",
+                "gone.exe",
+            ]
+            .map(String::from)
+            .to_vec(),
+            ..profile()
+        };
+        let mut r = Run::new(&e, &p, game(), false);
+        r.network(Some("game.exe"));
+        let s = &r.out.steps[0];
+        assert_eq!(s.status, StepStatus::Done);
+        let d = s.detail.as_deref().unwrap();
+        assert!(d.contains("Paused internet for OneDrive.exe"), "{d}");
+        assert!(d.contains("1 not running"), "{d}");
+        for x in [
+            "game.exe (it's the game",
+            "steam.exe (launchers",
+            "Discord.exe (voice",
+            "vgc.exe (anti-cheat",
+            "svchost.exe (Windows",
+            "chrome.exe (on your keep",
+        ] {
+            assert!(d.contains(x), "{x} in {d}");
+        }
+        let calls = e.calls.borrow();
+        assert_eq!(
+            calls.iter().filter(|c| c.starts_with("block")).cloned().collect::<Vec<_>>(),
+            ["block OneDrive.exe"]
+        );
+        assert_eq!(r.out.entries.len(), 1);
+    }
+
+    #[test]
+    fn wifi_game_mode_changes_only_what_differs_and_says_experimental() {
+        let e = FakeEnv {
+            wifi: Some(vec![("backgroundScan".into(), true), ("mediaStreaming".into(), true)]),
+            ..env()
+        };
+        let p = SessionProfile {
+            wifi_game_mode: true,
+            ..profile()
+        };
+        let mut r = Run::new(&e, &p, game(), false);
+        r.network(Some("game.exe"));
+        let s = &r.out.steps[0];
+        assert_eq!(s.status, StepStatus::Done);
+        let d = s.detail.as_deref().unwrap();
+        assert!(
+            d.contains("Experimental") && d.contains("background scanning off") && !d.contains("media streaming"),
+            "{d}"
+        );
+        assert_eq!(*e.calls.borrow(), ["wifi backgroundScan=false"]);
+
+        let none = FakeEnv { wifi: None, ..env() };
+        let mut r = Run::new(&none, &p, game(), true);
+        r.network(None);
+        assert!(r.out.steps[0].detail.as_deref().unwrap().contains("no Wi-Fi connection"));
+        assert_eq!(r.out.steps[0].status, StepStatus::Skipped);
     }
 
     #[test]
@@ -1109,6 +1404,8 @@ mod tests {
             power_on_battery: true,
             pause_services: vec![],
             keep: vec![],
+            wifi_game_mode: false,
+            pause_network: vec![],
             ..profile()
         };
         let mut r = Run::new(&e, &p, game(), false);

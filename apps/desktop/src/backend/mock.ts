@@ -24,6 +24,9 @@ import type {
   PriorityLevel,
   ProcessGroup,
   QualityResult,
+  GeoStatus,
+  ShapeCheck,
+  WifiReport,
   RamCleanResult,
   RamMethod,
   RamStatus,
@@ -66,6 +69,7 @@ export class MockBackend implements Backend {
   readonly kind: "mock" | "tauri" = "mock";
 
   private gameRunning: Game | null = null;
+  private qualityRuns = 0;
   /** Tweak on/off; unset ids start in the sample state below. */
   private tweakState = new Map<string, boolean>();
   private tweakOn(id: string): boolean {
@@ -429,6 +433,44 @@ export class MockBackend implements Backend {
     return exes.map((e) => (never.includes(e.toLowerCase()) ? "protected apps are never closed or calmed" : null));
   }
 
+  async shapeVet(exes: string[], game: string | null): Promise<ShapeCheck[]> {
+    const never: Record<string, string> = {
+      "svchost.exe": "Windows needs it for networking",
+      "lsass.exe": "Windows needs it for networking",
+      "vgc.exe": "anti-cheat: blocking it can get you kicked or flagged",
+      "easyanticheat.exe":
+        "anti-cheat: blocking it can get you kicked or flagged",
+      "beservice.exe": "anti-cheat: blocking it can get you kicked or flagged",
+      "discord.exe": "voice chat is kept working during play",
+      "teamspeak.exe": "voice chat is kept working during play",
+      "obs64.exe": "streaming and recording apps are kept working",
+    };
+    const launchers = [
+      "steam.exe",
+      "epicgameslauncher.exe",
+      "battle.net.exe",
+      "riotclientservices.exe",
+      "eadesktop.exe",
+    ];
+    return exes.map((e) => {
+      const l = e.toLowerCase();
+      if (!/^[^\\/:"]+\.exe$/i.test(e))
+        return { kind: "never", why: "not a program name" };
+      if (never[l]) return { kind: "never", why: never[l] };
+      if (game && l === game.toLowerCase())
+        return {
+          kind: "suspended",
+          why: "it's the game you're playing; the rule applies again when it closes",
+        };
+      if (game && launchers.includes(l))
+        return {
+          kind: "suspended",
+          why: "launchers keep their connection while a game runs",
+        };
+      return { kind: "allowed", why: null };
+    });
+  }
+
   async getChanges() {
     return [...this.changes].sort((a, b) => b.at - a.at);
   }
@@ -616,7 +658,91 @@ export class MockBackend implements Backend {
       await sleep(120);
       onProgress(i * 5);
     }
-    return { target, method: "UDP", pingMs: jitter(31, 0.1), jitterMs: jitter(4, 0.3), lossPct: 0.4, idleMs: 31, loadedDownMs: jitter(68, 0.2), loadedUpMs: jitter(142, 0.15), dataUsedMB: 48 };
+    // Each run is a little better than the last, so the wizard's re-test comparison has something to show.
+    this.qualityRuns += 1;
+    const up = this.qualityRuns === 1 ? 31 + 245 : 31 + 14;
+    return {
+      target,
+      method: "ICMP",
+      pingMs: 31,
+      jitterMs: 4,
+      lossPct: 0.4,
+      idleMs: 31,
+      loadedDownMs: 31 + 37,
+      loadedUpMs: up,
+      dataUsedMB: 35,
+      downMbps: 212,
+      upMbps: 21.4,
+      uploaders:
+        this.qualityRuns === 1
+          ? [
+              {
+                id: "onedrive.exe",
+                name: "OneDrive",
+                downKbps: 40,
+                upKbps: 6200,
+                purpose: "cloud-sync",
+                history: [],
+              },
+            ]
+          : [],
+    };
+  }
+
+  private geoInstalled = false;
+  private geoStatus(): GeoStatus {
+    return {
+      installed: this.geoInstalled,
+      builtUnix: this.geoInstalled
+        ? Math.floor(Date.now() / 1000) - 5 * 86400
+        : null,
+      sizeBytes: this.geoInstalled ? 41_000_000 : 0,
+      stale: false,
+      downloadMb: 17.3,
+      attribution: "IP Geolocation by DB-IP",
+      attributionUrl: "https://db-ip.com",
+    };
+  }
+  async getGeoStatus(): Promise<GeoStatus> {
+    return this.geoStatus();
+  }
+  async downloadGeo(): Promise<GeoStatus> {
+    await sleep(800);
+    this.geoInstalled = true;
+    return this.geoStatus();
+  }
+  async removeGeo(): Promise<GeoStatus> {
+    this.geoInstalled = false;
+    return this.geoStatus();
+  }
+
+  async getWifi(): Promise<WifiReport> {
+    await sleep(200);
+    return {
+      adapter: true,
+      connected: true,
+      ssid: "HomeNet",
+      band: "2.4",
+      channel: 6,
+      rssiDbm: -67,
+      qualityPct: 66,
+      rxMbps: 144.4,
+      txMbps: 130,
+      phy: "Wi-Fi 4 (802.11n)",
+      sameChannel: [
+        { ssid: "Neighbour-5G-ext", band: "2.4", channel: 6, rssiDbm: -61 },
+        { ssid: "FlatWifi", band: "2.4", channel: 6, rssiDbm: -72 },
+        { ssid: "Printer-Direct", band: "2.4", channel: 6, rssiDbm: -77 },
+      ],
+      nearby: 14,
+      advice: [
+        "You're on 2.4 GHz. If your router offers 5 GHz or 6 GHz, connect to that network: it's usually less crowded and faster at short range.",
+        "The signal is fair (-67 dBm). Closer to the router is better for games.",
+        "3 other networks share your channel. Choosing a less used channel in the router's settings can reduce interference.",
+        "For the steadiest ping, use an Ethernet cable when you can.",
+      ],
+      note: null,
+    };
   }
 
   async traceroute(target: string): Promise<Hop[]> {

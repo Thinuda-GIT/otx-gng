@@ -71,6 +71,13 @@ pub trait Platform: Send + Sync {
     fn service_names(&self, prefix: &str) -> Vec<String>;
     /// Starts (true) or stops a service and waits for it.
     fn service_run(&self, name: &str, run: bool) -> Result<(), String>;
+    // Wi-Fi game mode (WlanQueryInterface / WlanSetInterface; Step 11.4).
+    /// (interface GUID, "backgroundScan" | "mediaStreaming", current value) per connected interface.
+    fn wlan_settings(&self) -> Result<Vec<(String, String, bool)>, String>;
+    /// Sets a value for the session (the handle stays open while the session runs).
+    fn wlan_set(&self, interface: &str, setting: &str, value: bool) -> Result<(), String>;
+    /// Writes a saved value back (a disconnected interface counts as restored).
+    fn wlan_restore(&self, interface: &str, setting: &str, value: bool) -> Result<(), String>;
     /// The signer of a program file (embedded Authenticode signature), if any.
     fn file_signer(&self, path: &str) -> Option<String>;
 }
@@ -165,12 +172,41 @@ impl Platform for Windows {
     fn service_run(&self, name: &str, run: bool) -> Result<(), String> {
         otx_startup::win::svc::run(name, run)
     }
+    fn wlan_settings(&self) -> Result<Vec<(String, String, bool)>, String> {
+        Ok(otx_net::wlan::settings()?
+            .into_iter()
+            .map(|v| (v.interface, otx_net::wlan::setting_name(v.setting).to_string(), v.was))
+            .collect())
+    }
+    fn wlan_set(&self, interface: &str, setting: &str, value: bool) -> Result<(), String> {
+        let s = otx_net::wlan::parse_setting(setting).ok_or("unknown Wi-Fi setting")?;
+        otx_net::wlan::set(interface, s, value)
+    }
+    fn wlan_restore(&self, interface: &str, setting: &str, value: bool) -> Result<(), String> {
+        let s = otx_net::wlan::parse_setting(setting).ok_or("unknown Wi-Fi setting")?;
+        otx_net::wlan::restore(interface, s, value)
+    }
     fn file_signer(&self, path: &str) -> Option<String> {
         otx_monitor::details::signature(path).1
     }
     fn restore_point(&self, description: &str) -> RestorePoint {
         crate::boost::create_restore_point(description)
     }
+}
+
+/// `{xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx}` (WLAN interface ids).
+pub fn valid_guid(s: &str) -> bool {
+    let b = s.as_bytes();
+    b.len() == 38
+        && b[0] == b'{'
+        && b[37] == b'}'
+        && b[1..37].iter().enumerate().all(|(i, c)| {
+            if [8, 13, 18, 23].contains(&i) {
+                *c == b'-'
+            } else {
+                c.is_ascii_hexdigit()
+            }
+        })
 }
 
 /// Executes journal undo operations on a platform.
@@ -202,7 +238,19 @@ impl Reverter for PlatformReverter<'_> {
                 otx_tweaks::engine::prev_matches_manifest(id, prev)?;
                 p.with_tweaks(&mut |sys| otx_tweaks::revert(sys, prev))
             }
-            RevertOp::FirewallRule { name } => p.firewall_remove(name),
+            RevertOp::WlanSetting { interface, setting, value } => {
+                if otx_net::wlan::parse_setting(setting).is_none() || !valid_guid(interface) {
+                    return Err(format!("journal Wi-Fi setting {setting:?} on {interface:?} is not valid"));
+                }
+                p.wlan_restore(interface, setting, *value)
+            }
+            RevertOp::FirewallRule { name } => {
+                // Only rules OTX.GNG named itself: a tampered journal can't remove the user's own rules.
+                if !name.starts_with(crate::shaper::GROUP) {
+                    return Err(format!("journal firewall rule {name:?} is not an OTX.GNG rule"));
+                }
+                p.firewall_remove(name)
+            }
             RevertOp::QosPolicy { exe } => p.qos_remove(exe),
             RevertOp::InterfaceMetric { luid, automatic, metric } => {
                 p.metric_set(luid.parse().map_err(|_| "bad luid".to_string())?, *automatic, *metric)
@@ -297,6 +345,8 @@ pub mod fake {
         pub tasks_enabled: BTreeMap<String, bool>,
         pub services_delayed: BTreeMap<String, bool>,
         pub services: BTreeMap<String, otx_startup::win::svc::Svc>,
+        /// (interface, setting) → value of connected Wi-Fi interfaces.
+        pub wlan: BTreeMap<(String, String), bool>,
         /// File path → signer.
         pub signers: BTreeMap<String, String>,
         pub dns_flushes: u32,
@@ -493,6 +543,27 @@ pub mod fake {
             let mut s = self.guard(if run { "service_start" } else { "service_stop" })?;
             let svc = s.services.get_mut(name).ok_or_else(|| format!("{name} is not installed"))?;
             svc.running = run;
+            Ok(())
+        }
+        fn wlan_settings(&self) -> Result<Vec<(String, String, bool)>, String> {
+            Ok(self
+                .guard("wlan_query")?
+                .wlan
+                .iter()
+                .map(|((i, n), v)| (i.clone(), n.clone(), *v))
+                .collect())
+        }
+        fn wlan_set(&self, interface: &str, setting: &str, value: bool) -> Result<(), String> {
+            let mut s = self.guard("wlan_set")?;
+            let v = s.wlan.get_mut(&(interface.into(), setting.into())).ok_or("not connected")?;
+            *v = value;
+            Ok(())
+        }
+        fn wlan_restore(&self, interface: &str, setting: &str, value: bool) -> Result<(), String> {
+            let mut s = self.guard("wlan_restore")?;
+            if let Some(v) = s.wlan.get_mut(&(interface.into(), setting.into())) {
+                *v = value; // disconnected (absent) counts as restored, as on Windows
+            }
             Ok(())
         }
         fn file_signer(&self, path: &str) -> Option<String> {
@@ -745,5 +816,96 @@ mod tests {
         p.state.lock().unwrap().fail_on.insert("firewall_add".into());
         crate::shaper::apply(&st, &rules, false).unwrap();
         assert!(st.journal.lock().unwrap().entries().is_empty());
+    }
+
+    #[test]
+    fn focus_rules_for_the_running_game_are_suspended_and_come_back() {
+        let exe = std::env::current_exe().unwrap().file_name().unwrap().to_string_lossy().to_string();
+        let (st, p, _d) = fake_state();
+        *st.session.lock().unwrap() = Some(crate::session::Active {
+            entries: vec![],
+            generation: 1,
+            game_exe: Some(exe.clone()),
+        });
+        let rules = [ShaperRuleSpec {
+            exe: exe.clone(),
+            action: ShaperAction::Block,
+            up_kbps: None,
+        }];
+        let Response::Action(a) = crate::shaper::apply(&st, &rules, false).unwrap() else {
+            panic!()
+        };
+        assert!(p.snapshot().firewall.is_empty(), "the game is never blocked while it runs");
+        assert!(a.changes[0].contains("paused because it's the game"), "{:?}", a.changes);
+        // The session ends: the rule applies again.
+        crate::session::end(&st);
+        assert_eq!(p.snapshot().firewall.len(), 2);
+        // The keep-untouched list wins too.
+        st.keep.lock().unwrap().push(exe.to_ascii_lowercase());
+        crate::shaper::apply(&st, &rules, false).unwrap();
+        assert!(p.snapshot().firewall.is_empty());
+        st.keep.lock().unwrap().clear();
+        crate::shaper::apply(&st, &rules, false).unwrap();
+        assert_eq!(crate::shaper::restore(&st), 2);
+        assert!(
+            st.shaper_rules.lock().unwrap().is_empty(),
+            "Restore normal internet forgets the rules"
+        );
+        crate::session::end(&st);
+        assert!(p.snapshot().firewall.is_empty());
+        // Never-shaped apps are refused outright.
+        let bad = [ShaperRuleSpec {
+            exe: "Discord.exe".into(),
+            action: ShaperAction::Block,
+            up_kbps: None,
+        }];
+        assert!(crate::shaper::apply(&st, &bad, false).is_err());
+    }
+
+    #[test]
+    fn wifi_game_mode_is_journaled_and_restored() {
+        use crate::journal::Reverter;
+        use crate::pipeline::BoostEnv;
+        let (st, p, _d) = fake_state();
+        let g = "{01234567-89AB-CDEF-0123-456789ABCDEF}";
+        let key = |n: &str| (g.to_string(), n.to_string());
+        {
+            let mut s = p.state.lock().unwrap();
+            s.wlan.insert(key("backgroundScan"), true);
+            s.wlan.insert(key("mediaStreaming"), false);
+        }
+        let env = crate::pipeline::CoreEnv { state: &st };
+        let o = env.wifi_game_mode(false).unwrap();
+        assert_eq!(o.changed, ["background scanning off", "media streaming mode on"]);
+        assert_eq!(o.ids.len(), 2);
+        let w = p.snapshot().wlan;
+        assert_eq!((w[&key("backgroundScan")], w[&key("mediaStreaming")]), (false, true));
+        // Crash recovery or session end: the journal puts both back.
+        let (ok, failed) = st.journal.lock().unwrap().revert_where(&st.reverter(), |_| true).unwrap();
+        assert_eq!((ok, failed), (2, 0));
+        let w = p.snapshot().wlan;
+        assert_eq!((w[&key("backgroundScan")], w[&key("mediaStreaming")]), (true, false));
+        // Already in game mode: nothing changes. No Wi-Fi: says so.
+        p.state.lock().unwrap().wlan.insert(key("backgroundScan"), false);
+        p.state.lock().unwrap().wlan.insert(key("mediaStreaming"), true);
+        assert!(env.wifi_game_mode(false).unwrap().changed.is_empty());
+        p.state.lock().unwrap().wlan.clear();
+        assert!(env.wifi_game_mode(false).unwrap().no_wifi);
+        // A tampered journal entry is refused.
+        for (i, s) in [("x", "backgroundScan"), (g, "somethingElse")] {
+            let op = RevertOp::WlanSetting {
+                interface: i.into(),
+                setting: s.into(),
+                value: true,
+            };
+            assert!(st.reverter().revert(&op).is_err(), "{i} {s}");
+        }
+        assert!(st
+            .reverter()
+            .revert(&RevertOp::FirewallRule {
+                name: "User's own rule".into()
+            })
+            .is_err());
+        assert!(valid_guid(g) && !valid_guid("{0123}"));
     }
 }

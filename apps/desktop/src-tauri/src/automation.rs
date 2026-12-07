@@ -206,6 +206,8 @@ fn default_profile() -> SessionProfile {
         power_on_battery: false,
         pause_services: vec![],
         keep: vec![],
+        wifi_game_mode: false,
+        pause_network: vec![],
     }
 }
 

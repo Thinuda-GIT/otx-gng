@@ -16,6 +16,8 @@ use std::sync::Arc;
 pub struct Active {
     pub entries: Vec<String>,
     pub generation: u64,
+    /// Program name of the boosted game (Traffic Shaper safeguards).
+    pub game_exe: Option<String>,
 }
 
 fn step(id: &str, label: &str, status: StepStatus, detail: impl Into<String>) -> SessionStep {
@@ -67,15 +69,27 @@ pub fn start(
     let env = crate::pipeline::CoreEnv { state: state.as_ref() };
     let out = crate::pipeline::Run::new(&env, profile, game, dry).owner(owner_pid).all();
     let (steps, entries, freed) = (out.steps, out.entries, out.freed_mb);
+    let game_exe = game.and_then(|g| {
+        otx_monitor::nt::processes()
+            .ok()?
+            .into_iter()
+            .find(|p| p.pid == g.pid && p.create_time == g.create_time)
+            .map(|p| p.name)
+    });
 
     if !dry {
         let changes = entries.len();
         let generation = {
             let mut s = state.session.lock().unwrap_or_else(|p| p.into_inner());
             let generation = s.as_ref().map(|a| a.generation + 1).unwrap_or(1);
-            *s = Some(Active { entries, generation });
+            *s = Some(Active {
+                entries,
+                generation,
+                game_exe,
+            });
             generation
         };
+        crate::shaper::reapply(state);
         match game {
             Some(g) => {
                 tracing::info!(pid = g.pid, changes, "session started for a game");
@@ -125,6 +139,8 @@ pub fn end(state: &CoreState) -> u32 {
         tracing::warn!(failed, "some session changes could not be reverted; kept for retry");
     }
     tracing::info!(reverted = ok, "session ended");
+    drop(j);
+    crate::shaper::reapply(state);
     ok
 }
 
@@ -221,6 +237,8 @@ mod tests {
             power_on_battery: false,
             pause_services: vec![],
             keep: vec![],
+            wifi_game_mode: false,
+            pause_network: vec![],
         };
         let Response::Session(r) = start(&st, Some(g), &profile, false, std::process::id())
             .map_err(|e| e.message)
@@ -283,6 +301,8 @@ mod tests {
             power_on_battery: false,
             pause_services: vec![],
             keep: vec![],
+            wifi_game_mode: false,
+            pause_network: vec![],
         };
         let Response::Session(r) = start(&st, None, &profile, false, owner.id()).map_err(|e| e.message).unwrap() else {
             panic!()
@@ -325,6 +345,8 @@ mod tests {
             power_on_battery: false,
             pause_services: vec![],
             keep: vec![],
+            wifi_game_mode: false,
+            pause_network: vec![],
         };
         let Response::Session(r) = start(&st, None, &profile, true, std::process::id()).map_err(|e| e.message).unwrap() else {
             panic!()

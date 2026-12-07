@@ -8,12 +8,15 @@ OTX.GNG — Built and performed by Thinuda.
   game profiles, relay tokens and the change journal.
 - **Network requests OTX.GNG makes, only when you start them:**
   - DNS Optimizer: DNS queries for random names under `example.com` to the resolvers you test.
-  - Quality Test: pings to your target; downloads ~25 MB from and uploads ~10 MB to
-    Cloudflare's public speed-test endpoints (`speed.cloudflare.com`) for the bufferbloat part.
+  - Bufferbloat test: pings to your target; downloads ~25 MB from and uploads ~10 MB to
+    Cloudflare's public speed-test endpoints (`speed.cloudflare.com`).
+  - Network names: when you press Download or Update in Settings → Network names, two files
+    (about 17 MB) from `download.db-ip.com`. Lookups then happen on this PC; no address is sent.
   - Route analysis: ICMP probes toward your target.
   - Live ping: one small ICMP echo per second to the detected game server, or `1.1.1.1`, while
     the window is open.
   - Relay test: three small UDP pings to relays you added.
+  - Wi-Fi Doctor reads Windows' own list of nearby networks; it starts no scan and sends nothing.
   - "Look up online" in the Usage Monitor opens your browser with the exe file name only.
 - **Crash reports** (when enabled) stay on this PC as a file you can choose to attach to a GitHub issue.
 - **Exported reports and settings** contain no user name, paths, hardware serials or IP addresses.

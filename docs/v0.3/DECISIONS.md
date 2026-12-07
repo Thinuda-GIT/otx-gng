@@ -210,3 +210,39 @@ Format: date · decision · why · alternatives considered.
 - **Read-only databases:** Amazon's and itch's SQLite files are opened with `SQLITE_OPEN_READ_ONLY`; a test checks the file's bytes are unchanged afterwards. The bundled SQLite is the one `otx-sessions` already ships.
 - **Game art:** local launcher caches only (Steam's named files; the Xbox package logo), otherwise a gradient with the game's initials. Online art download is not offered in v0.3.0: it would send the user's game list to a third party, and the spec makes it optional. Revisit with a consent screen if users ask.
 - **Profiles 2.0:** "Clean RAM on launch" follows the RAM Cleaner's pressure rules by default. "Always" uses the gentle methods only and never purges the standby list while memory is healthy (that cache refills from disk). Boost policy "auto" is strict for kernel-level anti-cheats from `anticheat.json`. Fields whose engine lands in a later step are saved now and labelled "Applies from Step N", so nothing claims an effect it doesn't have yet. Import refuses unknown formats, drops values outside the schema (Realtime priority doesn't exist), and removes protected, anti-cheat, game and launcher programs from the close and calm lists, using the app's own Part 3 check.
+
+## 2026-12-07 — D-v3-19: Network 2.0 (Step 11)
+- **DB-IP Lite is downloaded on request, not bundled.** The two MMDB files are 8.0 + 9.3 MB compressed (DB-IP's
+  pages, December 2026), about 40 MB on disk, and change monthly; bundling would roughly double the installer and
+  ship stale data. Settings → Network names shows the size, downloads both through WinHTTP (Windows' TLS and proxy,
+  host and path allow-listed), validates format version, type, build date and the full tree (`Reader::verify`),
+  and never refreshes by itself: after ~35 days it shows "a newer month is probably out" and the user presses
+  Update. The ASN file's field names aren't documented by DB-IP, so the reader takes the common MMDB names and shows
+  nothing if they're absent (MANUAL_CHECKS N1). **Alternatives:** bundle (installer size, stale), reqwest + rustls
+  (new TLS stack and ~40 crates for one download), fetch from the webview (CSP change, large IPC payload).
+- **Download limits and DSCP priority are labelled Not available.** Download limits need a packet driver (rule
+  3.1.3). DSCP was never applied (the QoS policy wrote `DSCP Value = -1`), and Windows only honours policy DSCP on
+  some networks; per 3.6 the editor now says so instead of offering a setting that does nothing. The "Only while a
+  game runs" switch and the WinDivert redirection option were removed for the same reason.
+- **Traffic Shaper safeguards live in one function** (`otx_monitor::policy::shape_verdict`) used by the Core before
+  every Focus rule and "pause during play" block, and by the UI (`shape_vet`) to explain. Never: Windows networking
+  processes, anti-cheat, voice, streaming, system/security/peripheral/audio/accessibility tools, protected apps.
+  Suspended: the session's game, and launchers while a game runs. The user's keep-untouched list also wins. The Core
+  re-applies Focus rules when a session starts or ends, so a suspended rule comes back when the game closes.
+  Turning Focus mode off now clears only Focus rules (`shaper_apply` with none); "Restore normal internet" clears
+  everything, including a session's pause blocks.
+- **"Pause during play" is one list** (Network Analyzer → Background) used by every game whose profile has "Pause
+  internet for chosen apps" on (the old Network profile selector). Blocks are `Session` scope, named
+  `OTX.GNG: pause …`; journal undo refuses any firewall rule name outside the OTX.GNG group.
+- **Delivery Optimization uses the documented policy values** (D-v3-13: the Settings app's own storage isn't
+  documented); the Background tab warns about "Some settings are managed by your organization".
+- **Wi-Fi game mode** saves both values per connected interface in the journal (`WlanSetting`) before changing
+  them and keeps the WLAN client handle open for the session, because Microsoft documents both settings as
+  per-client votes that only apply while connected and reset on disconnect. Restore writes the saved value and
+  closes the handle; a disconnected interface counts as restored. Whether the values survive the handle closing
+  or a reboot isn't documented: MANUAL_CHECKS N2 records it. Jitter with and without it is for Benchmark Lab
+  (Step 12).
+- **Relay estimate** uses the direct ping (last traceroute hop, else live ping) and the ping to the chosen relay;
+  relays can't report their own ping to a game server until Step 15, so the estimate says "Maybe: only if the relay
+  reaches the server in under N ms" or "No" when the relay alone is slower. Routing stays Not available.
+

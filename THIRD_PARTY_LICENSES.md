@@ -43,6 +43,9 @@ licenses on every build from Phase 10 on (`license-checker` for npm, `cargo-deny
 | @tauri-apps/plugin-autostart (npm) | 2.7.0 | MIT OR Apache-2.0 | Autostart from the UI |
 | ferrisetw | 1.2.0 | MIT OR Apache-2.0 | ETW consumer (per-app traffic, frame capture) |
 | hmac, sha2 | 0.12 / 0.10 | MIT OR Apache-2.0 | Relay packet authentication |
+| rusqlite (bundled SQLite) | 0.37.0 | MIT (SQLite: public domain) | Read-only launcher databases (Amazon Games, itch.io; Step 10) |
+| maxminddb | 0.33.0 | ISC | Reads the DB-IP Lite MMDB files (Step 11) |
+| flate2 | 1.1.11 | MIT OR Apache-2.0 | Unpacks the downloaded `.mmdb.gz` files (Step 11) |
 | tempfile (tests only) | 3.27 | MIT OR Apache-2.0 | Test fixtures |
 
 **Full transitive tree (466 crates, checked with `cargo metadata` on 2026-11-16):** every crate is
@@ -66,8 +69,7 @@ file-level copyleft and explicitly GPL-compatible. No crate is unlicensed.
 
 | Component | License | Phase | Note |
 |---|---|---|---|
-| DB-IP Lite (country/ASN) | CC BY 4.0 (attribution required) | later | Offline IP database (not bundled yet) |
-| WinDivert (optional) | LGPL-3.0 (chosen option of LGPLv3/GPLv2 dual license) | 6 | Inbound limiter, off by default |
+| DB-IP Lite (country/ASN) | CC BY 4.0 (attribution "IP Geolocation by DB-IP", link to https://db-ip.com) | v0.3 Step 11 | Not bundled: downloaded on request from Settings (D-v3-19) |
 | wireguard-nt (optional) | Prebuilt signed binaries, redistributable (verify terms) | 9 | Relay tunnel |
 | LibreHardwareMonitor (optional) | MPL-2.0 | 10 | Sensors, off by default |
 

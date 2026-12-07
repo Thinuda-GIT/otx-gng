@@ -278,6 +278,57 @@ export interface QualityResult {
   loadedDownMs: number;
   loadedUpMs: number;
   dataUsedMB: number;
+  /** Throughput measured during the load parts (Mbps), if they ran. */
+  downMbps?: number;
+  upMbps?: number;
+  /** Other apps that uploaded the most during the upload part (Bufferbloat Wizard). */
+  uploaders?: TrafficApp[];
+}
+
+export interface GeoStatus {
+  installed: boolean;
+  builtUnix: number | null;
+  sizeBytes: number;
+  stale: boolean;
+  downloadMb: number;
+  attribution: string;
+  attributionUrl: string;
+}
+
+export interface GeoInfo {
+  country: string | null;
+  network: string | null;
+  private: boolean;
+}
+
+export interface ShapeCheck {
+  kind: "allowed" | "never" | "suspended";
+  why: string | null;
+}
+
+export interface WifiNeighbour {
+  ssid: string;
+  band: "2.4" | "5" | "6";
+  channel: number;
+  rssiDbm: number;
+}
+
+/** Wi-Fi Doctor (WLAN API, read-only). */
+export interface WifiReport {
+  adapter: boolean;
+  connected: boolean;
+  ssid: string | null;
+  band: "2.4" | "5" | "6" | null;
+  channel: number | null;
+  rssiDbm: number | null;
+  qualityPct: number | null;
+  rxMbps: number | null;
+  txMbps: number | null;
+  phy: string | null;
+  sameChannel: WifiNeighbour[];
+  nearby: number;
+  advice: string[];
+  note: string | null;
 }
 
 export interface Hop {
@@ -360,6 +411,8 @@ export interface Backend {
   getGameArt(id: string): Promise<string | null>;
   /** Part 3 check for imported profiles: why each app can't be closed or calmed (null = fine). */
   vetApps(exes: string[]): Promise<(string | null)[]>;
+  /** Traffic Shaper safeguards (the Core checks again before every rule). */
+  shapeVet(exes: string[], game: string | null): Promise<ShapeCheck[]>;
 
   getChanges(): Promise<ChangeRecord[]>;
   revertChange(id: string): Promise<void>;
@@ -379,7 +432,15 @@ export interface Backend {
   getAdapters(): Promise<Adapter[]>;
   /** Prefer one connection (Multi Internet), or null to return to automatic. */
   preferAdapter(id: string | null): Promise<ActionResult>;
-  runQualityTest(target: string, onProgress: (pct: number) => void): Promise<QualityResult>;
+  runQualityTest(
+    target: string,
+    onProgress: (pct: number) => void,
+  ): Promise<QualityResult>;
+  getWifi(): Promise<WifiReport>;
+  /** Network names (DB-IP Lite): downloaded only on request, looked up locally. */
+  getGeoStatus(): Promise<GeoStatus>;
+  downloadGeo(): Promise<GeoStatus>;
+  removeGeo(): Promise<GeoStatus>;
   traceroute(target: string): Promise<Hop[]>;
   getTuneFindings(): Promise<TuneFinding[]>;
   getCommunity(): Promise<CommunityEntry[]>;

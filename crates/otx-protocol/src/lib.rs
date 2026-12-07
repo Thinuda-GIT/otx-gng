@@ -300,6 +300,14 @@ pub struct SessionProfile {
     /// The user's "keep untouched" list (exe names): never calmed, trimmed or ended.
     #[serde(default)]
     pub keep: Vec<String>,
+    /// Wi-Fi game mode (Experimental): background scanning off, media streaming mode on, for the
+    /// session only (`WlanSetInterface`; Step 11.4).
+    #[serde(default)]
+    pub wifi_game_mode: bool,
+    /// "Pause during play": apps whose internet is blocked for the session (temporary firewall
+    /// rules). Never the game, its launcher, voice, streaming or anti-cheat (Step 11.5).
+    #[serde(default)]
+    pub pause_network: Vec<String>,
 }
 
 #[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq, TS)]

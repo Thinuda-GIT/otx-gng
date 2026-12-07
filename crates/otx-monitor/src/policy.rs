@@ -201,9 +201,98 @@ pub fn is_hog(category: ProcessCategory, cpu: f32, memory_mb: f32, io_kbs: f32) 
     !matches!(category, ProcessCategory::Game | ProcessCategory::System) && (cpu >= 5.0 || memory_mb >= 1500.0 || io_kbs >= 5000.0)
 }
 
+/// Whether the Traffic Shaper (block or limit) or "pause during play" may touch an app
+/// (MASTER_PROMPT Step 11.7). The Core checks this before every rule; the UI shows the reason.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ShapeVerdict {
+    Allowed,
+    /// Never shaped: Windows, security, anti-cheat, voice, streaming and similar essentials.
+    Never(&'static str),
+    /// Allowed in general, but left alone right now (the running game, or launchers while it runs).
+    Suspended(&'static str),
+}
+
+/// Windows hosts and core processes that carry networking for everything else.
+const NEVER_SHAPE: &[&str] = &[
+    "svchost.exe",
+    "system",
+    "lsass.exe",
+    "services.exe",
+    "wininit.exe",
+    "dnscache",
+    "otx-gng.exe",
+    "otx.gng.exe",
+];
+
+/// `exe` is a bare program name; `running_game` is the game the session is boosting, if any.
+pub fn shape_verdict(exe: &str, running_game: Option<&str>) -> ShapeVerdict {
+    let e = exe.to_ascii_lowercase();
+    if NEVER_SHAPE.contains(&e.as_str()) {
+        return ShapeVerdict::Never("Windows needs it for networking");
+    }
+    if !e.ends_with(".exe") || e.contains(['\\', '/', ':', '"']) || e.len() >= 128 {
+        return ShapeVerdict::Never("not a program name");
+    }
+    if is_anticheat(&e) {
+        return ShapeVerdict::Never("anti-cheat: blocking it can get you kicked or flagged");
+    }
+    let category = lookup(&e).map(|k| k.category.as_str());
+    match category {
+        Some("voice") => return ShapeVerdict::Never("voice chat is kept working during play"),
+        Some("streaming") => return ShapeVerdict::Never("streaming and recording apps are kept working"),
+        Some("system" | "security" | "accessibility" | "audio" | "peripheral" | "anticheat") => {
+            return ShapeVerdict::Never("essential to Windows, security or your devices")
+        }
+        _ => {}
+    }
+    if is_protected(&e) {
+        return ShapeVerdict::Never("protected: OTX.GNG never touches it");
+    }
+    if let Some(g) = running_game {
+        if g.eq_ignore_ascii_case(&e) {
+            return ShapeVerdict::Suspended("it's the game you're playing; the rule applies again when it closes");
+        }
+        if category == Some("launcher") {
+            return ShapeVerdict::Suspended("launchers keep their connection while a game runs");
+        }
+    }
+    ShapeVerdict::Allowed
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn shaping_safeguards() {
+        use ShapeVerdict::*;
+        for e in [
+            "svchost.exe",
+            "lsass.exe",
+            "vgc.exe",
+            "EasyAntiCheat.exe",
+            "BEService.exe",
+            "otx-core.exe",
+            "System",
+            "Discord.exe",
+            "obs64.exe",
+        ] {
+            assert!(matches!(shape_verdict(e, None), Never(_)), "{e}");
+        }
+        for e in [r"C:\x\a.exe", "a\"b.exe", "noext"] {
+            assert_eq!(shape_verdict(e, None), Never("not a program name"), "{e}");
+        }
+        for e in ["OneDrive.exe", "steam.exe", "chrome.exe", "cs2.exe"] {
+            assert_eq!(shape_verdict(e, None), Allowed, "{e}");
+        }
+        // While CS2 runs: the game itself and launchers are suspended; other apps still allowed.
+        assert!(matches!(shape_verdict("CS2.exe", Some("cs2.exe")), Suspended(_)));
+        assert!(matches!(shape_verdict("steam.exe", Some("cs2.exe")), Suspended(_)));
+        assert_eq!(shape_verdict("valorant.exe", Some("cs2.exe")), Allowed);
+        assert_eq!(shape_verdict("OneDrive.exe", Some("cs2.exe")), Allowed);
+        // A protected program stays Never even if it was reported as "the game".
+        assert!(matches!(shape_verdict("vgc.exe", Some("vgc.exe")), Never(_)));
+    }
 
     #[test]
     fn knowledge_file_parses_and_is_consistent() {

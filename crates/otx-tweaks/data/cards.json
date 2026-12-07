@@ -1302,23 +1302,24 @@
       "Windows 10 22H2 or Windows 11"
     ],
     "appliedFrom": "gameSession",
-    "status": "notAvailable",
-    "statusReason": "Not available yet: arrives with Network 2.0 (Wi-Fi Doctor).",
+    "status": "experimental",
+    "statusReason": "Set up per game in Library → the game → Profile → Network. Applied while a game session runs and put back afterwards.",
     "inHighPerformance": false,
     "scope": "session",
     "restart": "none",
     "id": "wifi-game-mode",
     "name": "Wi-Fi game mode",
-    "description": "Reduces background Wi-Fi scanning while a game runs.",
+    "description": "Asks Windows to pause background Wi-Fi scans and use media streaming mode while a game runs.",
     "category": "network",
     "icon": "Wifi",
     "problem": "Background Wi-Fi scans can cause ping spikes every minute or so.",
     "mechanism": {
-      "summary": "Would pause background Wi-Fi scanning for the session (WLAN API) and restore it afterwards.",
+      "summary": "Saves the current values, then sets them for the session with WlanSetInterface and restores them afterwards (also after a crash).",
       "changes": [
-        "Wi-Fi background scan: on → paused during the session"
+        "wlan_intf_opcode_background_scan_enabled: on → off during the session",
+        "wlan_intf_opcode_media_streaming_mode: off → on during the session"
       ],
-      "docsUrl": "https://learn.microsoft.com/en-us/windows/win32/nativewifi/portal"
+      "docsUrl": "https://learn.microsoft.com/en-us/windows/win32/api/wlanapi/nf-wlanapi-wlansetinterface"
     },
     "helpsWhen": [
       "Regular ping spikes on Wi-Fi"

@@ -13,6 +13,7 @@ import { CoreBadge } from "../shell/CoreBadge";
 import { backend } from "../backend";
 import type { CoreConnection, CoreMetrics, SystemSnapshot } from "../backend/types";
 import { isTauri } from "../lib/tauri";
+import { DbIpCredit, NetworkNames } from "./settings/NetworkNames";
 
 /** Builds "Shift+Ctrl+Q"-style strings. Requires at least one modifier so plain typing is never stolen. */
 export function shortcutFromEvent(e: Pick<KeyboardEvent, "key" | "ctrlKey" | "shiftKey" | "altKey" | "metaKey">): string | null {
@@ -155,7 +156,6 @@ export function Settings() {
                   { value: "auto", label: "Automatic" },
                   { value: "firewall-qos", label: "Firewall + QoS only (no driver)" },
                   { value: "wireguard", label: "WireGuard tunnel (Tier 2)" },
-                  { value: "windivert", label: "Packet redirect (optional driver)" },
                 ]}
               />
             </Row>
@@ -230,7 +230,7 @@ export function Settings() {
               <p className="text-t2">Detecting…</p>
             )}
             <p className="mt-3 text-[13px] text-t2">
-              OTX.GNG never injects into, reads or writes game memory. Optional driver modules (inbound limiter, sensors, relay tunnel) are switched off while a game with a kernel anti-cheat runs. No tool can guarantee how an anti-cheat will behave.
+              OTX.GNG never injects into, reads or writes game memory, and it installs no drivers. No tool can guarantee how an anti-cheat will behave.
             </p>
           </Panel>
 
@@ -239,6 +239,8 @@ export function Settings() {
             <Divider />
             <ToggleRow label={t("settings.crash")} hint={t("settings.crashHint")} checked={s.crashReports} onChange={(v) => s.set("crashReports", v)} />
           </Panel>
+
+          <NetworkNames />
 
           <Panel title={t("settings.backups")}>
             <div className="flex flex-wrap gap-2">
@@ -276,6 +278,9 @@ export function Settings() {
               </div>
             </div>
             <p className="mt-3 text-[13px] text-t2">Open-source licenses for every bundled component are listed in THIRD_PARTY_LICENSES.md.</p>
+            <p className="mt-2 text-[13px] text-t2">
+              Network names, when downloaded: <DbIpCredit />, licensed under CC BY 4.0.
+            </p>
           </Panel>
 
           {!isTauri() && <Panel title={t("settings.dev")}>

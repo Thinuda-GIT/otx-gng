@@ -118,7 +118,7 @@
     "shortcut": "Shortcut to restart all connections",
     "shortcutHint": "Click, then press the new key combination. Esc cancels.",
     "redirection": "Redirection method",
-    "redirectionHint": "How game traffic is steered to a relay. Automatic picks the safest method for each game.",
+    "redirectionHint": "How game traffic would be steered to a relay. Routing through a relay is Not available in this version, so this setting has no effect yet.",
     "winNet": "Windows network settings",
     "winNetHint": "Resets the TCP/IP stack, Winsock and the DNS cache. Your adapters reconnect.",
     "resetNet": "Reset network settings",

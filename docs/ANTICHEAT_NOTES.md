@@ -10,8 +10,8 @@ This page lists exactly what OTX.GNG does and does not do, so you (and anti-chea
   edits the game's own user config file only after showing you a diff and making a backup; it is
   not enabled in this version.
 - Draw overlays inside games.
-- Load kernel drivers. This version ships none (the optional WinDivert limiter and sensor drivers
-  are not included).
+- Load kernel drivers, its own or anyone else's. Download limits and relay routing, which would
+  need one, are Not available.
 - Touch anti-cheat processes or services (Vanguard, Easy Anti-Cheat, BattlEye, FACEIT, ESEA,
   PunkBuster, nProtect, XIGNCODE). They are on the protected list in the Core, which refuses any
   action on them.

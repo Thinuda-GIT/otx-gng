@@ -33,7 +33,7 @@ OTX.GNG never promises FPS gains. Each tweak explains what it changes and how to
 | [Power mode: Best performance](#power-mode-best) | Power | Safe | Documented | Works | None |
 | [Pause selected services during play](#services-pause) | System | Moderate | Community-reported | Works | None |
 | [Close chosen apps during play](#close-on-boost) | System | Moderate | Community-reported | Works | None |
-| [Wi-Fi game mode](#wifi-game-mode) | Network | Safe | Experimental | Not available | None |
+| [Wi-Fi game mode](#wifi-game-mode) | Network | Safe | Experimental | Experimental | None |
 | [MSI mode for the graphics card](#msi-mode) | System | Advanced | Experimental | Held back | Reboot |
 | [HPET and dynamic tick boot settings](#hpet-dynamic-tick) | System | Advanced | Experimental | Held back | Reboot |
 | [Turn off multiplane overlay (MPO)](#mpo-off) | System | Moderate | Experimental | Held back | Reboot |
@@ -479,11 +479,12 @@ Boost asks the apps you chose to close when a game starts, and can start them ag
 
 ## Wi-Fi game mode <a id="wifi-game-mode"></a>
 
-Reduces background Wi-Fi scanning while a game runs.
+Asks Windows to pause background Wi-Fi scans and use media streaming mode while a game runs.
 
 - **Problem it solves:** Background Wi-Fi scans can cause ping spikes every minute or so.
-- **Mechanism:** Would pause background Wi-Fi scanning for the session (WLAN API) and restore it afterwards. ([documentation](https://learn.microsoft.com/en-us/windows/win32/nativewifi/portal))
-  - `Wi-Fi background scan: on → paused during the session`
+- **Mechanism:** Saves the current values, then sets them for the session with WlanSetInterface and restores them afterwards (also after a crash). ([documentation](https://learn.microsoft.com/en-us/windows/win32/api/wlanapi/nf-wlanapi-wlansetinterface))
+  - `wlan_intf_opcode_background_scan_enabled: on → off during the session`
+  - `wlan_intf_opcode_media_streaming_mode: off → on during the session`
 - **Helps when:** Regular ping spikes on Wi-Fi
 - **Does not help when:** Wired connections
 - **Risk:** Safe — side effects: Wi-Fi doesn't look for better networks during the session
@@ -491,7 +492,7 @@ Reduces background Wi-Fi scanning while a game runs.
 - **Success metric:** Network — Ping spikes on Wi-Fi. Test plan: Network Analyzer 10-minute test, off vs on.
 - **Scope:** Session · **Restart:** None · **Applied from:** Game session
 - **Preconditions:** Windows 10 22H2 or Windows 11
-- **Status:** Not available — Not available yet: arrives with Network 2.0 (Wi-Fi Doctor).
+- **Status:** Experimental — Set up per game in Library → the game → Profile → Network. Applied while a game session runs and put back afterwards.
 
 ## MSI mode for the graphics card <a id="msi-mode"></a>
 

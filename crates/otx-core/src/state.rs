@@ -28,6 +28,8 @@ pub struct CoreState {
     pub platform: std::sync::Arc<dyn crate::platform::Platform>,
     /// The user's "keep untouched" list (lower-case exe names, 3.3).
     pub keep: Mutex<Vec<String>>,
+    /// Focus mode rules as last applied (re-applied when a game starts or ends).
+    pub shaper_rules: Mutex<Vec<otx_protocol::ShaperRuleSpec>>,
 }
 
 const SYSINFO_TTL: Duration = Duration::from_secs(30);
@@ -61,6 +63,7 @@ impl CoreState {
             session: Mutex::new(None),
             platform: std::sync::Arc::new(crate::platform::Windows),
             keep,
+            shaper_rules: Mutex::new(Vec::new()),
         }
     }
 

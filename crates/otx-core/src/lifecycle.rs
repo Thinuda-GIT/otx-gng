@@ -130,6 +130,7 @@ mod tests {
             *st.session.lock().unwrap() = Some(crate::session::Active {
                 entries: vec!["s1".into()],
                 generation: 1,
+                game_exe: None,
             });
         }
         (st, dir)
@@ -183,7 +184,11 @@ mod tests {
                     targets: vec![(proc(10), 5), (proc(20), 5)],
                 },
             ));
-            entries.push(("rule", ChangeScope::Persistent, RevertOp::FirewallRule { name: "OTX x".into() }));
+            entries.push((
+                "rule",
+                ChangeScope::Persistent,
+                RevertOp::FirewallRule { name: "OTX.GNG: x".into() },
+            ));
             let (st, _d) = state_with(entries, true);
             assert_eq!(handle_with(&st, ev, &|t| t.pid == 20), 1, "{ev:?}");
             assert_eq!(ids(&st), vec!["s1", "p1", "s2", "r1", "u1", "running", "mem", "rule"], "{ev:?}");

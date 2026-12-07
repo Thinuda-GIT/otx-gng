@@ -17,7 +17,20 @@ import type { BoostStep, BoostSummary, Game, GameProfile } from "./types";
 import { closeListFor, endSession, startSession, stepsFrom, tintFor } from "./gameMode";
 import { closeStep, type Closed } from "../lib/background";
 import { useProfiles } from "../store/profiles";
-import type { Adapter, CommunityEntry, Connection, Hop, QualityResult, ShaperRule, TrafficApp, TuneFinding } from "./types";
+import type {
+  Adapter,
+  CommunityEntry,
+  Connection,
+  Hop,
+  QualityResult,
+  ShapeCheck,
+  ShaperRule,
+  TrafficApp,
+  TuneFinding,
+  WifiReport,
+  GeoInfo,
+  GeoStatus,
+} from "./types";
 import type { MatchRecord, MatchSummary } from "./types";
 import type { CheckupReport } from "./generated/CheckupReport";
 import type { RepairId } from "./generated/RepairId";
@@ -349,9 +362,32 @@ export class TauriBackend extends MockBackend {
   }
 
   override async getConnections(): Promise<Connection[]> {
-    const rows = await invoke<{ app: string; pid: number; protocol: "TCP" | "UDP"; local: string; remote: string; state: string }[]>("net_connections");
-    // Country/network names need the offline DB-IP database, which is not bundled yet.
-    return rows.map((r, i) => ({ id: `c${i}`, app: r.app, protocol: r.protocol, local: r.local, remote: r.remote, state: r.state, rdns: "", country: "-", asn: "-" }));
+    const rows =
+      await invoke<
+        {
+          app: string;
+          pid: number;
+          protocol: "TCP" | "UDP";
+          local: string;
+          remote: string;
+          state: string;
+        }[]
+      >("net_connections");
+    // Country/network names: the local DB-IP files, if the user downloaded them (Settings).
+    const names = await this.names(
+      rows.map((r) => r.remote.replace(/:\d+$/, "")),
+    );
+    return rows.map((r, i) => ({
+      id: `c${i}`,
+      app: r.app,
+      protocol: r.protocol,
+      local: r.local,
+      remote: r.remote,
+      state: r.state,
+      rdns: "",
+      country: names[i]?.country ?? "-",
+      asn: names[i]?.asn ?? "-",
+    }));
   }
 
   override async getRules(): Promise<ShaperRule[]> {
@@ -371,10 +407,22 @@ export class TauriBackend extends MockBackend {
 
   override async setFocusMode(on: boolean): Promise<void> {
     if (on) {
-      const r = await invoke<ActionResult>("shaper_apply", { rules: enforced(useShaper.getState().rules), dryRun: useSettings.getState().dryRun });
+      // Rules for apps that are never shaped are left out here (the Core would refuse the set);
+      // the Traffic Shaper page shows why. The game and its launchers are suspended by the Core.
+      const want = enforced(useShaper.getState().rules);
+      const checks = await this.shapeVet(
+        want.map((r) => r.exe),
+        null,
+      ).catch(() => want.map(() => ({ kind: "allowed" as const, why: null })));
+      const rules = want.filter((_, i) => checks[i]?.kind !== "never");
+      const r = await invoke<ActionResult>("shaper_apply", {
+        rules,
+        dryRun: useSettings.getState().dryRun,
+      });
       useShaper.getState().setFocus(!r.dryRun);
     } else {
-      await invoke<ActionResult>("net_restore");
+      // Only Focus mode's own rules: a session's "pause during play" blocks stay until it ends.
+      await invoke<ActionResult>("shaper_apply", { rules: [], dryRun: false });
       useShaper.getState().setFocus(false);
     }
   }
@@ -415,12 +463,42 @@ export class TauriBackend extends MockBackend {
       const [r] = await Promise.all([this.probe(host, 8).catch(() => null), load().catch(() => null)]);
       return r?.stats.medianMs ?? Number.NaN;
     };
+    const timed = async (bytes: number, run: () => Promise<unknown>) => {
+      const t = performance.now();
+      await run();
+      return (bytes * 8) / 1e6 / ((performance.now() - t) / 1000);
+    };
+    let downMbps: number | undefined;
+    let upMbps: number | undefined;
     const down = await loaded(async () => {
-      const res = await fetch("https://speed.cloudflare.com/__down?bytes=25000000", { cache: "no-store" });
-      await res.arrayBuffer();
+      downMbps = await timed(25_000_000, async () => {
+        const res = await fetch(
+          "https://speed.cloudflare.com/__down?bytes=25000000",
+          { cache: "no-store" },
+        );
+        await res.arrayBuffer();
+      });
     });
     onProgress(70);
-    const up = await loaded(() => fetch("https://speed.cloudflare.com/__up", { method: "POST", body: new Uint8Array(10_000_000) }));
+    // While uploading, note which other apps upload too (they add to the queue).
+    let uploaders: TrafficApp[] = [];
+    const up = await loaded(async () => {
+      const sample = new Promise<void>((done) =>
+        setTimeout(() => {
+          void this.getTraffic()
+            .then((t) => (uploaders = t))
+            .catch(() => undefined)
+            .finally(done);
+        }, 1500),
+      );
+      upMbps = await timed(10_000_000, () =>
+        fetch("https://speed.cloudflare.com/__up", {
+          method: "POST",
+          body: new Uint8Array(10_000_000),
+        }),
+      );
+      await sample;
+    });
     onProgress(100);
     return {
       target: host,
@@ -432,14 +510,60 @@ export class TauriBackend extends MockBackend {
       loadedDownMs: down,
       loadedUpMs: up,
       dataUsedMB: 35,
+      downMbps: Number.isFinite(down) ? downMbps : undefined,
+      upMbps: Number.isFinite(up) ? upMbps : undefined,
+      uploaders,
     };
+  }
+
+  override async getGeoStatus(): Promise<GeoStatus> {
+    return invoke<GeoStatus>("geo_status");
+  }
+  override async downloadGeo(): Promise<GeoStatus> {
+    return invoke<GeoStatus>("geo_download");
+  }
+  override async removeGeo(): Promise<GeoStatus> {
+    return invoke<GeoStatus>("geo_remove");
+  }
+  /** Country and network names from the local DB-IP files ("-" when not downloaded). */
+  private async names(
+    ips: string[],
+  ): Promise<{ country: string; asn: string }[]> {
+    const info = await invoke<GeoInfo[]>("geo_lookup", { ips }).catch(() =>
+      ips.map(() => null),
+    );
+    return info.map((g) =>
+      g?.private
+        ? { country: "-", asn: "Private" }
+        : { country: g?.country ?? "-", asn: g?.network ?? "-" },
+    );
+  }
+
+  override async getWifi(): Promise<WifiReport> {
+    return invoke<WifiReport>("net_wifi");
   }
 
   override async traceroute(target: string): Promise<Hop[]> {
     const host = await this.resolveTarget(target);
-    const hops = await invoke<{ n: number; ip: string | null; avgMs: number | null; lossPct: number; segment: Hop["segment"] }[]>("net_traceroute", { target: host });
-    // Network names need the offline DB-IP database, which is not bundled yet.
-    return hops.map((h) => ({ n: h.n, host: h.ip ?? "*", ip: h.ip ?? "*", asn: "-", avgMs: h.avgMs ?? 0, lossPct: h.lossPct, segment: h.segment }));
+    const hops = await invoke<
+      {
+        n: number;
+        ip: string | null;
+        avgMs: number | null;
+        lossPct: number;
+        segment: Hop["segment"];
+      }[]
+    >("net_traceroute", { target: host });
+    const names = await this.names(hops.map((h) => h.ip ?? ""));
+    return hops.map((h, i) => ({
+      n: h.n,
+      host: h.ip ?? "*",
+      ip: h.ip ?? "*",
+      asn: h.ip ? (names[i]?.asn ?? "-") : "-",
+      avgMs: h.avgMs ?? 0,
+      lossPct: h.lossPct,
+      segment: h.segment,
+    }));
   }
 
   override async getAdapters(): Promise<Adapter[]> {
@@ -587,7 +711,17 @@ export class TauriBackend extends MockBackend {
     return invoke<(string | null)[]>("profile_vet", { exes });
   }
 
-  override async updateGameProfile(id: string, profile: GameProfile): Promise<void> {
+  override async shapeVet(
+    exes: string[],
+    game: string | null,
+  ): Promise<ShapeCheck[]> {
+    return invoke<ShapeCheck[]>("shape_vet", { exes, game });
+  }
+
+  override async updateGameProfile(
+    id: string,
+    profile: GameProfile,
+  ): Promise<void> {
     const before = useProfiles.getState().get(id);
     useProfiles.getState().put(id, profile);
     if (before.gpuPreference !== profile.gpuPreference || before.disableFullscreenOptimizations !== profile.disableFullscreenOptimizations) {

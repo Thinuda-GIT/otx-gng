@@ -99,7 +99,7 @@
   {"id": "power-mode-best", "scope": "user", "title": "Power mode: Best performance", "unsupported": "Part of Boost: applied while a game session runs and put back afterwards (Home → Boost).", "ops": []},
   {"id": "services-pause", "scope": "machine", "title": "Pause selected services during play", "unsupported": "Set up in PC Boost → Background apps & services. Off by default; only a curated list.", "ops": []},
   {"id": "close-on-boost", "scope": "user", "title": "Close chosen apps during play", "unsupported": "Set up per app in PC Boost → Background apps & services. Off by default.", "ops": []},
-  {"id": "wifi-game-mode", "scope": "user", "title": "Wi-Fi game mode", "unsupported": "Not available yet: arrives with Network 2.0 (Wi-Fi Doctor).", "ops": []},
+  {"id": "wifi-game-mode", "scope": "user", "title": "Wi-Fi game mode", "unsupported": "Set up per game in Library → the game → Profile → Network. Applied while a game session runs and put back afterwards.", "ops": []},
   {"id": "msi-mode", "scope": "machine", "requiresReboot": true, "title": "MSI mode for the graphics card", "unsupported": "Held back: device-level, needs a restart and can stop devices from working; it would need per-device proof first.", "ops": []},
   {"id": "hpet-dynamic-tick", "scope": "machine", "requiresReboot": true, "title": "HPET and dynamic tick boot settings", "unsupported": "Held back: often harmful. PC Checkup finds these settings and offers to restore Windows' defaults.", "ops": []},
   {"id": "mpo-off", "scope": "machine", "requiresReboot": true, "title": "Turn off multiplane overlay (MPO)", "unsupported": "Held back: a troubleshooting fix, not a boost, and its behaviour depends on the Windows version. It may come back as a verified PC Checkup fix.", "ops": []}

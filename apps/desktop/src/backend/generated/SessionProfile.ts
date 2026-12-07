@@ -30,4 +30,14 @@ pauseServices: Array<string>,
 /**
  * The user's "keep untouched" list (exe names): never calmed, trimmed or ended.
  */
-keep: Array<string>, };
+keep: Array<string>, 
+/**
+ * Wi-Fi game mode (Experimental): background scanning off, media streaming mode on, for the
+ * session only (`WlanSetInterface`; Step 11.4).
+ */
+wifiGameMode: boolean, 
+/**
+ * "Pause during play": apps whose internet is blocked for the session (temporary firewall
+ * rules). Never the game, its launcher, voice, streaming or anti-cheat (Step 11.5).
+ */
+pauseNetwork: Array<string>, };
