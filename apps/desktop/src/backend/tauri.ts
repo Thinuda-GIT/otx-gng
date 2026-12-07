@@ -5,8 +5,9 @@ import { invoke } from "@tauri-apps/api/core";
 import { MockBackend } from "./mock";
 import type { ActionResult, ChangeRecord, CoreConnection, CoreMetrics, Metrics, PriorityLevel, ProcessDetails, ProcessGroup, SystemMetrics, SystemSnapshot } from "./types";
 import type { ChangeEntry } from "./generated/ChangeEntry";
+import { presetPlan } from "../lib/presets";
 import { ramStatusFrom } from "../lib/ramPolicy";
-import type { DnsResult, DnsServer, RamCleanResult, RamMethod, RamStatus, Tweak, TweakApplyResult } from "./types";
+import type { DnsResult, DnsServer, RamCleanResult, RamMethod, RamStatus, Tweak, TweakApplyResult, TweakPreset } from "./types";
 import type { RamCleanReport } from "./generated/RamCleanReport";
 import type { TweakStatus } from "./generated/TweakStatus";
 import { MOCK_NOT_RECOMMENDED } from "./mockData";
@@ -210,18 +211,15 @@ export class TauriBackend extends MockBackend {
     }
   }
 
-  override async applyPreset(preset: "default" | "high", dryRun: boolean): Promise<TweakApplyResult> {
+  override async applyPreset(preset: Exclude<TweakPreset, "custom">, dryRun: boolean): Promise<TweakApplyResult> {
     const tweaks = await this.getTweaks();
     const changes: string[] = [];
     const errors: string[] = [];
-    for (const t of tweaks.filter((x) => x.supported)) {
-      // "Default" reverts only what OTX.GNG changed; it never guesses Windows defaults.
-      const want = preset === "high" ? t.inHighPerformance : false;
-      if (preset === "high" && (!want || t.enabled)) continue;
-      if (preset === "default" && !t.enabled) continue;
-      const r = await this.setTweak(t.id, want, dryRun);
+    // "Default" reverts only what OTX.GNG changed; it never guesses Windows defaults (lib/presets.ts).
+    for (const p of presetPlan(preset, tweaks)) {
+      const r = await this.setTweak(p.id, p.on, dryRun);
       if (r.ok) changes.push(...r.changes);
-      else if (preset === "high") errors.push(`${t.title}: ${r.error}`);
+      else if (p.on) errors.push(`${tweaks.find((t) => t.id === p.id)?.title ?? p.id}: ${r.error}`);
     }
     return { ok: errors.length === 0, dryRun, changes, error: errors.join("; ") || undefined };
   }

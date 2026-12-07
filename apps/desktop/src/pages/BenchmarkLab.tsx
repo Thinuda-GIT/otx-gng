@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { backend } from "../backend";
 import type { Game } from "../backend/types";
 import { PageHeader, Panel, Row } from "../components/ui";
+import { TWEAK_CARDS } from "../backend/cards";
 import { GlassBadge, GlassButton, GlassSelect, GlassSlider } from "../design-system";
 import { compare, summarizeFrametimes, type Comparison, type RunSummary } from "../lib/benchStats";
 import { downloadText } from "../lib/dom";
@@ -122,6 +123,7 @@ export function BenchmarkLab() {
   return (
     <div>
       <PageHeader title="Benchmark Lab" subtitle="Honest A/B tests: baseline against boosted, several runs each, with the spread shown. 'Within noise' is a valid answer." tier={0} />
+      <TweakTestNote />
       <div className="grid grid-cols-1 gap-5 xl:grid-cols-[1fr_1.4fr]">
         <Panel title="Setup">
           <Row label="Game" hint={real ? "The game that is running now is measured." : undefined}>
@@ -192,5 +194,21 @@ export function BenchmarkLab() {
         </Panel>
       </div>
     </div>
+  );
+}
+
+/** Opened from a Tweak Card's "Test this on my PC": shows that card's own test plan. */
+function TweakTestNote() {
+  const tab = useUi((s) => s.subTab.benchmark);
+  const setSubTab = useUi((s) => s.setSubTab);
+  const card = tab?.startsWith("ab:") ? TWEAK_CARDS.find((c) => c.id === tab.slice(3)) : undefined;
+  if (!card) return null;
+  return (
+    <Panel title={`Testing: ${card.name}`} className="mb-5" right={<GlassButton size="sm" kind="ghost" onClick={() => setSubTab("benchmark", "")}>Close</GlassButton>}>
+      <p className="text-t1">{card.successMetric.testPlan}</p>
+      <p className="mt-2 text-[13px] text-t2">
+        Do the runs below with the tweak off, then turn it on in PC Boost and repeat in the same scene. Use at least 4 runs per side: with 3 the difference can never be told apart from noise.
+      </p>
+    </Panel>
   );
 }

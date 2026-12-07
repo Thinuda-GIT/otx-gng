@@ -34,7 +34,11 @@ export function FirstRun({ open }: { open: boolean }) {
   const s = useSettings();
 
   const latest = useLive((l) => l.latest);
-  const finish = () => s.set("firstRunDone", true);
+  // PC Boost then offers the chosen preset once (Step 8.1); people upgrading never saw the choice.
+  const finish = () => {
+    s.set("presetOffered", false);
+    s.set("firstRunDone", true);
+  };
   const rec = system ? recommend(system.info) : null;
   const at = (name: StepName) => STEPS[step] === name;
   // Computed once when the step opens; a wizard does not need a live ring.

@@ -403,6 +403,14 @@ export interface TweakCardViewProps {
   personal?: { result: PersonalResult; detail?: string };
   onToggle: (on: boolean) => void;
   onTest?: () => void;
+  /** Leading icon. */
+  icon?: ReactNode;
+  /** Extra badges after the standard ones (Recommended, Experimental, warnings). */
+  badges?: ReactNode;
+  /** More Part 5 fields shown under the three lists when details are open. */
+  details?: ReactNode;
+  /** Toggle disabled (busy elsewhere, for example while a preset applies). */
+  disabled?: boolean;
 }
 
 export function TweakCard(p: TweakCardViewProps) {
@@ -411,7 +419,8 @@ export function TweakCard(p: TweakCardViewProps) {
   return (
     <Glass className={`p-4 ${p.heldBack ? "opacity-60" : ""}`} radius={18}>
       <div className="flex items-start justify-between gap-4">
-        <div className="min-w-0">
+        {p.icon && <div className="mt-0.5 shrink-0 text-t2">{p.icon}</div>}
+        <div className="min-w-0 flex-1">
           <h3 className="text-[15px] text-t1">{p.name}</h3>
           <p className="mt-0.5 text-[13px] text-t2">{p.description}</p>
           <div className="mt-2 flex flex-wrap gap-1.5">
@@ -419,14 +428,14 @@ export function TweakCard(p: TweakCardViewProps) {
             <EvidenceBadge evidence={p.evidence} />
             {p.personal && <PersonalEvidenceBadge result={p.personal.result} detail={p.personal.detail} />}
             {restartText && <GlassBadge tone="neutral">{restartText}</GlassBadge>}
+            {p.badges}
           </div>
+          {p.heldBack && <p className="mt-2 text-[12px] text-t2">{p.heldBack}</p>}
         </div>
         {p.heldBack ? (
-          <GlassBadge tone="neutral" title={p.heldBack}>
-            Held back — {p.heldBack}
-          </GlassBadge>
+          <GlassBadge tone="neutral">Held back</GlassBadge>
         ) : (
-          <TriToggle state={p.state} onChange={p.onToggle} label={p.name} />
+          <TriToggle state={p.state} onChange={p.onToggle} label={p.name} disabled={p.disabled} />
         )}
       </div>
       <div className="mt-3 flex gap-2">
@@ -444,6 +453,7 @@ export function TweakCard(p: TweakCardViewProps) {
           <CardList title="Helps when" items={p.helpsWhen} />
           <CardList title="Does not help when" items={p.doesNotHelpWhen} />
           <CardList title="Side effects" items={p.sideEffects} empty="None known" />
+          {p.details && <div className="md:col-span-3">{p.details}</div>}
         </div>
       )}
     </Glass>

@@ -90,7 +90,7 @@ export interface Tweak {
   conflictNote?: string;
 }
 
-export type TweakPreset = "default" | "high" | "custom";
+export type TweakPreset = "default" | "onlyWhatWorks" | "high" | "custom";
 
 export interface TweakApplyResult {
   ok: boolean;

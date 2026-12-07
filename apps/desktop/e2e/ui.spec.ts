@@ -302,3 +302,21 @@ test("ram cleaner: healthy memory asks first; dns honest label", async ({ page }
   await page.getByRole("tab", { name: "DNS Optimizer" }).click();
   await expect(page.getByText("Faster lookups when connections start. It does not change in-game ping.")).toBeVisible();
 });
+
+/** Step 8.1: Tweak Cards with Part 5 details; presets preview before they apply. */
+test("pc boost: tweak cards and Only what works preset", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await boot(page, "full");
+  await open(page, "PC Boost");
+  await page.getByRole("button", { name: "When it helps, side effects" }).first().click();
+  await expect(page.getByText("How to tell if it helps").first()).toBeVisible();
+  await expectAccessible(page, "tweak cards");
+  await page.screenshot({ path: "test-results/shots/boost-cards.png" });
+  await page.getByRole("radio", { name: /^Only what works/ }).click();
+  const dlg = page.getByRole("dialog", { name: "Apply “Only what works”?" });
+  await expect(dlg).toBeVisible();
+  await dlg.getByRole("button", { name: "Apply" }).click();
+  await expect(page.getByText("Only what works applied")).toBeVisible();
+  await page.getByRole("button", { name: "Test this on my PC" }).first().click();
+  await expect(page.getByText(/^Testing: /)).toBeVisible();
+});

@@ -3,6 +3,7 @@ import {
   ArrowDownWideNarrow,
   Cpu,
   Eraser,
+  ExternalLink,
   FileCog,
   Gamepad2,
   Gauge,
@@ -29,9 +30,11 @@ import {
 } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { backend } from "../backend";
+import { TWEAK_CARDS, type TweakCard as TweakCardData } from "../backend/cards";
+import { PRESET_VIEW, presetTargets, qualifiesOnlyWhatWorks } from "../lib/presets";
 import type { DnsResult, DnsServer, ProcessGroup, RamCleanResult, RamMethod, RamStatus, Tweak, TweakPreset } from "../backend/types";
 import { Divider, Empty, PageHeader, Panel, Row, Stat, ToggleRow } from "../components/ui";
-import { ConfirmDialog, Glass, GlassBadge, GlassButton, GlassGauge, GlassModal, GlassSegmented, GlassSlider, GlassToggle, GlassTooltip } from "../design-system";
+import { ConfirmDialog, Glass, GlassBadge, TweakCard, GlassButton, GlassGauge, GlassModal, GlassSegmented, GlassSlider, GlassToggle, GlassTooltip } from "../design-system";
 import { formatGB, isValidIPv4, timeAgo } from "../lib/format";
 import { LEVEL_VIEW, manualSmartMethods } from "../lib/ramPolicy";
 import { useSettings } from "../store/settings";
@@ -72,24 +75,21 @@ export function PcBoost() {
 
 /* ======================= System Tweaks ======================= */
 
-const RISK_TONE = { safe: "ok", moderate: "warn", advanced: "danger" } as const;
-const RISK_LABEL = { safe: "Safe", moderate: "Moderate", advanced: "Advanced" };
-const EVIDENCE_LABEL = { documented: "Documented", community: "Community-reported", experimental: "Experimental" };
-const EVIDENCE_HELP = {
-  documented: "Microsoft documents this setting and what it does.",
-  community: "Widely used and reported to help by the community, but not formally documented as a performance setting.",
-  experimental: "The effect is uncertain or depends on the game. Measure it in Benchmark Lab.",
-};
+const SCOPE_LABEL = { session: "Only while a game session runs", persistent: "Stays until you undo it", repair: "Repair (kept)", user_choice: "Your choice (kept)" } as const;
 
 function SystemTweaks() {
   const [tweaks, setTweaks] = useState<Tweak[]>([]);
   const [busy, setBusy] = useState<string | null>(null);
   const [preset, setPreset] = useState<TweakPreset>("custom");
+  const [ask, setAsk] = useState<{ preset: Exclude<TweakPreset, "custom">; changes: string[] } | null>(null);
   const [sheet, setSheet] = useState<Tweak | null>(null);
   const [preview, setPreview] = useState<{ title: string; changes: string[] } | null>(null);
   const dryRun = useSettings((s) => s.dryRun);
+  const preferred = useSettings((s) => s.preferredPreset);
+  const presetOffered = useSettings((s) => s.presetOffered);
   const setSetting = useSettings((s) => s.set);
   const toast = useUi((s) => s.toast);
+  const go = useUi((s) => s.go);
   const logActivity = useUi((s) => s.logActivity);
 
   const load = () => void backend.getTweaks().then(setTweaks);
@@ -113,43 +113,74 @@ function SystemTweaks() {
     load();
   };
 
-  const applyPreset = async (p: TweakPreset) => {
-    setPreset(p);
-    if (p === "custom") return;
-    setBusy("preset");
-    const r = await backend.applyPreset(p, dryRun);
-    setBusy(null);
-    if (dryRun) {
-      setPreview({ title: `Dry run: ${p === "default" ? "Windows defaults" : "High performance"} preset`, changes: r.changes });
+  /** Every preset shows what it would change (a dry run) and asks first. */
+  const choosePreset = async (p: TweakPreset) => {
+    if (p === "custom") {
+      setPreset(p);
       return;
     }
-    toast({ tone: "ok", title: p === "default" ? "Windows defaults restored" : "High performance preset applied", body: `${r.changes.length} values changed. Each one is in the change log.` });
-    logActivity(`Preset applied: ${p}`);
+    setBusy("preset");
+    const r = await backend.applyPreset(p, true);
+    setBusy(null);
+    setAsk({ preset: p, changes: r.changes });
+  };
+
+  const applyPreset = async (p: Exclude<TweakPreset, "custom">) => {
+    setAsk(null);
+    setSetting("presetOffered", true);
+    if (dryRun) {
+      setPreview({ title: `Dry run: ${PRESET_VIEW[p].label} preset`, changes: (await backend.applyPreset(p, true)).changes });
+      return;
+    }
+    setBusy("preset");
+    const r = await backend.applyPreset(p, false);
+    setBusy(null);
+    setPreset(p);
+    if (!r.ok) toast({ tone: "warn", title: "Some tweaks didn't apply", body: r.error });
+    else toast({ tone: "ok", title: `${PRESET_VIEW[p].label} applied`, body: r.changes.length === 0 ? "Nothing needed to change." : `${r.changes.length} values changed. Each one is in the change log.` });
+    logActivity(`Preset applied: ${PRESET_VIEW[p].label}`);
     load();
   };
 
   const grouped = useMemo(() => {
     const order: Tweak["group"][] = ["game", "system", "input", "power", "network"];
     const names = { game: "Games", system: "System", input: "Input", power: "Power", network: "Network" };
-    return order.map((g) => ({ id: g, name: names[g], items: tweaks.filter((t) => t.group === g) })).filter((g) => g.items.length);
+    // Switchable tweaks first; held-back ones after them.
+    const sorted = [...tweaks].sort((a, b) => Number(b.supported) - Number(a.supported));
+    return order.map((g) => ({ id: g, name: names[g], items: sorted.filter((t) => t.group === g) })).filter((g) => g.items.length);
   }, [tweaks]);
+  const owwCount = useMemo(() => presetTargets("onlyWhatWorks", tweaks).size, [tweaks]);
 
   return (
     <div>
+      {!presetOffered && preferred !== "custom" && preferred !== "default" && (
+        <Glass className="mb-4 flex flex-wrap items-center gap-3 p-4" variant="clear" role="note">
+          <span className="flex-1 text-t1">
+            In the first-run wizard you chose <b>{PRESET_VIEW[preferred].label}</b>. Nothing has been applied yet.
+          </span>
+          <GlassButton size="sm" kind="primary" onClick={() => void choosePreset(preferred)} disabled={busy !== null}>
+            Review and apply
+          </GlassButton>
+          <GlassButton size="sm" kind="ghost" onClick={() => setSetting("presetOffered", true)}>
+            Not now
+          </GlassButton>
+        </Glass>
+      )}
       <Glass className="mb-5 flex flex-wrap items-center justify-between gap-4 p-4" variant="clear">
         <div className="flex flex-wrap items-center gap-3">
           <span className="font-medium text-t1">Preset</span>
           <GlassSegmented<TweakPreset>
             label="Tweak preset"
             value={preset}
-            onChange={(v) => void applyPreset(v)}
+            onChange={(v) => void choosePreset(v)}
             options={[
               { value: "default", label: "Default" },
+              { value: "onlyWhatWorks", label: `Only what works (${owwCount})` },
               { value: "high", label: "High performance" },
               { value: "custom", label: "Custom" },
             ]}
           />
-          <GlassTooltip text="Default restores Windows' own values. High performance applies a curated set of safe, explainable tweaks. Custom is whatever you choose below." />
+          <GlassTooltip text={`${PRESET_VIEW.default.label}: ${PRESET_VIEW.default.help} ${PRESET_VIEW.onlyWhatWorks.label} (recommended): ${PRESET_VIEW.onlyWhatWorks.help} ${PRESET_VIEW.high.label}: ${PRESET_VIEW.high.help} Custom is whatever you choose below.`} />
         </div>
         <label className="flex items-center gap-3">
           <span className="text-t1">Dry run</span>
@@ -159,49 +190,44 @@ function SystemTweaks() {
       </Glass>
 
       {grouped.map((g) => (
-        <section key={g.id} className="mb-6">
+        <section key={g.id} className="mb-6" aria-label={g.name}>
           <h2 className="otx-section-title mb-3">{g.name}</h2>
-          <div className="grid grid-cols-1 gap-4 lg:grid-cols-2 2xl:grid-cols-3">
+          <div className="grid grid-cols-1 gap-3 xl:grid-cols-2">
             {g.items.map((t) => {
               const Icon = ICONS[t.icon] ?? SlidersHorizontal;
+              const card = TWEAK_CARDS.find((c) => c.id === t.id);
               const warn = t.notRecommendedIf.some((r) => r.matches);
               return (
-                <Glass key={t.id} className={`flex flex-col p-5 ${t.supported ? "" : "opacity-70"}`}>
-                  <div className="flex items-start gap-3">
-                    <div className="glass glass--clear flex h-11 w-11 shrink-0 items-center justify-center" style={{ ["--radius" as string]: "14px" }}>
-                      <Icon size={20} className="text-t1" aria-hidden />
-                    </div>
-                    <div className="min-w-0 flex-1">
-                      <div className="flex flex-wrap items-center gap-1.5">
-                        <h3 className="font-body text-[15px] font-semibold tracking-normal text-t1">{t.title}</h3>
-                        {t.beta && <GlassBadge tone="beta">Beta</GlassBadge>}
-                        {t.inHighPerformance && <GlassBadge tone="recommended">Recommended</GlassBadge>}
-                      </div>
-                      <p className="mt-1 line-clamp-2 text-[13px] text-t2">{t.description}</p>
-                    </div>
-                    <GlassToggle
-                      label={t.title}
-                      checked={t.enabled}
-                      loading={busy === t.id || busy === "preset"}
-                      disabled={!t.supported}
-                      onChange={(v) => void toggle(t, v)}
-                    />
-                  </div>
-                  <div className="mt-4 flex flex-wrap items-center gap-1.5">
-                    <GlassBadge tone={RISK_TONE[t.risk]}>{RISK_LABEL[t.risk]}</GlassBadge>
-                    <GlassBadge tone={t.evidence === "documented" ? "info" : t.evidence === "community" ? "neutral" : "violet"} title={EVIDENCE_HELP[t.evidence]}>
-                      {EVIDENCE_LABEL[t.evidence]}
-                    </GlassBadge>
-                    {t.requiresReboot && <GlassBadge tone="warn">Reboot required</GlassBadge>}
-                    <span className="flex-1" />
-                    {(t.notRecommendedIf.length > 0 || !t.supported || t.conflictNote) && (
-                      <button type="button" onClick={() => setSheet(t)} className={`inline-flex items-center gap-1 text-[13px] underline-offset-2 hover:underline ${warn ? "text-warn" : "text-t2"}`}>
-                        {warn && <AlertTriangle size={13} aria-hidden />}
-                        {t.supported ? "Not recommended if…" : "Why unavailable?"}
-                      </button>
-                    )}
-                  </div>
-                </Glass>
+                <TweakCard
+                  key={t.id}
+                  icon={<Icon size={20} aria-hidden />}
+                  name={t.title}
+                  description={t.description}
+                  risk={t.risk}
+                  evidence={t.evidence}
+                  helpsWhen={card?.helpsWhen ?? []}
+                  doesNotHelpWhen={card?.doesNotHelpWhen ?? []}
+                  sideEffects={card?.sideEffects ?? []}
+                  restart={card?.restart ?? (t.requiresReboot ? "reboot" : "none")}
+                  heldBack={t.supported ? undefined : (t.unsupportedReason ?? "Not available on this PC")}
+                  state={busy === t.id ? "pending" : t.enabled ? "applied" : "off"}
+                  disabled={busy === "preset"}
+                  onToggle={(v) => void toggle(t, v)}
+                  onTest={card ? () => go("benchmark", `ab:${t.id}`) : undefined}
+                  badges={
+                    <>
+                      {t.beta && <GlassBadge tone="beta">Experimental</GlassBadge>}
+                      {qualifiesOnlyWhatWorks(t) && <GlassBadge tone="recommended">Only what works</GlassBadge>}
+                      {t.supported && (t.notRecommendedIf.length > 0 || t.conflictNote) && (
+                        <button type="button" onClick={() => setSheet(t)} className={`inline-flex items-center gap-1 text-[12px] underline-offset-2 hover:underline ${warn ? "text-warn" : "text-t2"}`}>
+                          {warn && <AlertTriangle size={12} aria-hidden />}
+                          {warn ? "Not recommended for this PC" : "Not recommended if…"}
+                        </button>
+                      )}
+                    </>
+                  }
+                  details={card && <CardDetails card={card} />}
+                />
               );
             })}
           </div>
@@ -212,10 +238,19 @@ function SystemTweaks() {
         Never included: turning off Defender, the firewall, UAC, Memory Integrity/VBS, Secure Boot, or Windows Update for good. Many games and anti-cheats need them.
       </p>
 
+      <ConfirmDialog
+        open={ask !== null}
+        title={ask ? `Apply “${PRESET_VIEW[ask.preset].label}”?` : ""}
+        intro={ask ? `${PRESET_VIEW[ask.preset].help}${ask.changes.length === 0 ? " Nothing needs to change on this PC." : ""}` : undefined}
+        changes={ask?.changes ?? []}
+        confirmLabel={dryRun ? "Run dry" : "Apply"}
+        onConfirm={() => ask && void applyPreset(ask.preset)}
+        onCancel={() => setAsk(null)}
+      />
+
       <GlassModal open={sheet !== null} onClose={() => setSheet(null)} title={sheet?.title ?? ""}>
         {sheet && (
           <div className="space-y-4">
-            {!sheet.supported && <p className="text-warn">{sheet.unsupportedReason}</p>}
             {sheet.notRecommendedIf.length > 0 && (
               <div>
                 <div className="mb-2 font-medium text-t1">Not recommended if… (checked against this PC)</div>
@@ -235,7 +270,6 @@ function SystemTweaks() {
                 <p>{sheet.conflictNote}</p>
               </div>
             )}
-            <p className="text-[13px]">Evidence: {EVIDENCE_LABEL[sheet.evidence]}. {EVIDENCE_HELP[sheet.evidence]}</p>
           </div>
         )}
       </GlassModal>
@@ -245,6 +279,57 @@ function SystemTweaks() {
         <p className="mt-4 text-[13px]">Nothing was changed. Turn off Dry run to apply.</p>
       </GlassModal>
     </div>
+  );
+}
+
+/** The Part 5 fields beyond the three lists: problem, mechanism, scope, how to measure, sources. */
+function CardDetails({ card }: { card: TweakCardData }) {
+  return (
+    <dl className="grid gap-3 border-t border-white/[0.06] pt-3 md:grid-cols-2">
+      <div>
+        <dt className="font-medium text-t1">The problem it addresses</dt>
+        <dd>{card.problem}</dd>
+      </div>
+      <div>
+        <dt className="font-medium text-t1">What it changes</dt>
+        <dd>
+          {card.mechanism.summary}
+          {card.mechanism.changes.length > 0 && (
+            <ul className="num mt-1 list-disc space-y-0.5 pl-4 text-[12px]">
+              {card.mechanism.changes.map((c) => (
+                <li key={c} className="break-all">
+                  {c}
+                </li>
+              ))}
+            </ul>
+          )}
+        </dd>
+      </div>
+      <div>
+        <dt className="font-medium text-t1">Scope</dt>
+        <dd>
+          {SCOPE_LABEL[card.scope]}
+          {card.preconditions.length > 0 && <> · Needs: {card.preconditions.join("; ")}</>}
+        </dd>
+      </div>
+      <div>
+        <dt className="font-medium text-t1">How to tell if it helps ({card.successMetric.measure})</dt>
+        <dd>{card.successMetric.testPlan}</dd>
+      </div>
+      {card.sources.length > 0 && (
+        <div className="md:col-span-2">
+          <dt className="font-medium text-t1">Sources</dt>
+          <dd className="flex flex-wrap gap-x-4 gap-y-1">
+            {card.sources.map((u) => (
+              <a key={u} href={u} target="_blank" rel="noreferrer noopener" className="inline-flex items-center gap-1 underline underline-offset-2 hover:text-t1">
+                {new URL(u).hostname.replace(/^www\./, "")}
+                <ExternalLink size={11} aria-hidden />
+              </a>
+            ))}
+          </dd>
+        </div>
+      )}
+    </dl>
   );
 }
 

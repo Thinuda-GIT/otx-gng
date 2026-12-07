@@ -17,9 +17,11 @@ import { installTruncationTitles } from "./lib/truncationTitles";
 import { DragStrip } from "./shell/TitleBar";
 import { TopBar } from "./shell/TopBar";
 import { Home } from "./pages/Home";
-import { FirstRun } from "./shell/FirstRun";
 import { useDesktopIntegration } from "./lib/useDesktopIntegration";
 import { tierFromGpus } from "./lib/glassQuality";
+
+/** Shown once: kept out of the entry bundle. */
+const FirstRun = lazy(() => import("./shell/FirstRun").then((m) => ({ default: m.FirstRun })));
 
 // Pages other than Home are split into their own chunks to keep startup light.
 const pages: Record<PageId, React.LazyExoticComponent<() => React.JSX.Element> | (() => React.JSX.Element)> = {
@@ -207,7 +209,11 @@ export default function App() {
         <TopBar left={sidebarW + 28} />
         <CommandPalette />
         <Toasts />
-        <FirstRun open={!splash && !s.firstRunDone} />
+        {!s.firstRunDone && (
+          <Suspense fallback={null}>
+            <FirstRun open={!splash} />
+          </Suspense>
+        )}
       </div>
     </MotionConfig>
   );

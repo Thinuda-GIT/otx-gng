@@ -46,6 +46,8 @@ export interface Settings {
   communityLists: boolean;
   /** Preset chosen in the first-run wizard; PC Boost offers it (MASTER_PROMPT 5.4). Nothing is applied by choosing. */
   preferredPreset: "onlyWhatWorks" | "default" | "high" | "custom";
+  /** The PC Boost prompt to apply the wizard's preset was answered (Step 8.1). */
+  presetOffered: boolean;
   // Updates
   updateChannel: "stable" | "beta";
   // Tweaks
@@ -98,6 +100,7 @@ export const DEFAULT_SETTINGS: Settings = {
   telemetry: false,
   communityLists: false,
   preferredPreset: "onlyWhatWorks",
+  presetOffered: true,
   crashReports: false,
   updateChannel: "stable",
   dryRun: false,

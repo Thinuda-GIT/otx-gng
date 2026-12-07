@@ -1,5 +1,6 @@
 /** MockBackend: realistic fake data so the whole UI can be reviewed before any system code exists.
  *  It never touches the real system. */
+import { presetPlan } from "../lib/presets";
 import { ramStatusFrom } from "../lib/ramPolicy";
 import type {
   Backend,
@@ -27,6 +28,7 @@ import type {
   TrafficApp,
   Tweak,
   TweakApplyResult,
+  TweakPreset,
 } from "./types";
 import { MOCK_SESSIONS } from "./mockSessions";
 import type { RepairId } from "./generated/RepairId";
@@ -250,16 +252,17 @@ export class MockBackend implements Backend {
     return { ok: true, dryRun, changes };
   }
 
-  async applyPreset(preset: "default" | "high", dryRun: boolean): Promise<TweakApplyResult> {
+  async applyPreset(preset: Exclude<TweakPreset, "custom">, dryRun: boolean): Promise<TweakApplyResult> {
     const changes: string[] = [];
-    for (const t of MOCK_TWEAKS) {
-      if (!t.supported) continue;
-      const want = preset === "default" ? WINDOWS_DEFAULT_ON.has(t.id) : t.inHighPerformance;
-      if ((this.tweakState.get(t.id) ?? false) !== want) {
-        const r = await this.setTweak(t.id, want, dryRun);
-        changes.push(...r.changes);
+    if (preset === "default") {
+      for (const t of MOCK_TWEAKS) {
+        if (!t.supported) continue;
+        const want = WINDOWS_DEFAULT_ON.has(t.id);
+        if ((this.tweakState.get(t.id) ?? false) !== want) changes.push(...(await this.setTweak(t.id, want, dryRun)).changes);
       }
+      return { ok: true, dryRun, changes };
     }
+    for (const p of presetPlan(preset, await this.getTweaks())) changes.push(...(await this.setTweak(p.id, p.on, dryRun)).changes);
     return { ok: true, dryRun, changes };
   }
 
