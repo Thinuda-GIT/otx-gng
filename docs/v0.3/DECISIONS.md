@@ -414,6 +414,32 @@ Format: date · decision · why · alternatives considered.
 - **Probe:** ICMP echo only, ≤ 10 per request, 1 request/s per token, relay-chosen payload, RFC 6890 special ranges
   refused. Linux uses an unprivileged ICMP datagram socket (no raw socket, no capabilities); Windows uses
   `IcmpSendEcho`. The Linux path is compiled on Windows too (it only fails at run time there), so it is type-checked
-  here, but it **runs only in the Docker image: Experimental until a Linux CI job or manual check exercises it**.
+  here; it runs in the Docker image and in the `relay-linux` CI job (its ignored loopback test runs there). It stays
+  **Experimental** until that job has passed on GitHub (it can't run on this PC).
 - **App:** relays need a client ID and token (as the relay's `clients.txt` already did); the Route Lab estimate uses
   the probe's median and says "unavailable" when the server ignores ICMP.
+
+## 2026-12-07 — D-v3-27: Step 15 review fixes
+- **Replay protection for control frames.** Requests carry a signed `time_us`; the relay drops anything more than 60 s
+  from its clock or not newer than the last accepted request for that token (silent, counted as `dropped_replay`). The
+  app sends strictly increasing times. Cost: a PC whose clock is more than a minute off gets no answer; the app's
+  "no reply" text says to check the clock. A nonce cache was the alternative; time + monotonic counter needs no memory.
+- **Signed replies.** Replies end with the same 16-byte HMAC tag, so a forged reply can't fake a ping or probe result.
+  The request nonce now comes from std's OS-seeded `RandomState` (it only has to tell our own requests apart).
+- **Reflection:** "rate limited" is sent at most once a second per token; replays and forged frames get nothing.
+- **Probes:** one in flight per token, 32 at once per relay (semaphore); `Status::Unavailable` when the relay can't open
+  a ping socket, so the app no longer blames the game server. A malformed result body is "badRequest", not "ok".
+- **Route Lab probes the traced target** (the resolved server the user analysed, "auto" resolved the same way), not
+  the last hop that answered; errors show a note instead of an unhandled rejection.
+- **Community lists:** relay and DNS addresses must be public (RFC 6890 table shared in wording with the relay);
+  names need a dot and a non-numeric top-level label, and `localhost`/`.local`/`.internal`/`.lan`/`.home`/`.arpa` are
+  refused; bidi and invisible characters refused in names; stricter contact; `version` ≥ 1; strict hex. A cached
+  download below the bundled version (the app was updated) is dropped quietly instead of warning about a rollback.
+  A bad signature is retried once after 5 s (GitHub's cache can serve list and signature from different commits) and
+  then explained as "maybe mid-update, or tampered". Cache files are written through a temp file and rename.
+- **Signing:** `.gitattributes` marks the list and signature `-text`; `sign-list sign` refuses CRLF files and warns
+  when the key isn't one of the built-in keys; keygen writes 0600 on Unix.
+- **Community Servers wording:** badges say "Signature OK" only for a downloaded, verified list, otherwise "Bundled
+  with the app" or "Added by you"; Test is disabled with a reason for relays without a client ID and token.
+- **Left as is (noted):** the rollback floor is a plain file a local user can delete (a local attacker can already
+  replace the app); 192.88.99.0/24 (deprecated 6to4 relay anycast) is not refused, it is public unicast space today.

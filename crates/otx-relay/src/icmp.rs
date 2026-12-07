@@ -14,6 +14,10 @@ use std::time::Duration;
 pub trait Icmp: Send + Sync {
     /// Round trip in ms, or None (no reply within `timeout`, or ICMP not available).
     fn echo(&self, target: Ipv4Addr, timeout: Duration) -> Option<f64>;
+    /// False when echoes can't be sent at all here (then "no reply" would blame the target).
+    fn available(&self) -> bool {
+        true
+    }
 }
 
 /// The operating system's ICMP.
@@ -32,6 +36,13 @@ impl Icmp for SystemIcmp {
     fn echo(&self, target: Ipv4Addr, timeout: Duration) -> Option<f64> {
         datagram_echo(target, timeout)
     }
+
+    /// Linux: a ping socket can be opened (`net.ipv4.ping_group_range` includes this group).
+    #[cfg(not(windows))]
+    fn available(&self) -> bool {
+        use socket2::{Domain, Protocol, Socket, Type};
+        Socket::new(Domain::IPV4, Type::DGRAM, Some(Protocol::ICMPV4)).is_ok()
+    }
 }
 
 static SEQ: std::sync::atomic::AtomicU16 = std::sync::atomic::AtomicU16::new(1);
@@ -45,8 +56,10 @@ pub fn datagram_echo(target: Ipv4Addr, timeout: Duration) -> Option<f64> {
     let sock: std::net::UdpSocket = s.into();
     sock.set_read_timeout(Some(timeout)).ok()?;
     let seq = SEQ.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-    // Echo request: type 8, code 0, checksum and identifier filled in by the kernel, our sequence,
-    // 8 bytes of zero payload.
+    // Echo request: type 8, code 0, our sequence, 8 bytes of zero payload. On a ping socket the
+    // kernel replaces the identifier with the socket's and recomputes the checksum; we fill the
+    // checksum in anyway so the packet is valid on its own. The kernel also only hands this socket
+    // replies to its own identifier, so source address plus sequence is enough to match.
     let mut pkt = [0u8; 16];
     pkt[0] = 8;
     pkt[6..8].copy_from_slice(&seq.to_be_bytes());

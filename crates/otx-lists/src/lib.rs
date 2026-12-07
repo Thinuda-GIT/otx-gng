@@ -114,7 +114,8 @@ pub fn keys_from(text: &str) -> Vec<[u8; 32]> {
 
 pub fn from_hex(s: &str) -> Option<Vec<u8>> {
     let s = s.trim();
-    if s.len() % 2 != 0 {
+    // from_str_radix would also take "+f": hex digits only.
+    if s.len() % 2 != 0 || !s.bytes().all(|b| b.is_ascii_hexdigit()) {
         return None;
     }
     (0..s.len())
@@ -156,8 +157,13 @@ pub fn parse(bytes: &[u8]) -> Result<List, Rejected> {
     Ok(list)
 }
 
+/// Invisible and direction-changing characters, which could make a name look like another.
+fn is_format(c: char) -> bool {
+    matches!(c, '\u{00AD}' | '\u{061C}' | '\u{180E}' | '\u{200B}'..='\u{200F}' | '\u{202A}'..='\u{202E}' | '\u{2060}'..='\u{2069}' | '\u{FEFF}')
+}
+
 fn text(field: &str, v: &str, max: usize) -> Result<(), String> {
-    if v.trim().is_empty() || v.chars().count() > max || v.chars().any(char::is_control) {
+    if v.trim().is_empty() || v.chars().count() > max || v.chars().any(|c| c.is_control() || is_format(c)) {
         return Err(format!("{field} must be 1-{max} printable characters"));
     }
     Ok(())
@@ -180,7 +186,25 @@ fn id(field: &str, v: &str) -> Result<(), String> {
     Ok(())
 }
 
-/// host:port with a DNS name or a public IPv4 address.
+/// A public unicast IPv4 address: none of the RFC 6890 special-purpose ranges. The same table as
+/// `otx_relay::control::refused_target` (the relay doesn't depend on this crate).
+pub fn is_public_v4(ip: Ipv4Addr) -> bool {
+    let o = ip.octets();
+    !(ip.is_unspecified()
+        || ip.is_loopback()
+        || ip.is_private()
+        || ip.is_link_local()
+        || ip.is_multicast()
+        || ip.is_broadcast()
+        || ip.is_documentation()
+        || o[0] == 0
+        || (o[0] == 100 && (o[1] & 0xC0) == 64)
+        || (o[0] == 192 && o[1] == 0 && o[2] == 0)
+        || (o[0] == 198 && (o[1] & 0xFE) == 18)
+        || o[0] >= 240)
+}
+
+/// host:port with a public DNS name or a public IPv4 address.
 fn address(field: &str, v: &str) -> Result<(), String> {
     let bad = || format!("{field} must be host:port");
     let (host, port) = v.rsplit_once(':').ok_or_else(bad)?;
@@ -195,10 +219,19 @@ fn address(field: &str, v: &str) -> Result<(), String> {
     if port == 0 || host.len() > 253 || !host.split('.').all(label_ok) {
         return Err(bad());
     }
+    let public = || format!("{field} must be a public address");
     if let Ok(ip) = host.parse::<Ipv4Addr>() {
-        if ip.is_private() || ip.is_loopback() || ip.is_link_local() || ip.is_unspecified() {
-            return Err(format!("{field} must be a public address"));
-        }
+        return if is_public_v4(ip) { Ok(()) } else { Err(public()) };
+    }
+    // A name, then: it needs a dot and a top-level label that isn't a number (Windows would read
+    // "127.1" or "0x7f000001" as an address), and no local-only names.
+    let h = host.to_ascii_lowercase();
+    let tld = h.rsplit('.').next().unwrap_or("");
+    if !h.contains('.') || tld.bytes().all(|b| b.is_ascii_digit()) || tld.starts_with("0x") {
+        return Err(public());
+    }
+    if ["localhost", "local", "internal", "lan", "home", "arpa"].contains(&tld) {
+        return Err(public());
     }
     Ok(())
 }
@@ -206,6 +239,9 @@ fn address(field: &str, v: &str) -> Result<(), String> {
 fn check(l: &List) -> Result<(), String> {
     if l.schema != SCHEMA {
         return Err(format!("schema {} is not supported (this app reads schema {SCHEMA})", l.schema));
+    }
+    if l.version == 0 {
+        return Err("version starts at 1".into());
     }
     if l.dns.len() + l.relays.len() > MAX_ENTRIES {
         return Err(format!("at most {MAX_ENTRIES} entries"));
@@ -220,7 +256,10 @@ fn check(l: &List) -> Result<(), String> {
             return Err("dns needs 1-4 IPv4 and at most 4 IPv6 addresses".into());
         }
         for a in &d.ipv4 {
-            a.parse::<Ipv4Addr>().map_err(|_| format!("dns.ipv4: {a} is not an IPv4 address"))?;
+            let ip = a.parse::<Ipv4Addr>().map_err(|_| format!("dns.ipv4: {a} is not an IPv4 address"))?;
+            if !is_public_v4(ip) {
+                return Err(format!("dns.ipv4: {a} is not a public address"));
+            }
         }
         for a in &d.ipv6 {
             a.parse::<Ipv6Addr>().map_err(|_| format!("dns.ipv6: {a} is not an IPv6 address"))?;
@@ -235,7 +274,13 @@ fn check(l: &List) -> Result<(), String> {
         text("relays.operator", &r.operator, 80)?;
         text("relays.region", &r.region, 40)?;
         address("relays.address", &r.address)?;
-        if !(r.contact.contains('@') && !r.contact.contains(char::is_whitespace)) {
+        if r.contact.len() > 120 || r.contact.chars().any(|c| c.is_whitespace() || c.is_control() || is_format(c)) {
+            return Err("relays.contact must be an https URL or an e-mail address (at most 120 characters)".into());
+        }
+        let email = r.contact.split_once('@').is_some_and(|(user, domain)| {
+            !user.is_empty() && domain.contains('.') && !domain.starts_with('.') && !domain.ends_with('.') && !domain.contains('@')
+        });
+        if !email {
             https("relays.contact", &r.contact).map_err(|_| "relays.contact must be an https URL or an e-mail address".to_string())?;
         }
         if !ids.insert(r.id.clone()) {
@@ -348,6 +393,47 @@ mod tests {
                 String::from_utf8_lossy(&bad)
             );
         }
+    }
+
+    #[test]
+    fn relay_and_dns_addresses_must_be_public() {
+        for bad in [
+            "127.1:51888",
+            "0x7f000001:51888",
+            "10.1:80",
+            "localhost:51888",
+            "relay.local:51888",
+            "100.64.0.1:51888",
+            "224.0.0.1:51888",
+            "240.0.0.1:51888",
+            "relay:51888",
+        ] {
+            assert!(address("a", bad).is_err(), "{bad} should be refused");
+        }
+        for good in ["relay.example.org:51888", "162.249.72.1:51888", "eu1.relay.net:1"] {
+            assert!(address("a", good).is_ok(), "{good}");
+        }
+        assert!(!is_public_v4("192.168.1.1".parse().unwrap()));
+        assert!(is_public_v4("9.9.9.9".parse().unwrap()));
+    }
+
+    #[test]
+    fn names_contacts_and_hex_are_strict() {
+        assert!(text("n", "Relay\u{202E}gnp.exe", 60).is_err(), "bidi override");
+        assert!(text("n", "Zero\u{200B}width", 60).is_err());
+        assert!(text("n", "Frankfurt 1", 60).is_ok());
+        assert_eq!(from_hex("+f"), None);
+        assert_eq!(from_hex("0f"), Some(vec![15]));
+    }
+
+    #[test]
+    fn a_newer_list_is_accepted_and_version_0_is_not() {
+        let b = list(7, NOW + 100);
+        let (sig, key, _) = signed(&b);
+        assert_eq!(verify(&b, &sig, &[key], NOW, 5).map(|l| l.version), Ok(7));
+        let z = list(0, NOW + 100);
+        let (sig, key, _) = signed(&z);
+        assert!(matches!(verify(&z, &sig, &[key], NOW, 0), Err(Rejected::Schema(_))));
     }
 
     #[test]

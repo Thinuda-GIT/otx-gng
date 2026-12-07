@@ -5,10 +5,17 @@ An OTX Relay forwards game traffic for players you give access to. It is a singl
 
 - every request is authenticated with the player's own client ID and token (HMAC-SHA256): game
   packets, the latency ping, the health/version check and the probe. Anything else gets no reply
-  at all, so the relay can't be used to reflect traffic at someone else;
+  at all. Control requests carry a signed timestamp: a copy recorded on the way and sent again (a
+  replay), or one more than a minute away from the relay's clock, is dropped silently. A player
+  over the limit gets at most one short "rate limited" reply a second. Replies are signed too, so
+  nobody can fake a relay's answer. Keep the relay's clock synchronised (NTP);
 - it only forwards to the game-server IP ranges you list in `allow.txt`;
 - each player is rate-limited (default 2000 packets/s and 2 MB/s; pings and health checks 10 a
-  second; probes 1 a second);
+  second; probes 1 a second and one at a time; at most 32 probes run at once on the relay);
+- the probe needs an unprivileged ICMP "ping socket" on Linux. Docker allows it by default; some
+  container runtimes (Podman, Kubernetes) don't (`sysctl net.ipv4.ping_group_range` shows `1 0`).
+  Then the relay answers probes with "unavailable" and the app says the estimate can't be made,
+  instead of blaming the game server;
 - packet contents are never logged or stored; only counters exist, in memory. The relay prints one
   line when it starts and nothing per player or per packet.
 

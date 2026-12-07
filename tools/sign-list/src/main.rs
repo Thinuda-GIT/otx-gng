@@ -28,6 +28,15 @@ fn inside_repo(p: &Path) -> bool {
     abs.ancestors().any(|a| a.join(".git").exists())
 }
 
+/// The signature covers the exact bytes. Git stores the list with LF endings (.gitattributes marks
+/// it -text so it is never converted), so a CRLF file would be signed as bytes nobody downloads.
+fn check_line_endings(bytes: &[u8]) -> Result<(), String> {
+    if bytes.contains(&b'\r') {
+        return Err("the list has Windows (CRLF) line endings; save it with LF endings and sign again".into());
+    }
+    Ok(())
+}
+
 fn run(args: &[String]) -> Result<(), String> {
     match args.first().map(String::as_str) {
         Some("keygen") => {
@@ -39,7 +48,7 @@ fn run(args: &[String]) -> Result<(), String> {
                 return Err(format!("{} exists; refusing to overwrite a key", out.display()));
             }
             let (pk8, public) = otx_lists::generate()?;
-            std::fs::write(&out, &pk8).map_err(|e| e.to_string())?;
+            write_private(&out, &pk8).map_err(|e| e.to_string())?;
             println!("private key: {} (keep it secret, back it up offline)", out.display());
             println!("public key:  {public}");
             println!("Paste the public key into crates/otx-lists/keys/official.pub.");
@@ -53,6 +62,7 @@ fn run(args: &[String]) -> Result<(), String> {
                     .ok_or("OTX_LIST_KEY is not hex")?,
             };
             let bytes = std::fs::read(&list).map_err(|e| format!("{}: {e}", list.display()))?;
+            check_line_endings(&bytes)?;
             let parsed = otx_lists::parse(&bytes).map_err(|e| e.to_string())?;
             if parsed.valid_until <= now() {
                 return Err("validUntil is in the past".into());
@@ -61,6 +71,10 @@ fn run(args: &[String]) -> Result<(), String> {
             let out = PathBuf::from(format!("{}.sig", list.display()));
             std::fs::write(&out, format!("{sig}\n")).map_err(|e| e.to_string())?;
             println!("signed version {} with {public}: {}", parsed.version, out.display());
+            let built_in = otx_lists::trusted_keys();
+            if !built_in.iter().any(|k| otx_lists::to_hex(k) == public) {
+                eprintln!("warning: this key is not one of the keys built into OTX.GNG (crates/otx-lists/keys/official.pub); released apps will reject this signature");
+            }
             Ok(())
         }
         Some("verify") => {
@@ -79,6 +93,19 @@ fn run(args: &[String]) -> Result<(), String> {
     }
 }
 
+/// Writes the private key readable by its owner only on Unix (on Windows the user profile's ACLs
+/// already apply).
+fn write_private(path: &Path, bytes: &[u8]) -> std::io::Result<()> {
+    let mut o = std::fs::OpenOptions::new();
+    o.write(true).create_new(true);
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::OpenOptionsExt;
+        o.mode(0o600);
+    }
+    std::io::Write::write_all(&mut o.open(path)?, bytes)
+}
+
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
     if let Err(e) = run(&args) {
@@ -91,9 +118,18 @@ fn main() {
 mod tests {
     #[test]
     fn refuses_keys_inside_the_repo() {
-        assert!(super::inside_repo(
-            std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("x.pk8").as_path()
-        ));
-        assert!(super::run(&["keygen".into(), "--out".into(), format!("{}/x.pk8", env!("CARGO_MANIFEST_DIR"))]).is_err());
+        let p = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("x.pk8");
+        // Only meaningful in a git checkout; from a source tarball keygen would really write.
+        if !super::inside_repo(&p) {
+            return;
+        }
+        assert!(super::run(&["keygen".into(), "--out".into(), p.display().to_string()]).is_err());
+        assert!(!p.exists());
+    }
+
+    #[test]
+    fn refuses_crlf_lists() {
+        assert!(super::check_line_endings(b"{\r\n}").is_err());
+        assert!(super::check_line_endings(b"{\n}").is_ok());
     }
 }

@@ -129,7 +129,12 @@ async fn relay_socket(address: &str) -> Result<(tokio::net::UdpSocket, SocketAdd
 }
 
 fn client_id(hex: &str) -> Result<u64, String> {
-    u64::from_str_radix(hex.trim(), 16).map_err(|_| "The relay's client ID is a hexadecimal number from its host.".to_string())
+    let h = hex.trim();
+    // from_str_radix also takes a leading "+": only plain hex digits here.
+    if h.is_empty() || h.len() > 16 || !h.bytes().all(|b| b.is_ascii_hexdigit()) {
+        return Err("The relay's client ID is a hexadecimal number from its host.".into());
+    }
+    u64::from_str_radix(h, 16).map_err(|e| e.to_string())
 }
 
 /// One authenticated control request; the reply's status and body, or None (no answer in time).
@@ -152,7 +157,8 @@ async fn relay_call(
         if from != addr {
             continue;
         }
-        if let Some((kind, nonce, status, body)) = control::decode_reply(&buf[..n]) {
+        // Only replies signed with our token count: nobody else can fake a result.
+        if let Some((kind, nonce, status, body)) = control::decode_reply(token, &buf[..n]) {
             if kind == req.kind && nonce == req.nonce {
                 return Ok(Some((status, body.to_vec())));
             }
@@ -160,12 +166,21 @@ async fn relay_call(
     }
 }
 
+/// A random request nonce (std's OS-seeded SipHash keys). Replies are signed, so the nonce only
+/// has to tell our own requests apart.
 fn nonce() -> [u8; 8] {
-    let t = std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .unwrap_or_default()
-        .as_nanos() as u64;
-    (t ^ u64::from(std::process::id()).rotate_left(32)).to_be_bytes()
+    use std::hash::BuildHasher;
+    static N: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+    let n = N.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+    std::collections::hash_map::RandomState::new().hash_one(n).to_be_bytes()
+}
+
+/// Strictly increasing request times (the relay drops anything not newer than the last).
+fn stamp() -> u64 {
+    use std::sync::atomic::{AtomicU64, Ordering};
+    static LAST: AtomicU64 = AtomicU64::new(0);
+    LAST.fetch_max(otx_relay::control::now_us(), Ordering::SeqCst);
+    LAST.fetch_add(1, Ordering::SeqCst) + 1
 }
 
 /// Latency to an OTX Relay (its authenticated ping, Step 15): median of 3, or None.
@@ -180,6 +195,7 @@ pub async fn relay_ping(address: String, client_id_hex: String, token: String) -
             client_id: id,
             kind: Kind::Ping,
             nonce: nonce(),
+            time_us: stamp(),
             body: vec![],
         };
         let t = std::time::Instant::now();
@@ -192,8 +208,9 @@ pub async fn relay_ping(address: String, client_id_hex: String, token: String) -
 #[derive(serde::Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct RelayProbe {
-    /// "ok", "refused" (private or reserved target), "rateLimited", "badRequest" or "noReply"
-    /// (the relay didn't answer: wrong client ID or token, or unreachable).
+    /// "ok", "refused" (private or reserved target), "rateLimited", "badRequest", "unavailable"
+    /// (the relay can't send ICMP where it runs) or "noReply" (the relay didn't answer: wrong
+    /// client ID or token, its clock more than a minute off, or unreachable).
     pub status: &'static str,
     /// Median of the relay's echoes to the target; None when the target ignores ICMP.
     pub target_ms: Option<f64>,
@@ -213,6 +230,7 @@ pub async fn relay_probe(address: String, client_id_hex: String, token: String, 
         client_id: id,
         kind: Kind::Probe,
         nonce: nonce(),
+        time_us: stamp(),
         body: probe_body(ip, count),
     };
     let wait = Duration::from_millis(1500 * u64::from(count));
@@ -227,14 +245,14 @@ pub async fn relay_probe(address: String, client_id_hex: String, token: String, 
         Some((Status::RefusedTarget, _)) => out("refused", None, count),
         Some((Status::RateLimited, _)) => out("rateLimited", None, count),
         Some((Status::BadRequest, _)) => out("badRequest", None, count),
-        Some((Status::Ok, body)) => {
-            let ms: Vec<Option<f64>> = decode_results(&body)
-                .unwrap_or_default()
-                .into_iter()
-                .map(|m| m.map(f64::from))
-                .collect();
-            let lost = ms.iter().filter(|m| m.is_none()).count() as u8;
-            out("ok", probe::stats(&ms).median_ms, lost)
-        }
+        Some((Status::Unavailable, _)) => out("unavailable", None, count),
+        Some((Status::Ok, body)) => match decode_results(&body) {
+            Some(r) if r.len() == usize::from(count) => {
+                let ms: Vec<Option<f64>> = r.into_iter().map(|m| m.map(f64::from)).collect();
+                let lost = ms.iter().filter(|m| m.is_none()).count() as u8;
+                out("ok", probe::stats(&ms).median_ms, lost)
+            }
+            _ => out("badRequest", None, count),
+        },
     })
 }

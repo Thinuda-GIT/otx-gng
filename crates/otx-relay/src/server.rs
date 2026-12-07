@@ -6,10 +6,14 @@ use crate::icmp::Icmp;
 use crate::{decode_data, encode_reply, peek_client, Bucket, Cidr, Dedup};
 use std::collections::HashMap;
 use std::net::{SocketAddr, SocketAddrV4};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 use tokio::net::UdpSocket;
-use tokio::sync::Mutex;
+use tokio::sync::{Mutex, Semaphore};
+
+/// Probes running at once across all clients (each holds a blocking thread for up to 10 s).
+const PROBE_SLOTS: usize = 32;
 
 #[derive(Clone)]
 pub struct Config {
@@ -41,14 +45,30 @@ pub struct Stats {
     pub dropped_dup: u64,
     pub control_answered: u64,
     pub control_refused: u64,
+    /// Control requests dropped as replays (old, from the future, or already seen).
+    pub dropped_replay: u64,
 }
 
 /// Per-token limits for control frames.
 struct Limits {
     /// Pings and health checks: 10 a second, bursts of 20.
     pings: Bucket,
-    /// Probe requests: 1 a second (Step 15).
+    /// Probe requests: 1 a second (Step 15), and only one running at a time.
     probes: Bucket,
+    probing: Arc<AtomicBool>,
+    /// Newest request time accepted (replay protection).
+    last_time_us: u64,
+    /// When a "rate limited" reply last went out: at most one a second, so a flood of copies
+    /// can't turn the relay into a reflector.
+    last_limited: Option<Instant>,
+}
+
+/// Clears a client's "probe running" flag when the probe ends, however it ends.
+struct Probing(Arc<AtomicBool>);
+impl Drop for Probing {
+    fn drop(&mut self) {
+        self.0.store(false, Ordering::Release);
+    }
 }
 
 pub struct Relay {
@@ -57,6 +77,7 @@ pub struct Relay {
     clients: Mutex<HashMap<u64, Client>>,
     pub stats: Mutex<Stats>,
     limits: Mutex<HashMap<u64, Limits>>,
+    probe_slots: Arc<Semaphore>,
 }
 
 impl Relay {
@@ -68,6 +89,7 @@ impl Relay {
             clients: Mutex::new(HashMap::new()),
             stats: Mutex::new(Stats::default()),
             limits: Mutex::new(HashMap::new()),
+            probe_slots: Arc::new(Semaphore::new(PROBE_SLOTS)),
         }))
     }
 
@@ -169,25 +191,51 @@ impl Relay {
 
     async fn handle_control(self: &Arc<Self>, pkt: &[u8], from: SocketAddr) {
         let Some(id) = control::peek_client(pkt) else { return };
-        let Some(req) = self.cfg.clients.get(&id).and_then(|t| control::decode_request(t, pkt)) else {
+        let Some(token) = self.cfg.clients.get(&id) else {
+            self.stats.lock().await.dropped_auth += 1;
+            return;
+        };
+        let Some(req) = control::decode_request(token, pkt) else {
             self.stats.lock().await.dropped_auth += 1;
             return; // no reply to anyone without a valid token
         };
-        let allowed = {
+        let now = control::now_us();
+        // None: a replay, dropped without a word. Some(false): over the limit.
+        let verdict = {
             let mut l = self.limits.lock().await;
             let l = l.entry(id).or_insert_with(|| Limits {
                 pings: Bucket::new(10.0, 20.0),
                 probes: Bucket::new(1.0, 1.0),
+                probing: Arc::new(AtomicBool::new(false)),
+                last_time_us: 0,
+                last_limited: None,
             });
-            match req.kind {
-                Kind::Probe => l.probes.take(1.0),
-                _ => l.pings.take(1.0),
+            if req.time_us.abs_diff(now) > control::MAX_SKEW_US || req.time_us <= l.last_time_us {
+                None
+            } else {
+                l.last_time_us = req.time_us;
+                let ok = match req.kind {
+                    Kind::Probe => !l.probing.load(Ordering::Acquire) && l.probes.take(1.0),
+                    _ => l.pings.take(1.0),
+                };
+                // Say "rate limited" at most once a second per client; drop the rest silently.
+                let tell = !ok && l.last_limited.is_none_or(|t| t.elapsed() >= Duration::from_secs(1));
+                if tell {
+                    l.last_limited = Some(Instant::now());
+                }
+                Some((ok, tell, l.probing.clone()))
             }
         };
-        let reply = |status: Status, body: &[u8]| control::encode_reply(req.kind, req.nonce, status, body);
+        let Some((allowed, tell, probing)) = verdict else {
+            self.stats.lock().await.dropped_replay += 1;
+            return;
+        };
+        let reply = |status: Status, body: &[u8]| control::encode_reply(token, req.kind, req.nonce, status, body);
         if !allowed {
             self.stats.lock().await.control_refused += 1;
-            let _ = self.socket.send_to(&reply(Status::RateLimited, &[]), from).await;
+            if tell {
+                let _ = self.socket.send_to(&reply(Status::RateLimited, &[]), from).await;
+            }
             return;
         }
         let out = match req.kind {
@@ -199,10 +247,19 @@ impl Relay {
                     self.stats.lock().await.control_refused += 1;
                     reply(Status::RefusedTarget, &[])
                 }
+                Some(_) if !self.cfg.icmp.available() => reply(Status::Unavailable, &[]),
                 Some((target, n)) => {
+                    let Ok(slot) = self.probe_slots.clone().try_acquire_owned() else {
+                        // Busy with other clients' probes: same answer as the per-client limit.
+                        self.stats.lock().await.control_refused += 1;
+                        let _ = self.socket.send_to(&reply(Status::RateLimited, &[]), from).await;
+                        return;
+                    };
+                    probing.store(true, Ordering::Release);
+                    let running = Probing(probing);
                     // Echoes take up to a second each: off the receive loop.
                     let me = self.clone();
-                    let (kind, nonce) = (req.kind, req.nonce);
+                    let (kind, nonce, token) = (req.kind, req.nonce, token.clone());
                     tokio::spawn(async move {
                         let icmp = me.cfg.icmp.clone();
                         let ms = tokio::task::spawn_blocking(move || {
@@ -210,7 +267,8 @@ impl Relay {
                         })
                         .await
                         .unwrap_or_default();
-                        let r = control::encode_reply(kind, nonce, Status::Ok, &control::encode_results(&ms));
+                        drop((slot, running));
+                        let r = control::encode_reply(&token, kind, nonce, Status::Ok, &control::encode_results(&ms));
                         let _ = me.socket.send_to(&r, from).await;
                         me.stats.lock().await.control_answered += 1;
                     });
@@ -257,7 +315,7 @@ impl Relay {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::control::{decode_reply as decode_control, decode_results, encode_request, probe_body, Request};
+    use crate::control::{decode_results, encode_request, probe_body, Request};
     use crate::{decode_reply, encode_data, DataFrame};
     use std::net::Ipv4Addr;
 
@@ -269,6 +327,14 @@ mod tests {
         }
     }
 
+    /// Strictly increasing request times, like the app sends.
+    fn stamp() -> u64 {
+        static LAST: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+        let now = control::now_us();
+        LAST.fetch_max(now, Ordering::SeqCst);
+        LAST.fetch_add(1, Ordering::SeqCst) + 1
+    }
+
     fn control(kind: Kind, nonce: u8, body: Vec<u8>, token: &[u8]) -> Vec<u8> {
         encode_request(
             token,
@@ -276,12 +342,39 @@ mod tests {
                 client_id: 7,
                 kind,
                 nonce: [nonce; 8],
+                time_us: stamp(),
                 body,
             },
         )
     }
 
+    fn decode_control(b: &[u8]) -> Option<(Kind, [u8; 8], Status, &[u8])> {
+        control::decode_reply(b"tok", b)
+    }
+
+    /// Echo sockets unavailable (a container without a ping socket), or slow (a silent target).
+    struct NoIcmp;
+    impl Icmp for NoIcmp {
+        fn echo(&self, _: Ipv4Addr, _: Duration) -> Option<f64> {
+            None
+        }
+        fn available(&self) -> bool {
+            false
+        }
+    }
+    struct SlowIcmp;
+    impl Icmp for SlowIcmp {
+        fn echo(&self, _: Ipv4Addr, _: Duration) -> Option<f64> {
+            std::thread::sleep(Duration::from_millis(400));
+            Some(5.0)
+        }
+    }
+
     async fn setup(allow: &str) -> (Arc<Relay>, SocketAddr, UdpSocket, SocketAddrV4) {
+        setup_with(allow, Arc::new(FakeIcmp)).await
+    }
+
+    async fn setup_with(allow: &str, icmp: Arc<dyn Icmp>) -> (Arc<Relay>, SocketAddr, UdpSocket, SocketAddrV4) {
         // A fake "game server" that echoes.
         let game = UdpSocket::bind("127.0.0.1:0").await.unwrap();
         let game_addr = match game.local_addr().unwrap() {
@@ -297,13 +390,14 @@ mod tests {
         });
         let mut clients = HashMap::new();
         clients.insert(7u64, b"tok".to_vec());
+        clients.insert(9u64, b"tok9".to_vec());
         let cfg = Config {
             listen: "127.0.0.1:0".parse().unwrap(),
             clients,
             allow: vec![Cidr::parse(allow).unwrap()],
             packets_per_s: 1000.0,
             bytes_per_s: 1e6,
-            icmp: Arc::new(FakeIcmp),
+            icmp,
         };
         let relay = Relay::bind(cfg).await.unwrap();
         let addr = relay.local_addr().unwrap();
@@ -370,6 +464,7 @@ mod tests {
                 client_id: 8,
                 kind: Kind::Ping,
                 nonce: [4; 8],
+                time_us: stamp(),
                 body: vec![],
             },
         );
@@ -409,6 +504,80 @@ mod tests {
         client.send_to(&probe(5, [1, 1, 1, 1], 2), addr).await.unwrap();
         let r = recv(&client).await.unwrap();
         assert_eq!(decode_results(decode_control(&r).unwrap().3), Some(vec![None, None]));
+    }
+
+    #[tokio::test]
+    async fn replayed_and_stale_control_frames_are_dropped() {
+        let (relay, addr, client, _) = setup("127.0.0.0/8").await;
+        let ping = control(Kind::Ping, 1, vec![], b"tok");
+        client.send_to(&ping, addr).await.unwrap();
+        assert!(recv(&client).await.is_some());
+        // The same bytes again (a captured frame): no reply, counted as a replay.
+        client.send_to(&ping, addr).await.unwrap();
+        assert!(recv(&client).await.is_none());
+        // A correctly signed frame from two minutes ago (or ahead): dropped too.
+        for t in [control::now_us() - 120_000_000, control::now_us() + 120_000_000] {
+            let r = Request {
+                client_id: 7,
+                kind: Kind::Ping,
+                nonce: [2; 8],
+                time_us: t,
+                body: vec![],
+            };
+            client.send_to(&encode_request(b"tok", &r), addr).await.unwrap();
+            assert!(recv(&client).await.is_none());
+        }
+        assert_eq!(relay.stats.lock().await.dropped_replay, 3);
+    }
+
+    #[tokio::test]
+    async fn rate_limits_are_per_client_and_one_probe_runs_at_a_time() {
+        let (relay, addr, client, _) = setup_with("127.0.0.0/8", Arc::new(SlowIcmp)).await;
+        let probe = |id: u64, tok: &[u8], nonce: u8| {
+            encode_request(
+                tok,
+                &Request {
+                    client_id: id,
+                    kind: Kind::Probe,
+                    nonce: [nonce; 8],
+                    time_us: stamp(),
+                    body: probe_body(Ipv4Addr::new(8, 8, 8, 8), 3),
+                },
+            )
+        };
+        // Client 7 starts a 1.2 s probe; after its 1 s token refills, a second one is still refused
+        // because the first is running.
+        client.send_to(&probe(7, b"tok", 1), addr).await.unwrap();
+        tokio::time::sleep(Duration::from_millis(1050)).await;
+        client.send_to(&probe(7, b"tok", 2), addr).await.unwrap();
+        // Client 9 is not affected by client 7's limits.
+        client.send_to(&probe(9, b"tok9", 3), addr).await.unwrap();
+        let mut got = Vec::new();
+        for _ in 0..3 {
+            let mut b = [0u8; 256];
+            let (n, _) = tokio::time::timeout(Duration::from_secs(3), client.recv_from(&mut b))
+                .await
+                .unwrap()
+                .unwrap();
+            let r = &b[..n];
+            let d = control::decode_reply(b"tok", r)
+                .or_else(|| control::decode_reply(b"tok9", r))
+                .unwrap();
+            got.push((d.1[0], d.2));
+        }
+        got.sort_by_key(|g| g.0);
+        assert_eq!(got, vec![(1, Status::Ok), (2, Status::RateLimited), (3, Status::Ok)]);
+        assert_eq!(relay.stats.lock().await.control_refused, 1);
+    }
+
+    #[tokio::test]
+    async fn probe_says_unavailable_when_the_relay_cannot_ping() {
+        let (_relay, addr, client, _) = setup_with("127.0.0.0/8", Arc::new(NoIcmp)).await;
+        client
+            .send_to(&control(Kind::Probe, 1, probe_body(Ipv4Addr::new(8, 8, 8, 8), 2), b"tok"), addr)
+            .await
+            .unwrap();
+        assert_eq!(decode_control(&recv(&client).await.unwrap()).unwrap().2, Status::Unavailable);
     }
 
     #[tokio::test]

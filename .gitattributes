@@ -2,3 +2,6 @@
 *.png binary
 *.ico binary
 *.woff2 binary
+# Signed bytes: never convert line endings (the .sig covers the exact file).
+community/servers.v1.json -text
+community/servers.v1.json.sig -text

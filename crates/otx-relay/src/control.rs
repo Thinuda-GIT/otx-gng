@@ -3,16 +3,19 @@
 //! can't be used to reflect traffic at a third party).
 //!
 //! ```text
-//! request:  "OTXC" | client_id (8) | kind (1) | nonce (8) | body | tag (16)
-//! reply:    "OTXc" | kind (1) | nonce (8) | status (1) | body
+//! request:  "OTXC" | client_id (8) | kind (1) | nonce (8) | time_us (8) | body | tag (16)
+//! reply:    "OTXc" | kind (1) | nonce (8) | status (1) | body | tag (16)
 //! ```
-//! `tag` = first 16 bytes of HMAC-SHA256(token, everything before the tag). Bodies:
+//! `tag` = first 16 bytes of HMAC-SHA256(token, everything before the tag), in both directions:
+//! the client only believes replies signed with its own token, so nobody can forge a result.
+//! `time_us` (the client's clock, µs since 1970) stops replays: the relay drops a request more than
+//! `MAX_SKEW` away from its own clock, or not newer than the last one it accepted for that token.
+//! Bodies:
 //! * ping: empty → empty;
 //! * health: empty → the relay's version (UTF-8);
 //! * probe: target IPv4 (4) | count (1, at most 10) → count (1) | count × round trip in ms (u16,
 //!   `LOST` when no echo came back). ICMP echo only: no ports, no payload chosen by the client.
 //!
-//! A reply carries no tag: the client only accepts replies from the relay it asked, with its nonce.
 
 use crate::tag;
 use std::net::Ipv4Addr;
@@ -23,7 +26,11 @@ pub const REPLY: &[u8; 4] = b"OTXc";
 pub const MAX_PROBES: u8 = 10;
 /// A probe that got no echo back.
 pub const LOST: u16 = u16::MAX;
-const HEAD: usize = 4 + 8 + 1 + 8;
+/// Requests further than this from the relay's clock are dropped (replay protection).
+pub const MAX_SKEW_US: u64 = 60_000_000;
+const HEAD: usize = 4 + 8 + 1 + 8 + 8;
+/// Reply header: magic, kind, nonce, status.
+const REPLY_HEAD: usize = 4 + 1 + 8 + 1;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Kind {
@@ -52,6 +59,8 @@ pub enum Status {
     RateLimited = 2,
     /// Count of 0 or above `MAX_PROBES`, or a body of the wrong size.
     BadRequest = 3,
+    /// The relay can't send ICMP echoes (no ping socket where it runs): no estimate possible.
+    Unavailable = 4,
 }
 
 impl Status {
@@ -61,6 +70,7 @@ impl Status {
             1 => Some(Status::RefusedTarget),
             2 => Some(Status::RateLimited),
             3 => Some(Status::BadRequest),
+            4 => Some(Status::Unavailable),
             _ => None,
         }
     }
@@ -71,7 +81,16 @@ pub struct Request {
     pub client_id: u64,
     pub kind: Kind,
     pub nonce: [u8; 8],
+    /// The client's clock when it sent this, µs since 1970 (replay protection).
+    pub time_us: u64,
     pub body: Vec<u8>,
+}
+
+/// The current time in µs since 1970.
+pub fn now_us() -> u64 {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or(0, |d| d.as_micros() as u64)
 }
 
 pub fn encode_request(token: &[u8], r: &Request) -> Vec<u8> {
@@ -80,6 +99,7 @@ pub fn encode_request(token: &[u8], r: &Request) -> Vec<u8> {
     v.extend_from_slice(&r.client_id.to_be_bytes());
     v.push(r.kind as u8);
     v.extend_from_slice(&r.nonce);
+    v.extend_from_slice(&r.time_us.to_be_bytes());
     v.extend_from_slice(&r.body);
     let t = tag(token, &v, &[]);
     v.extend_from_slice(&t);
@@ -100,35 +120,51 @@ pub fn decode_request(token: &[u8], buf: &[u8]) -> Option<Request> {
         return None;
     }
     let (signed, got) = buf.split_at(buf.len() - 16);
-    let want = tag(token, signed, &[]);
-    // Constant-time comparison.
-    if got.iter().zip(want.iter()).fold(0u8, |a, (x, y)| a | (x ^ y)) != 0 {
+    if !same(got, &tag(token, signed, &[])) {
         return None;
     }
     Some(Request {
         client_id: u64::from_be_bytes(buf[4..12].try_into().ok()?),
         kind: Kind::from(buf[12])?,
         nonce: buf[13..21].try_into().ok()?,
+        time_us: u64::from_be_bytes(buf[21..29].try_into().ok()?),
         body: signed[HEAD..].to_vec(),
     })
 }
 
-pub fn encode_reply(kind: Kind, nonce: [u8; 8], status: Status, body: &[u8]) -> Vec<u8> {
-    let mut v = Vec::with_capacity(14 + body.len());
+/// Constant-time comparison.
+fn same(a: &[u8], b: &[u8]) -> bool {
+    a.len() == b.len() && a.iter().zip(b.iter()).fold(0u8, |acc, (x, y)| acc | (x ^ y)) == 0
+}
+
+/// A reply signed with the client's token.
+pub fn encode_reply(token: &[u8], kind: Kind, nonce: [u8; 8], status: Status, body: &[u8]) -> Vec<u8> {
+    let mut v = Vec::with_capacity(REPLY_HEAD + body.len() + 16);
     v.extend_from_slice(REPLY);
     v.push(kind as u8);
     v.extend_from_slice(&nonce);
     v.push(status as u8);
     v.extend_from_slice(body);
+    let t = tag(token, &v, &[]);
+    v.extend_from_slice(&t);
     v
 }
 
-/// (kind, nonce, status, body)
-pub fn decode_reply(buf: &[u8]) -> Option<(Kind, [u8; 8], Status, &[u8])> {
-    if buf.len() < 14 || &buf[..4] != REPLY {
+/// (kind, nonce, status, body) of a reply signed with `token`; None if forged or malformed.
+pub fn decode_reply<'a>(token: &[u8], buf: &'a [u8]) -> Option<(Kind, [u8; 8], Status, &'a [u8])> {
+    if buf.len() < REPLY_HEAD + 16 || &buf[..4] != REPLY {
         return None;
     }
-    Some((Kind::from(buf[4])?, buf[5..13].try_into().ok()?, Status::from(buf[13])?, &buf[14..]))
+    let (signed, got) = buf.split_at(buf.len() - 16);
+    if !same(got, &tag(token, signed, &[])) {
+        return None;
+    }
+    Some((
+        Kind::from(buf[4])?,
+        buf[5..13].try_into().ok()?,
+        Status::from(buf[13])?,
+        &signed[REPLY_HEAD..],
+    ))
 }
 
 pub fn probe_body(target: Ipv4Addr, count: u8) -> Vec<u8> {
@@ -192,6 +228,7 @@ mod tests {
             client_id: 9,
             kind: Kind::Probe,
             nonce: [1, 2, 3, 4, 5, 6, 7, 8],
+            time_us: 1_700_000_000_000_000,
             body: probe_body(Ipv4Addr::new(8, 8, 8, 8), 4),
         };
         let b = encode_request(b"token-0123456789", &r);
@@ -199,7 +236,7 @@ mod tests {
         assert_eq!(decode_request(b"token-0123456789", &b), Some(r.clone()));
         assert_eq!(decode_request(b"other-token-0000", &b), None, "wrong token");
         let mut t = b.clone();
-        t[22] ^= 1; // the target address
+        t[30] ^= 1; // the target address
         assert_eq!(decode_request(b"token-0123456789", &t), None, "tampered body");
         assert_eq!(decode_request(b"token-0123456789", &b[..b.len() - 1]), None, "truncated");
         let ping = Request {
@@ -217,8 +254,13 @@ mod tests {
     fn results_round_trip() {
         let b = encode_results(&[Some(12.4), None, Some(70000.0)]);
         assert_eq!(decode_results(&b), Some(vec![Some(12), None, Some(LOST - 1)]));
-        let reply = encode_reply(Kind::Probe, [9; 8], Status::Ok, &b);
-        assert_eq!(decode_reply(&reply), Some((Kind::Probe, [9; 8], Status::Ok, &b[..])));
+        let reply = encode_reply(b"tok", Kind::Probe, [9; 8], Status::Ok, &b);
+        assert_eq!(decode_reply(b"tok", &reply), Some((Kind::Probe, [9; 8], Status::Ok, &b[..])));
+        // A reply forged without the token (or for another token) is not believed.
+        assert_eq!(decode_reply(b"other", &reply), None);
+        let mut forged = reply.clone();
+        forged[14] ^= 1;
+        assert_eq!(decode_reply(b"tok", &forged), None);
         assert_eq!(decode_results(&[2, 0, 1]), None);
     }
 
