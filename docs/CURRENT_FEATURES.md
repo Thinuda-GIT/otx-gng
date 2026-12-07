@@ -1,10 +1,12 @@
-# OTX.GNG v0.2.0: what the app already does
+# OTX.GNG v0.3.0: what the app does
 
-**OTX.GNG — Built and performed by Thinuda.** A free Windows 10/11 game booster. This is the
-baseline for the next version: everything below exists today (commit `459e7f0`).
+**OTX.GNG — Built and performed by Thinuda.** A free Windows 10/11 game booster. This describes
+v0.3.0; the v0.2.0 baseline it builds on is in this file's git history (commit `459e7f0`).
 
-Status labels: **Works** = built and tested on a real PC · **Experimental** = built, but the effect
-is not guaranteed on every PC · **Not available** = shown in the app but needs something not built yet.
+Status labels: **Works** = built and tested · **Experimental** = built, but the effect is not
+guaranteed on every PC · **Not available** = shown in the app with its reason; needs something not built.
+
+**Product principle: only what works, proven on your PC, never touching the game.**
 
 ---
 
@@ -12,175 +14,135 @@ is not guaranteed on every PC · **Not available** = shown in the app but needs 
 
 | Part | What it is |
 |---|---|
-| **Desktop app** | Tauri 2 window (React + TypeScript), frameless glass UI, about 2.5 MB installer |
-| **OTX.GNG Core** | A Windows background service (runs as SYSTEM) that makes every system change. Starts with Windows, restarts itself after a crash |
-| **Secure connection** | The app talks to the Core over a private pipe. The Core only accepts the installed OTX.GNG app, checked by Windows itself (even an administrator PowerShell is refused) |
-| **Change journal** | Every change is written down *before* it is made, with how to undo it. If the PC crashes, temporary changes are undone at the next start |
-| **Installer** | NSIS installer: installs the app + Core service; upgrade keeps your changes; uninstall undoes every change and removes the service |
-| **OTX Relay** | A separate small server program (with Docker file) that anyone can host for others |
-| **Tray mode** | Closing the window keeps OTX.GNG in the tray using about 5 MB; game detection and auto Game Mode keep running |
+| **Desktop app** | Tauri 2 window (React + TypeScript), runs as you. Strings in translation files (English ships; pseudo-locale for layout tests) |
+| **OTX.GNG Core** | A Windows service (SYSTEM) that makes every system change, reached over a private pipe that accepts only the installed app (checked by Windows). Drops privileges it doesn't need; restarts after a crash |
+| **Change journal v2** | Every change is written down *before* it is made with its exact undo. Change classes: session, persistent, repair, user choice. Temporary changes revert after a game, a crash, sign-out, shutdown and at the next start |
+| **Tweak Cards** | Every tweak is data with what it changes, risk, evidence, side effects, "not recommended if" and how to test it |
+| **Installer** | NSIS, per machine. Upgrade keeps everything; uninstall undoes every tweak, removes every OTX.GNG firewall rule and QoS policy and the service, and asks about repairs, choices and data |
+| **OTX Relay** | A separate small server (Linux/Windows, Docker image) with authenticated control frames |
+| **Tray mode** | Boost, End boost, Mini HUD, Revert everything and Quit from the tray; automation keeps working with the window closed |
 
-**Safety rules built in:** never touches game files or game memory, never uses Realtime priority,
-never turns off Defender, firewall, UAC, Memory Integrity, Secure Boot or Windows Update. Creates a
-Windows restore point before the first change. **Dry run** mode shows what would change without changing anything.
+**Safety rules built in:** never touches game files or game memory, never opens processes with
+memory or thread rights, no kernel drivers, never Realtime priority, never turns off Defender,
+firewall, UAC, Memory Integrity, Secure Boot, TPM or Windows Update. A restore point before the
+first change of the day. **Dry run** everywhere.
 
 ---
 
-## 2. Look and feel
+## 2. Look and feel — Neon Glass 2.0 — **Works**
 
-- **Liquid Glass** design: blurred glass panels, light edges, pointer-following shine.
-- **Gaming style:** Orbitron esports font, neon gradient titles, `OTX.GNG // SYS://PAGE // THINUDA`
-  page headers, HUD corner brackets, neon grid floor with scanlines and a scan sweep, HUD rings around the Boost button.
-- **Branding:** "Thinuda presents" splash, "Built by Thinuda" under the logo, a *Thinuda · Creator*
-  player card in the sidebar, branding in installer, About and tray tooltip.
-- **Collapsible sidebar**, floating top bar, **command palette** (Ctrl+K), notifications bell with recent activity.
-- **Glass quality:** Auto / Full / Lite / Off. Auto lowers effects on weak GPUs, on battery saver and
-  while a game runs. All animation pauses during a game.
-- **Accessibility:** Reduce motion, Reduce transparency, accent colour choice (green, cyan, violet, red, amber).
-- **First-run setup wizard:** welcome, your PC (detected hardware), safety (what it may and never changes), your choices.
-- **Language:** English only (the shell and Settings are ready for translation; page text is not yet).
+- Glass only where it helps: the sidebar, top bar and dialogs blur; panels don't. Tokens checked
+  for WCAG contrast; Inter for text, Orbitron for headings and HUD numbers.
+- Grouped sidebar (Play, Optimize, Monitor, Network tools, System), status chips, Revert
+  everything always in the top bar, command palette (Ctrl+K).
+- Lighter: idle window CPU from 169 % to about 3 % of one core; memory 384–425 MB while open
+  (the 150 MB target is not met; see §5).
+- Every page passes axe accessibility checks; Reduce motion, Reduce transparency, UI scale, accents.
 
 ---
 
 ## 3. Pages
 
 ### Home — **Works**
-- **One-click BOOST** with a game picker (or "No game: general tune-up"). Steps shown live:
-  snapshot → free memory → prioritise the game → calm background apps → high-performance power plan → watchdog.
-  Shows MB freed (measured). Says **DRY RUN** when Dry run is on.
-- **Auto-revert:** a game boost reverts when the game closes; a no-game boost reverts when you end it or close OTX.GNG.
-- **PC Health Score (0–100)** from measured factors: memory pressure, background CPU, background GPU,
-  disk activity, network quality, power plan, startup load, each with an explanation.
-- **Active game** card with a live HUD (FPS, 1% low, CPU, GPU, RAM, ping, jitter, loss) when a game runs.
-- **Quick toggles:** Focus mode (network), Automatic RAM cleanups.
-- **What OTX.GNG changed:** full list of current changes, undo one or **Revert everything**.
-- **Recent activity** log.
+- **Boost 2.0** pipeline, step by step: priority for the game (High at most), calm the
+  background apps you chose, Windows 11 power mode (or plan), power-throttling opt-out for the
+  game, memory cleaning only under real pressure, close-on-boost apps, paused services, Wi-Fi
+  game mode. Each step says what it did; everything reverts when the session ends.
+- PC Health Score, active game card with the live bottleneck, last session, PC Checkup card,
+  **What OTX.GNG changed** with Revert and Revert everything.
+
+### Library 2.0 — **Works**
+- Steam, Epic Games, Riot, GOG Galaxy, EA app, Ubisoft Connect, Xbox / Microsoft Store, Rockstar,
+  Amazon Games — **Works**; Battle.net — **Experimental**; games added by hand.
+- Art from the launchers' own files, or a placeholder (nothing downloaded).
+- **Profiles 2.0** with templates, checked import/export; **Play** through the launcher's own command.
+- Anti-cheat detection by folder and service; automatic Game Mode closes the profile's apps.
+
+### Sessions — **Works** (new)
+- A match report after every game: FPS, 1 % and 0.1 % lows, frame-time chart, stutter forensics
+  (disk, memory, CPU, network around each stutter), bottleneck, export (HTML, JSON, CSV).
+
+### PC Checkup — **Works** (new)
+- Nine categories: power, display (refresh rate, cable on the motherboard), memory (below rated
+  speed), storage (games on a hard drive), drivers (game on the integrated GPU), "FPS pack"
+  leftovers, security and anti-cheat readiness, network (DNS), latency (DPC/ISR). Confidence on
+  every finding.
+- Ten safe repairs, journaled as **repairs**; a refresh-rate change asks you to keep it within 15 s.
 
 ### PC Boost — **Works**
-Three tabs:
+- **System tweaks:** 31 Tweak Cards (19 switchable; the rest explain held-back or per-game items), presets including **Only what works**.
+  Some mechanisms are **Experimental** (see [TWEAKS.md](TWEAKS.md)).
+- **RAM:** pressure levels and Smart mode; never trims the running game.
+- **DNS:** benchmark from your PC, switch on request.
+- **Startup** (new): turn apps off like Task Manager; anti-cheat and security items view-only.
+- **Background** (new): close during play, keep untouched, pause curated services during play.
 
-**System Tweaks**: 20 tweaks, each with risk (Safe / Moderate / Advanced), evidence
-(Documented / Community-reported / Experimental), an explanation, and verified undo.
-Presets: Default (undo only what OTX.GNG changed), High performance, Custom. **Dry run** switch.
-
-| Can be switched on | Risk | Evidence |
-|---|---|---|
-| Windows Game Mode | Safe | Documented |
-| Background game capture off (Game DVR) | Safe | Documented |
-| Foreground priority boost | Safe | Community |
-| Skip file last-access updates | Safe | Documented |
-| Network adapter power saving off | Safe | Documented |
-| Mouse acceleration off | Safe | Documented |
-| Faster key repeat | Safe | Documented |
-| Hardware-accelerated GPU scheduling | Moderate | Community |
-| Keep all CPU cores awake (core unpark) | Moderate | Community |
-| SysMain (prefetch) off | Moderate | Community |
-| Search indexing off | Moderate | Documented |
-| Ultimate Performance power plan | Moderate | Documented |
-| Network throttling index off | Moderate | Community |
-| Faster TCP acknowledgements (Nagle) | Moderate | **Experimental** |
-| Multimedia scheduler Games profile | Moderate | **Experimental** |
-
-| Not a global switch (shown greyed, with the reason) | Where it lives instead |
-|---|---|
-| High-performance GPU for games | Per game, in Library profiles |
-| Unreal Engine config tuner | Per game, after first launch (held back) |
-| Lower priority for background apps | Part of Game Mode |
-| Timer resolution | Held back until a benchmark proves a gain |
-| Turn off third-party performance counters | Held back for safety |
-
-**RAM Cleaner**: live memory gauge (used / free / total, status like "Needs cleaning"), **Clean** button.
-Cleaning methods with **Smart mode** (gentle by default, stronger only under real pressure): lower memory
-priority of background apps, trim working sets, purge standby list, flush modified list, system file cache.
-**Routine:** clean when a game starts or is detected, when status turns "Needs cleaning", or every N hours.
-**Keep your essential apps untouched** allow-list (e.g. Discord, OBS). Cleaning **history**.
-
-**DNS Optimizer**: benchmarks DNS servers from your PC (uncached test names), shows the fastest,
-switches your adapter's DNS and can go back to automatic. Add your own DNS servers.
+### Benchmark Lab 2.0 — **Works**
+- Three modes, guided protocol with warm-up, interleaved order (ABBA), countdown and hotkey.
+- FPS, 1 % and 0.1 % lows, stutters; exact Mann–Whitney test, noise band and guards.
+- Verdicts **Helped / No measurable difference / Worse on this PC** on the Tweak Cards, with
+  re-tests after a GPU driver or Windows update. Export to HTML, JSON and CSV.
 
 ### Usage Monitor — **Works**
-- Live charts for CPU, GPU, RAM, Disk, Network; **per-core load** bars.
-- **Apps grouped by executable** with CPU, GPU (3D / compute / video decode), memory, I/O, priority, category.
-  Reads data without opening any process.
-- **What is this process?** — built-in knowledge of about 100 common processes, signer check, startup status.
-- **Why is my game slow?** — plain-language diagnosis.
-- **Resource hog** flags. Actions per app: Below Normal priority, Efficiency mode, End task
-  (protected system processes are refused). All undoable.
-- Temperatures / clocks / fans: **Not available** (needs a sensor driver).
+- Per-app CPU, GPU, memory, I/O; per-core load; live bottleneck analyzer.
+- **Sensors without drivers:** GPU temperature, fan, power and clocks where the driver reports
+  them; CPU clocks and throttling. CPU temperature only through an optional local bridge
+  (LibreHardwareMonitor) — **Experimental**.
 
-### Library — **Works**
-- Finds installed games (read-only) from **Steam, Epic Games, Riot** and installed programs.
-- Shows anti-cheat for known games.
-- **Per-game profile:** CPU priority, CPU cores, I/O priority, GPU preference, clean RAM on launch,
-  background apps to calm, disable fullscreen optimizations, network profile, tweak preset.
-- **Play** launches the game with its profile (and cleans RAM first).
+### Mini HUD — **Works** (new)
+- An external, click-through window (never injected), per game; FPS, 1 % low, frame time, CPU,
+  GPU and temperature, ping (or "ISP ping"). Hidden in exclusive fullscreen.
 
 ### Network Analyzer — **Works**
-- **Per-app traffic** (download/upload per app, measured with Windows ETW) and **top talkers**.
-- What each app's traffic is for (purpose labels).
-- **Connections** table (every TCP/UDP connection, filterable).
-- **Quality test:** ping, jitter, loss, plus **bufferbloat** (latency idle vs while downloading vs while uploading).
-- **Diagnosis / Tune-up** suggestions from real checks.
-- Country / network-owner names: show "-" (**Not available**, needs the free DB-IP database bundled).
+- Per-app traffic, connections, Quality Test; **network names** from DB-IP Lite, downloaded on
+  request and looked up on your PC.
+- **Bufferbloat Wizard** (SQM guidance), **Wi-Fi Doctor** (from Windows' own list; no scan),
+  background downloads you can pause during play.
 
 ### Traffic Shaper — **Works / Experimental**
-- **Rules per app:** Block (Windows Firewall) — **Works**; Priority — **Works**;
-  Upload limit (Windows Policy-based QoS) — **Experimental**; Download limit — **Not available** (needs a driver).
-- **Focus mode** with templates; "only while a game runs" option. All rules tagged and removable.
+- Block (Windows Firewall) — **Works**; upload limit (Policy-based QoS) — **Experimental**;
+  download limit — **Not available** (needs a driver).
+- Safeguards shared by the Core and the UI: games, launchers, voice chat and system apps are refused.
 
 ### Connections (Route Lab) — **Works**
-- Pick a game / region / server, measure **live quality** (ping, jitter, loss).
-- **Route analysis:** traceroute, path MTU, plain-language "where is the delay" diagnosis.
-- Routing a game *through* a relay: **Not available** (see Tier 2 below).
+- Route analysis with network names, live ping, **"Would a relay help?"** using your relay.
+- Routing a game through a relay — **Not available** (needs a signed driver).
 
 ### Multi Internet — **Works**
-- Every connection (Ethernet, Wi-Fi, mobile, VPN detected) measured separately.
-- **Prefer an adapter** (changes Windows interface metric, undoable) and **automatic failover** when the main one fails.
-- Dual-path (send over two connections at once): **Not available** (needs a relay + driver).
+- Health of each connection, prefer an adapter, automatic failover. Dual-path — **Not available**.
 
-### Community Servers — **Partly works**
-- **Add your own relay** (address + access token) and ping it — **Works**.
-- **Host a relay** guide (the OTX Relay server works; Docker file included).
-- Signed community DNS/relay lists: **Not available** yet (no list or signing key published).
-
-### Benchmark Lab — **Works**
-- A/B tests: baseline vs boosted, several runs per side, set seconds per run.
-- Real **frame-time capture** (DXGI Present events, no injection): average FPS, 1% low, spread.
-- "Within noise" is reported honestly when there is no real difference. Exportable report.
+### Community Servers — **Works**
+- Signed community server list (Ed25519, expiry and rollback protection), bundled with the app;
+  newer signed versions only if you allow it. Your own relays with a client ID and token.
 
 ### General Settings — **Works**
-- **App behaviour:** launch on startup, minimise to tray, start Game Mode automatically, alert on start,
-  notifications, global restart and **restore-everything** keyboard shortcuts.
-- **Optimization:** measurement accuracy (Low / Medium / High), Realtime priority explained (never used).
-- **Appearance:** glass quality, accent, reduce motion / transparency, language.
-- **Advanced:** hardware monitoring switch, redirection method (only Automatic and Firewall + QoS work),
-  **Reset Windows network settings**.
-- **Core service** status (connected, Safe Mode, Dry run, version).
-- **Privacy:** no telemetry; crash reports off unless you opt in.
-- **Backups:** export / import settings. **Revert everything.**
-- **About:** version, licence (GPL-3.0), "Free forever".
-- Updates: channel and "check for updates" shown, but **auto-update is not configured**.
+- **Privacy:** every network request with who receives it; optional ones off by default.
+  No telemetry (the v0.2 switch that did nothing is gone).
+- **Diagnostics:** a ZIP with every file previewed and redacted; local-only crash reports (off by default).
+- **Backups:** settings, profiles and Benchmark Lab results; relay tokens never included.
+- Hold messages while I play; hotkeys off until turned on; Mini HUD look; sensor bridge; Core status.
+- Updates: **Not available** yet — the release pipeline is ready, the app side waits for the update key.
 
 ---
 
 ## 4. Not built yet (known gaps)
 
-1. Routing game traffic through a relay (needs a signed network driver such as WireGuard-NT / WinDivert).
-2. Download speed limits (needs a driver).
-3. Temperatures, clocks and fans (needs a sensor driver).
-4. Country / network names (needs the DB-IP Lite database bundled).
-5. Signed community server lists.
-6. Auto-updater (needs an update-signing key).
-7. Code signing (installer is unsigned, so SmartScreen warns; SignPath Foundation is free for open source).
-8. Windows 10 testing (only tested on Windows 11).
-9. Translations beyond English.
-10. Window memory while open is ~164 MB (target 150 MB).
+1. Routing game traffic through a relay and dual-path — need a signed network driver (out of scope).
+2. Download speed limits — need a driver (out of scope).
+3. CPU temperature without the optional bridge — needs a driver (out of scope).
+4. Auto-updater in the app — waits for the update key (NEEDS_YOU #3) and the plugin download (#11).
+5. Code signing — pipeline ready; waits for SignPath Foundation's approval.
+6. Translations beyond English — everything is extracted; Tweak Card catalog text and Core messages are still English.
+7. Window memory while open is about 400 MB (target 150 MB).
+8. Windows 10 — CI runs on `windows-2022`; a manual VM test is in MANUAL_TEST.md.
 
 ## 5. Tests and quality
 
-- 123 Rust tests + 51 UI tests, type check clean, GitHub Actions CI and a release workflow.
-- Tested live on Windows 11: install / upgrade / uninstall, real Boost and auto-revert, firewall rules,
-  per-app traffic, frame capture, ping / traceroute / MTU, DNS.
+- Rust unit, integration and fuzz-smoke tests; 176 UI unit tests; 28 Playwright tests with axe.
+- CI on `windows-2025` and `windows-2022`: fmt, clippy (no warnings), tests, cargo-deny,
+  cargo-audit, npm audit, licence reports, an installer round trip (install, upgrade, uninstall,
+  nothing left behind) with the Core idle-CPU budget, and the test game for frame capture.
 
-Docs: [README](../README.md) · [Progress](../PROGRESS.md) · [User guide](USER_GUIDE.md) ·
-[Security](SECURITY.md) · [Anti-cheat notes](ANTICHEAT_NOTES.md) · [Privacy](PRIVACY.md) · [Relay hosting](RELAY_HOSTING.md)
+Docs: [README](../README.md) · [User guide](USER_GUIDE.md) · [Tweaks](TWEAKS.md) ·
+[Security](SECURITY.md) · [Anti-cheat notes](ANTICHEAT_NOTES.md) · [Privacy](PRIVACY.md) ·
+[Relay hosting](RELAY_HOSTING.md) · [Changelog](../CHANGELOG.md)

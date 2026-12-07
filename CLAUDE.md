@@ -57,6 +57,8 @@ cargo clippy --workspace --all-targets --all-features -- -D warnings
 cargo test --workspace
 cd apps/desktop; npm run typecheck; npm run lint; npm test; node ../../tools/i18n/extract.mjs --check; npm run build
 node tools/ci/check-markers.mjs   # from the repo root: no todo!/unimplemented!/TODO(release)/console.log
+node tools/ci/check-links.mjs     # relative Markdown links
+node tools/ci/third-party-notices.mjs --check   # regenerate without --check after dependency changes
 cd apps/desktop; npm run test:e2e   # UI pages + gallery, axe, keyboard, page switch (Edge, mocked backend)
 ```
 

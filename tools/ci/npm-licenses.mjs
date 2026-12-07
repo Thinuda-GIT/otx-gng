@@ -6,14 +6,23 @@ import { execSync } from "node:child_process";
 
 const ALLOWED = /^(MIT|MIT-0|ISC|Apache-2\.0|BSD-2-Clause|BSD-3-Clause|0BSD|CC0-1\.0|Unlicense|OFL-1\.1|Zlib|BlueOak-1\.0\.0|MPL-2\.0|CC-BY-4\.0)$/;
 
-const tree = JSON.parse(execSync("npm ls --omit=dev --all --json", { encoding: "utf8", maxBuffer: 64 * 1024 * 1024 }));
+function npmLs() {
+  // `npm ls` exits non-zero on extraneous or invalid packages but still prints the tree.
+  try {
+    return execSync("npm ls --omit=dev --all --long --json", { encoding: "utf8", maxBuffer: 64 * 1024 * 1024, stdio: ["ignore", "pipe", "ignore"] });
+  } catch (e) {
+    if (e.stdout) return e.stdout;
+    throw e;
+  }
+}
+const tree = JSON.parse(npmLs());
 const seen = new Map();
 (function walk(deps) {
   for (const [name, d] of Object.entries(deps ?? {})) {
     if (!d.version || d.missing) continue; // optional peer dependency that isn't installed
     const key = `${name}@${d.version}`;
     if (seen.has(key)) continue;
-    const pj = join("node_modules", name, "package.json");
+    const pj = join(d.path ?? join("node_modules", name), "package.json"); // the package's own copy
     const meta = existsSync(pj) ? JSON.parse(readFileSync(pj, "utf8")) : {};
     const lic = typeof meta.license === "string" ? meta.license : (meta.license?.type ?? "UNKNOWN");
     seen.set(key, lic);

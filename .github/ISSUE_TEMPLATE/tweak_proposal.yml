@@ -1,0 +1,71 @@
+name: Tweak proposal
+description: Propose a new tweak with its Tweak Card.
+labels: [tweak]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Every tweak in OTX.GNG has a Tweak Card (see docs/TWEAKS.md). Fill in what you know;
+        "unknown" is an honest answer. Tweaks that weaken security or touch games are not accepted.
+  - type: input
+    id: name
+    attributes:
+      label: Name
+    validations:
+      required: true
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem it addresses
+    validations:
+      required: true
+  - type: textarea
+    id: mechanism
+    attributes:
+      label: Mechanism — exact changes
+      description: Registry keys and values, power settings or APIs, and a Microsoft docs link if there is one.
+    validations:
+      required: true
+  - type: textarea
+    id: helps
+    attributes:
+      label: Helps when / does not help when
+  - type: dropdown
+    id: risk
+    attributes:
+      label: Risk
+      options: [Low, Medium, High]
+    validations:
+      required: true
+  - type: textarea
+    id: side_effects
+    attributes:
+      label: Side effects
+  - type: dropdown
+    id: evidence
+    attributes:
+      label: Evidence
+      options: [Documented by Microsoft, Measured (benchmarks attached), Community-reported, Unknown]
+    validations:
+      required: true
+  - type: textarea
+    id: sources
+    attributes:
+      label: Sources
+  - type: textarea
+    id: metric
+    attributes:
+      label: Success metric and test plan
+      description: What to measure in Benchmark Lab (FPS lows, stutters, latency …) and how.
+    validations:
+      required: true
+  - type: input
+    id: restart
+    attributes:
+      label: Restart needed?
+      placeholder: "None / sign out / reboot"
+  - type: textarea
+    id: preconditions
+    attributes:
+      label: Preconditions and scope
+      description: Windows versions, hardware, per game or system-wide.

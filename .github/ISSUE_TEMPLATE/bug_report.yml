@@ -1,0 +1,53 @@
+name: Bug report
+description: Something in OTX.GNG doesn't work as described.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks! Please don't include account names, tokens or anything personal.
+        Security problems: please don't file them here; see docs/SECURITY.md.
+  - type: input
+    id: version
+    attributes:
+      label: OTX.GNG version
+      description: Shown at the bottom of the sidebar.
+      placeholder: "0.3.0"
+    validations:
+      required: true
+  - type: input
+    id: windows
+    attributes:
+      label: Windows version
+      placeholder: "Windows 11 24H2 (26100)"
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: What you did, what you expected, what happened instead.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Open PC Boost
+        2. ...
+  - type: textarea
+    id: diagnostics
+    attributes:
+      label: Diagnostics ZIP
+      description: |
+        Settings → Diagnostics → Save diagnostics ZIP. You can look at every file before saving;
+        names, paths, SIDs and secrets are removed. Drag the ZIP here.
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Checks
+      options:
+        - label: I searched existing issues.
+          required: true
+        - label: If a game or anti-cheat is involved, I named the game and the anti-cheat.

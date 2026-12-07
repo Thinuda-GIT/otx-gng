@@ -89,6 +89,12 @@ jobs:
           npm ci
           npm audit --omit=dev --audit-level=high
           node ../../tools/ci/npm-licenses.mjs
+      - name: Markdown links
+        run: node tools/ci/check-links.mjs
+      - name: THIRD_PARTY_NOTICES.md is up to date
+        run: |
+          cargo fetch --locked
+          node tools/ci/third-party-notices.mjs --check
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: licence-reports

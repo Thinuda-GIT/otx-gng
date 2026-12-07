@@ -138,8 +138,8 @@ Resume rule: re-read `CLAUDE.md`, the master prompt and this file, then continue
 - [ ] Step 17 independent review (2.10)
 
 ## Step 18 — Documentation
-- [ ] README, USER_GUIDE, ANTICHEAT_NOTES, SECURITY, PRIVACY, RELAY_HOSTING, TWEAKS.md (generated), CHANGELOG, CONTRIBUTING, CODE_OF_CONDUCT, templates, THIRD_PARTY_NOTICES
-- [ ] CURRENT_FEATURES.md for v0.3.0; link check
+- [x] README, USER_GUIDE, ANTICHEAT_NOTES, SECURITY, PRIVACY, RELAY_HOSTING, TWEAKS.md (generated), CHANGELOG, CONTRIBUTING, CODE_OF_CONDUCT, templates, THIRD_PARTY_NOTICES
+- [x] CURRENT_FEATURES.md for v0.3.0; link check (`tools/ci/check-links.mjs`, in CI)
 
 ## Step 19 — Final QA and release candidate
 - [ ] Quality gate + CI green; budgets met
@@ -188,3 +188,4 @@ Resume rule: re-read `CLAUDE.md`, the master prompt and this file, then continue
 | 2026-12-07 | Step 16 | (this commit) | Translations (every UI string in per-file JSON, extractor with CI `--check`, missing-key test, pseudo-locale with an e2e sweep), Settings → Privacy (every network request, optional ones off by default, telemetry switch removed, idle ping optional), local crash reports, Diagnostics export with preview and redaction (Core `GetLogTail`), backups without relay tokens, hold-messages toggle, axe on every page. D-v3-28 |
 | 2026-12-08 | Step 16 review | (this commit) | Independent review fixes (no blockers): crash switch persisted before the hook, complete privacy list (session ping, router search, Bing look-ups, honest update check), Downloads wording and no overwrite, SID/UNC/spaced-name/trailing-dot redaction, bounded Core log tail, extractor covers backend/value/logActivity/constants/errors, plurals and whole-sentence placeholders, restore validation (ranges, choices, prototype-free, relay and privacy notes), modal focus, dev-only pseudo-locale. D-v3-29 |
 | 2026-12-08 | Step 17 | (this commit) | Installer hooks (kept-items question, `otx-core kept`/`cleanup` sweep of firewall rules and QoS policies, keep-data question, silent defaults), Core version resource, CI rewrite (matrix 2025/2022, pinned SHAs, deny/audit/licences, fuzz smoke, no-bundle build, installer round trip with idle-CPU budget, 2.7 marker check), Dependabot, rust-toolchain 1.99.0, release workflow (SignPath order, SBOMs, sums, provenance, latest.json, draft only), CODE_SIGNING_POLICY.md, Sandbox file, NEEDS_YOU #2/#3/#11. Updater app side waits for #11. D-v3-30 |
+| 2026-12-08 | Step 18 | (this commit) | Docs: README (hero screenshot from the mock backend, statuses, SmartScreen, FAQ, DB-IP attribution), USER_GUIDE for every page, CURRENT_FEATURES v0.3, ANTICHEAT_NOTES interfaces table, SECURITY (allow-list groups, uninstall, relay, lists, diagnostics, releases, supply chain), CHANGELOG, CONTRIBUTING with the Tweak Card requirement, CODE_OF_CONDUCT (links Contributor Covenant 2.1), issue/PR templates, generated THIRD_PARTY_NOTICES (replaces THIRD_PARTY_LICENSES; CI `--check`), offline link check in CI, unused Rajdhani package removed, npm licence scripts read each package's own copy |

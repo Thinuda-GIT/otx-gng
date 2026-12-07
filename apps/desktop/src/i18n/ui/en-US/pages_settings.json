@@ -39,7 +39,7 @@
   "signedUpdatesFromGithubReleases": "Signed updates from GitHub Releases arrive with the first release.",
   "version": "Version",
   "gpl30OrLater": "· GPL-3.0-or-later · Free forever",
-  "openSourceLicensesForEvery": "Open-source licenses for every bundled component are listed in THIRD_PARTY_LICENSES.md.",
+  "openSourceLicensesForEvery": "Open-source licenses for every bundled component are listed in THIRD_PARTY_NOTICES.md.",
   "networkNamesWhenDownloaded": "Network names, when downloaded:",
   "licensedUnderCcBy4": ", licensed under CC BY 4.0.",
   "resetWindowsNetworkSettings": "Reset Windows network settings?",
