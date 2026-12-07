@@ -4,6 +4,7 @@ import { useEffect } from "react";
 import { onDesktopEvent, setAutostart, setCloseToTray, setShortcuts } from "../backend/tauri";
 import { restoreInternet, revertEverything } from "./actions";
 import { isTauri } from "./tauri";
+import { useBench } from "../store/bench";
 import { useSettings } from "../store/settings";
 import { useUi } from "../store/ui";
 import { useRamRoutine } from "./useRamRoutine";
@@ -17,6 +18,8 @@ export function useDesktopIntegration(): void {
   const minimizeToTray = useSettings((s) => s.minimizeToTray);
   const restart = useSettings((s) => s.restartShortcut);
   const restore = useSettings((s) => s.restoreShortcut);
+  const bench = useSettings((s) => s.benchShortcut);
+  const benchActive = useBench((s) => s.hotkeyActive);
   const launchOnStartup = useSettings((s) => s.launchOnStartup);
   const firstRunDone = useSettings((s) => s.firstRunDone);
 
@@ -29,11 +32,12 @@ export function useDesktopIntegration(): void {
     void setShortcuts([
       ["restartConnections", restart],
       ["restoreInternet", restore],
+      ...(benchActive ? [["benchRun", bench] as [string, string]] : []),
     ]).then((failed) => {
       if (failed.length)
         useUi.getState().toast({ tone: "warn", title: "Shortcut unavailable", body: `${failed.join(", ")} is already used by another app or is not valid. Pick another in General Settings.` });
     });
-  }, [restart, restore]);
+  }, [restart, restore, bench, benchActive]);
 
   // Autostart is only touched after the first-run wizard asked the question.
   useEffect(() => {

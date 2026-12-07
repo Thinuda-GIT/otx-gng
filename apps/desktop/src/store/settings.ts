@@ -27,6 +27,8 @@ export interface Settings {
   sensorBridgePort: number;
   restartShortcut: string;
   restoreShortcut: string;
+  /** Benchmark Lab: starts and stops runs from inside the game (registered only during a test). */
+  benchShortcut: string;
   redirectionMethod: "auto" | "firewall-qos" | "wireguard";
   // Appearance
   glassQuality: GlassQuality;
@@ -99,6 +101,7 @@ export const DEFAULT_SETTINGS: Settings = {
   sensorBridgePort: 8085,
   restartShortcut: "Shift+Ctrl+Q",
   restoreShortcut: "Shift+Ctrl+Alt+R",
+  benchShortcut: "Shift+Ctrl+Alt+B",
   redirectionMethod: "auto",
   glassQuality: "auto",
   boostPowerOnBattery: false,

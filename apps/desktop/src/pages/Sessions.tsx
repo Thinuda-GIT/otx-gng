@@ -269,7 +269,14 @@ function Report({
         </Panel>
       </div>
 
-      <Panel title="Compare">
+      <Panel
+        title="Compare"
+        right={
+          <GlassButton size="sm" kind="ghost" onClick={() => useUi.getState().go("benchmark", `sessions:${s.gameId}`)}>
+            Compare several in Benchmark Lab
+          </GlassButton>
+        }
+      >
         {sameGame.length === 0 ? (
           <p className="text-t2">Play {s.name} again to compare two sessions.</p>
         ) : (

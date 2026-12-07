@@ -2,6 +2,8 @@ import type { CloseRule } from "../lib/background";
 import type { RamLevel } from "../lib/ramPolicy";
 import type { MatchRecord } from "./generated/MatchRecord";
 import type { MatchSummary } from "./generated/MatchSummary";
+import type { BenchRun } from "./generated/BenchRun";
+import type { ProcessRef as BenchTarget } from "./generated/ProcessRef";
 import type { CheckupReport } from "./generated/CheckupReport";
 import type { RepairId } from "./generated/RepairId";
 import type { StartupItem } from "./generated/StartupItem";
@@ -451,6 +453,12 @@ export interface Backend {
   deleteSession(id: number): Promise<void>;
   /** Saves an export and returns where it went (a file path, or the download name in the browser). */
   exportSession(id: number, format: "json" | "csv" | "html"): Promise<string>;
+  // Benchmark Lab (Step 12)
+  /** Starts measuring one run of `target`: frame capture, the fairness sampler and, with `ping`,
+   *  pings to the game's server. `side` only shapes the browser preview's generated data. */
+  benchRunStart(target: BenchTarget, ping: boolean, side: "A" | "B"): Promise<void>;
+  benchRunStop(): Promise<BenchRun>;
+  benchRunCancel(): Promise<void>;
   // PC Checkup (Step 7)
   /** Read-only scan; deep adds the 60-second driver latency trace. */
   runCheckup(deep: boolean, bufferbloatGrade: string | null): Promise<CheckupReport>;

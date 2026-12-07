@@ -27,6 +27,12 @@ pub fn gpu_vendor(vendor_id: u32) -> GpuVendor {
 
 /// Integrated GPUs share system memory and report little or no dedicated VRAM.
 /// Intel Arc discrete cards report several GB, so the VRAM rule covers them too.
+/// A packed driver version (four 16-bit parts, most significant first) as "a.b.c.d".
+pub fn driver_version(v: i64) -> String {
+    let v = v as u64;
+    format!("{}.{}.{}.{}", v >> 48, (v >> 32) & 0xFFFF, (v >> 16) & 0xFFFF, v & 0xFFFF)
+}
+
 pub fn gpu_is_integrated(vendor: GpuVendor, dedicated_vram_mb: u64) -> bool {
     match vendor {
         GpuVendor::Nvidia => false,
@@ -142,6 +148,13 @@ mod tests {
         assert_eq!(os_name(26100), "Windows 11");
         assert!(os_supported(19045));
         assert!(!os_supported(19044));
+    }
+
+    #[test]
+    fn driver_versions_are_four_16_bit_parts() {
+        // 32.0.15.6614 (an NVIDIA 566.14 driver)
+        let v: i64 = (32 << 48) | (15 << 16) | 6614;
+        assert_eq!(driver_version(v), "32.0.15.6614");
     }
 
     #[test]

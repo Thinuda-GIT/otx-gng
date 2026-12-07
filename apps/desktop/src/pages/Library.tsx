@@ -431,7 +431,7 @@ function ProfileEditor({ game, onChange, onRemove }: { game: Game; onChange: (p:
         <GlassSelect label="CPU priority" value={p.cpuPriority} onChange={(v) => set("cpuPriority", v)} options={[{ value: "normal", label: "Normal" }, { value: "above", label: "Above normal" }, { value: "high", label: "High" }]} />
       </Row>
       <Divider />
-      <Row label="CPU cores" hint={strict ? "Off under the strict policy." : "CPU Sets prefer performance cores on hybrid CPUs."} badge={later("Benchmark Lab 2.0 (Step 12)")} disabled={strict}>
+      <Row label="CPU cores" hint={strict ? "Off under the strict policy." : "Not applied in this version: Windows decides."} badge={<GlassBadge tone="neutral" title="Saved with the profile but not applied in this version: steering a game onto chosen cores (CPU Sets) needs proof on each PC that it helps, and can hurt on hybrid CPUs. Windows decides.">Held back</GlassBadge>} disabled={strict}>
         <GlassSelect
           label="CPU cores"
           value={strict ? "off" : p.cpuSets}
@@ -440,7 +440,7 @@ function ProfileEditor({ game, onChange, onRemove }: { game: Game; onChange: (p:
         />
       </Row>
       <Divider />
-      <Row label="I/O priority" badge={later("Benchmark Lab 2.0 (Step 12)")}>
+      <Row label="I/O priority" badge={<GlassBadge tone="neutral" title="Saved with the profile but not applied: Windows has no documented way for an app to raise another program's I/O priority, so OTX.GNG doesn't use the undocumented one.">Held back</GlassBadge>}>
         <GlassSelect label="I/O priority" value={p.ioPriority} onChange={(v) => set("ioPriority", v)} options={[{ value: "normal", label: "Normal" }, { value: "high", label: "High" }]} />
       </Row>
       <Divider />

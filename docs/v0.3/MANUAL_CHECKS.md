@@ -97,3 +97,10 @@ Record each run in `PROGRESS.md` with date, Windows build and result.
 | N4 | Focus rule for the game | VM: Focus mode with a Block rule for the test game, then start it | The rule says "Paused while you play" and no firewall rule exists for the game while it runs; it's back after the game closes |
 | N5 | Delivery Optimization | VM: turn both switches on in Network Analyzer → Background; open Settings → Windows Update → Delivery Optimization; turn them off again | Settings shows "Some settings are managed by your organization" while on; the policy values are gone after turning off |
 
+## Benchmark Lab 2.0 (Step 12)
+
+| ID | What | How | Pass when |
+|----|------|-----|-----------|
+| B1 | Real-game A/B | Test PC: Benchmark Lab → Tweak A/B on Game Mode with a DirectX 11/12 game and a repeatable scene, 4 runs per side | Every run reports frames; the verdict and headline appear on the Game Mode card; the card's state after the test matches the verdict rule |
+| B2 | Hotkey without focus steal | Same test, start and stop runs with the Benchmark hotkey while the game is fullscreen | The game stays in front and keeps input; OTX never shows a window during the run; the hotkey is free again after the test |
+| B3 | Run quality flags | During a run, start a heavy background task (e.g. a file compression), and on a laptop unplug the charger | The run is flagged "Other apps…" / "Power source changed" and offers Repeat or Keep |

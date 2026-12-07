@@ -1,5 +1,4 @@
 import { describe, expect, it } from "vitest";
-import { compare, summarizeFrametimes, type RunSummary } from "./benchStats";
 import { formatRate, isValidIPv4, median, timeAgo } from "./format";
 import { classifyRenderer, effectiveGlass } from "./glassQuality";
 import { computeHealth, lerpScore } from "./healthScore";
@@ -49,29 +48,6 @@ describe("health score", () => {
   });
 });
 
-
-describe("benchmark stats", () => {
-  it("summarizes constant frame times exactly", () => {
-    const r = summarizeFrametimes(Array.from({ length: 1000 }, () => 5));
-    expect(r.avgFps).toBeCloseTo(200);
-    expect(r.low1).toBeCloseTo(200);
-    expect(r.frametimeStdMs).toBeCloseTo(0);
-  });
-  it("1% low reflects the slowest frames", () => {
-    const ft = [...Array.from({ length: 990 }, () => 5), ...Array.from({ length: 10 }, () => 20)];
-    expect(summarizeFrametimes(ft).low1).toBeCloseTo(50);
-  });
-  const run = (avgFps: number): RunSummary => ({ avgFps, low1: avgFps * 0.7, low01: avgFps * 0.5, frametimeStdMs: 1 });
-  it("needs 3 runs per side", () => expect(compare([run(100)], [run(110)])).toBeNull());
-  it("reports within noise when the change is smaller than the spread", () => {
-    const r = compare([run(100), run(95), run(105)], [run(101), run(97), run(104)])!;
-    expect(r.find((x) => x.metric === "avgFps")!.verdict).toBe("within-noise");
-  });
-  it("reports better when the change beats the spread", () => {
-    const r = compare([run(100), run(101), run(99)], [run(120), run(121), run(119)])!;
-    expect(r.find((x) => x.metric === "avgFps")!.verdict).toBe("better");
-  });
-});
 
 describe("format and validation", () => {
   it("validates IPv4 strictly", () => {

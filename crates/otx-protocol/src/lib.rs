@@ -826,6 +826,10 @@ pub struct GpuInfo {
     #[ts(type = "number")]
     pub dedicated_vram_mb: u64,
     pub integrated: bool,
+    /// Driver version "a.b.c.d", if Windows reports it (Benchmark Lab marks results for re-testing
+    /// after a driver change).
+    #[serde(default)]
+    pub driver_version: Option<String>,
 }
 
 #[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq, TS)]

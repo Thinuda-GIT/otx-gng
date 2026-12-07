@@ -6,6 +6,7 @@
 
 mod automation;
 mod background;
+mod bench;
 mod boost;
 mod checkup;
 mod core_client;
@@ -39,6 +40,7 @@ pub struct AppState {
     pub traffic: net::TrafficState,
     pub automation: automation::Automation,
     pub recorder: recorder::Recorder,
+    pub bench: bench::Bench,
     /// Unprivileged live monitor (no handles to other processes are opened).
     monitor: std::sync::Arc<Mutex<Option<otx_monitor::Monitor>>>,
     close_to_tray: AtomicBool,
@@ -350,6 +352,9 @@ pub fn run() {
             app_restart,
             set_close_to_tray,
             set_shortcuts,
+            bench::bench_run_start,
+            bench::bench_run_stop,
+            bench::bench_run_cancel,
             monitor_system,
             monitor_processes,
             process_details,

@@ -256,3 +256,25 @@ Format: date · decision · why · alternatives considered.
   is in the OTX.GNG group and a QoS policy only for a plain program name. Downloads refuse redirects. The DB-IP
   databases load on the first lookup and are dropped after 10 minutes without one.
 
+## 2026-12-07 — D-v3-20: Benchmark Lab 2.0 (Step 12)
+- **Thresholds not in Appendix B:** P99 frame time and frame-time SD use 1 % of side A's mean, like average FPS.
+  Guards: FPS tests guard 1% low and stutters; network tests guard jitter and loss. A guard blocks Better only when
+  it is itself significantly worse by at least its threshold (and the mirror for Worse).
+- **Statistics in two places, one truth:** the Rust module (`otx_sessions::ab`) and the TS port (`lib/benchStats.ts`)
+  are both tested against the same SciPy reference file, so neither can drift. The UI computes verdicts in TS because
+  runs live in the UI store across restarts; Rust computes the per-run metrics from frames.
+- **Run quality flags** (offered as "Repeat this run" / "Keep it", never dropped silently): other processes above
+  25 % of the CPU for ≥3 s; `% Performance Limit` below 90 % for ≥3 s (throttling); GPU at its throttle temperature;
+  power source changed during the run. Stopping a run early discards it; a run with no captured frames must be
+  repeated (wrong API or game not in front).
+- **Session compare** uses stutters per minute, since sessions differ in length. The other metrics are as recorded.
+- **Cards that can't be tested with game runs** say why (input feel, disk/boot effects, Boost-session cards that
+  belong in Baseline vs Boosted, profile settings, held-back cards) instead of offering a test that can't show anything.
+- **CPU cores and I/O priority in profiles are Held back** (were "Applies from Step 12"). Restricting a game's cores
+  rarely helps on modern schedulers and can hurt; I/O priority has no documented per-process API for this use.
+  Nothing claims an effect it doesn't have (3.6).
+- **Re-test triggers:** a card result stores the Windows build and GPU driver versions. The driver version comes from
+  `IDXGIAdapter::CheckInterfaceSupport(IDXGIDevice)`'s UMD version (documented to return the user-mode driver
+  version); a change asks for a re-test instead of showing the old result.
+- **Verdict actions:** Better leaves the tweak on, Worse turns it off, No measurable difference puts back the state
+  from before the test. Results are stored locally only; exports carry CPU, GPU, RAM and Windows version, nothing else.

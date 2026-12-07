@@ -150,6 +150,44 @@ mod tests {
         }
     }
 
+    /// Step 12 "Done when": Benchmark Lab's protocol and statistics end to end with the test game.
+    /// Interleaved runs (A B B A …), 4 per side after a warm-up run that doesn't count. The same
+    /// frame cap on both sides must give "No measurable difference"; a 60 → 90 FPS cap must give
+    /// "Better" on average FPS (and "Worse" the other way round). CI only (elevated, see above).
+    #[test]
+    fn testgame_benchmark_lab_ab() {
+        use otx_sessions::ab::{compare, order, AbVerdict, Metric, RunMetrics, TestKind};
+        if !crate::platform::system_changes_allowed() {
+            eprintln!("skipped: needs elevation; CI sets OTX_ALLOW_SYSTEM_CHANGES=1");
+            return;
+        }
+        let cfg = otx_sessions::stats::Config::default();
+        let measure = |fps: u32| -> Option<RunMetrics> {
+            let fps = fps.to_string();
+            run_testgame(&["--fps", &fps, "--duration", "6"]).map(|(ft, _)| RunMetrics::from_frames(&ft, &cfg))
+        };
+        for (fps_b, want) in [(60, AbVerdict::NoDifference), (90, AbVerdict::Better)] {
+            let _warm_up = measure(60);
+            let (mut a, mut b) = (Vec::new(), Vec::new());
+            for side in order(4, true) {
+                let Some(m) = measure(if side == 'A' { 60 } else { fps_b }) else {
+                    return; // occluded: says nothing (manual check)
+                };
+                if side == 'A' {
+                    a.push(m)
+                } else {
+                    b.push(m)
+                }
+            }
+            let r = compare(&a, &b, TestKind::Fps, Metric::AvgFps);
+            println!("60 vs {fps_b} FPS: {:?} {:?}", r.verdict, r.metrics[0]);
+            assert_eq!(r.verdict, want, "60 vs {fps_b} FPS cap");
+            if want == AbVerdict::Better {
+                assert_eq!(compare(&b, &a, TestKind::Fps, Metric::AvgFps).verdict, AbVerdict::Worse);
+            }
+        }
+    }
+
     #[test]
     fn frame_time_math() {
         // 60 fps = 166 667 ticks apart; a 2 s pause is dropped.

@@ -136,7 +136,7 @@ struct PingState {
     kind: Option<PingTargetKind>,
 }
 
-fn public_v4(addr: &str) -> Option<Ipv4Addr> {
+pub(crate) fn public_v4(addr: &str) -> Option<Ipv4Addr> {
     let ip: IpAddr = addr
         .parse::<std::net::SocketAddr>()
         .map(|s| s.ip())
@@ -149,7 +149,7 @@ fn public_v4(addr: &str) -> Option<Ipv4Addr> {
 }
 
 /// The first router outside the home network, found with ICMP TTL-limited echoes to 1.1.1.1.
-fn first_isp_hop() -> Option<Ipv4Addr> {
+pub(crate) fn first_isp_hop() -> Option<Ipv4Addr> {
     let target = Ipv4Addr::new(1, 1, 1, 1);
     for ttl in 1..=6u8 {
         match otx_net::probe::echo(target, ttl, 32, false, 800, None) {

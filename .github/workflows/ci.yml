@@ -22,6 +22,7 @@ jobs:
         run: |
           cargo build --locked -p otx-testgame
           cargo test --locked -p otx-core testgame_cap_and_hitches -- --nocapture
+          cargo test --locked -p otx-core testgame_benchmark_lab_ab -- --nocapture
         env:
           OTX_ALLOW_SYSTEM_CHANGES: "1"
       - name: PC Checkup full scan on the CI runner (read-only, incl. the DPC/ISR trace)

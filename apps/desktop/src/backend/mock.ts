@@ -37,6 +37,8 @@ import type {
   TweakPreset,
 } from "./types";
 import { MOCK_SESSIONS } from "./mockSessions";
+import type { BenchRun } from "./generated/BenchRun";
+import type { ProcessRef } from "./generated/ProcessRef";
 import type { RepairId } from "./generated/RepairId";
 import { useSettings } from "../store/settings";
 import { DEFAULT_PROFILE } from "../store/profiles";
@@ -860,6 +862,48 @@ export class MockBackend implements Backend {
   }
 
   /** The browser can't write files: it downloads the export instead. */
+  /* ---------------- Benchmark Lab (preview: generated data, labelled as such) ---------------- */
+
+  private bench: { side: "A" | "B"; ping: boolean; at: number } | null = null;
+  private benchRuns = 0;
+
+  async benchRunStart(_target: ProcessRef, ping: boolean, side: "A" | "B") {
+    if (this.bench) throw new Error("A Benchmark Lab run is already being measured.");
+    this.bench = { side, ping, at: Date.now() };
+  }
+
+  async benchRunStop(): Promise<BenchRun> {
+    const b = this.bench;
+    if (!b) throw new Error("No Benchmark Lab run is being measured.");
+    this.bench = null;
+    this.benchRuns++;
+    const normal = (m: number, sd: number) => m + sd * Math.sqrt(-2 * Math.log(Math.random() || 1e-9)) * Math.cos(2 * Math.PI * Math.random());
+    // Side B is ~3 % faster with fewer stutters, so the preview shows a "Better" result.
+    const fps = normal(b.side === "B" ? 148 : 144, 1.4);
+    const seconds = Math.max(1, (Date.now() - b.at) / 1000);
+    return {
+      metrics: {
+        frames: Math.round(fps * seconds),
+        avgFps: fps,
+        low1Fps: normal(fps * 0.72, 1.2),
+        low01Fps: null,
+        p99Ms: normal(1000 / (fps * 0.75), 0.15),
+        stutters: Math.max(0, Math.round(normal(b.side === "B" ? 2 : 3, 1))),
+        frameSdMs: normal(1.1, 0.05),
+        pingMs: b.ping ? normal(b.side === "B" ? 27 : 29, 0.6) : null,
+        jitterMs: b.ping ? normal(1.2, 0.2) : null,
+        lossPct: b.ping ? 0 : null,
+      },
+      // Every seventh run is marked affected, so the repeat flow can be seen.
+      flags: this.benchRuns % 7 === 3 ? ["Other apps used more than 25% of the CPU for 4 s"] : [],
+      seconds,
+    };
+  }
+
+  async benchRunCancel() {
+    this.bench = null;
+  }
+
   async exportSession(id: number, format: "json" | "csv" | "html") {
     const r = this.sessions.find((x) => x.summary.id === id);
     if (!r) throw new Error("This session no longer exists.");

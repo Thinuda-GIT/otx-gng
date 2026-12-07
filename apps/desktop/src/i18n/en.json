@@ -149,6 +149,8 @@
     "simulateGameHint": "Phase 1 only. Tests glass auto-degrade, UI pausing and the live HUD without a real game.",
     "restoreShortcut": "Shortcut to restore normal internet",
     "restoreShortcutHint": "Removes every OTX.GNG firewall rule and QoS limit at once, from anywhere.",
+    "benchShortcut": "Benchmark Lab start/stop shortcut",
+    "benchShortcutHint": "Starts and stops runs from inside the game without switching windows. Only active while a Benchmark Lab test runs.",
     "core": "Core service",
     "coreHelp": "The privileged Windows service that applies and reverts changes. It accepts only typed requests from this app."
   }

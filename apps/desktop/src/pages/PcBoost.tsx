@@ -38,6 +38,9 @@ import { Divider, Empty, PageHeader, Panel, Row, Stat, ToggleRow } from "../comp
 import { ConfirmDialog, Glass, GlassBadge, TweakCard, GlassButton, GlassGauge, GlassModal, GlassSegmented, GlassSlider, GlassToggle, GlassTooltip } from "../design-system";
 import { formatGB, isValidIPv4, timeAgo } from "../lib/format";
 import { LEVEL_VIEW, manualSmartMethods } from "../lib/ramPolicy";
+import { personal } from "../lib/benchProtocol";
+import { useBench } from "../store/bench";
+import { useLive } from "../store/live";
 import { useSettings } from "../store/settings";
 import { useUi } from "../store/ui";
 
@@ -166,6 +169,8 @@ function SystemTweaks() {
     return order.map((g) => ({ id: g, name: names[g], items: sorted.filter((t) => t.group === g) })).filter((g) => g.items.length);
   }, [tweaks]);
   const owwCount = useMemo(() => presetTargets("onlyWhatWorks", tweaks).size, [tweaks]);
+  const benchResults = useBench((x) => x.results);
+  const sysInfo = useLive((x) => x.system?.info ?? null);
 
   return (
     <div>
@@ -230,6 +235,7 @@ function SystemTweaks() {
                   disabled={busy === "preset"}
                   onToggle={(v) => void toggle(t, v)}
                   onTest={card ? () => go("benchmark", `ab:${t.id}`) : undefined}
+                  personal={personal(benchResults[t.id], sysInfo)}
                   badges={
                     <>
                       {t.beta && <GlassBadge tone="beta">Experimental</GlassBadge>}

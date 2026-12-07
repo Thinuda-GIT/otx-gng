@@ -23,8 +23,8 @@ export const MOCK_SYSTEM: SystemSnapshot = {
     os: { name: "Windows 11", build: 26100, ubr: 2314, displayVersion: "24H2", edition: "Core", supported: true },
     cpu: { model: "Intel Core i7-12700H", cores: 14, threads: 20, hybrid: true, performanceCores: 6, efficiencyCores: 8 },
     gpus: [
-      { name: "NVIDIA GeForce RTX 3060 Laptop GPU", vendor: "nvidia", dedicatedVramMb: 6144, integrated: false },
-      { name: "Intel Iris Xe Graphics", vendor: "intel", dedicatedVramMb: 128, integrated: true },
+      { name: "NVIDIA GeForce RTX 3060 Laptop GPU", vendor: "nvidia", dedicatedVramMb: 6144, integrated: false, driverVersion: "32.0.15.6614" },
+      { name: "Intel Iris Xe Graphics", vendor: "intel", dedicatedVramMb: 128, integrated: true, driverVersion: "31.0.101.5592" },
     ],
     ramMb: 15_872,
     disk: { model: "NVMe SSD 1 TB", kind: "nvme", systemDrive: "C:" },

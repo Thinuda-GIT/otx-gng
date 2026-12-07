@@ -12,7 +12,7 @@ use otx_protocol::{
 };
 use windows::core::{Interface, GUID, PCWSTR};
 use windows::Win32::Foundation::{CloseHandle, LocalFree, ERROR_BUFFER_OVERFLOW, ERROR_SUCCESS, HANDLE, HLOCAL};
-use windows::Win32::Graphics::Dxgi::{CreateDXGIFactory1, IDXGIFactory1, DXGI_ADAPTER_FLAG_SOFTWARE};
+use windows::Win32::Graphics::Dxgi::{CreateDXGIFactory1, IDXGIDevice, IDXGIFactory1, DXGI_ADAPTER_FLAG_SOFTWARE};
 use windows::Win32::NetworkManagement::IpHelper::{GetAdaptersAddresses, GAA_FLAG_INCLUDE_GATEWAYS, IP_ADAPTER_ADDRESSES_LH};
 use windows::Win32::NetworkManagement::Ndis::IfOperStatusUp;
 use windows::Win32::Networking::WinSock::AF_UNSPEC;
@@ -234,11 +234,16 @@ pub fn gpu_info() -> Result<Vec<GpuInfo>, String> {
         }
         let vendor = logic::gpu_vendor(desc.VendorId);
         let vram = (desc.DedicatedVideoMemory as u64) / (1024 * 1024);
+        // The user-mode driver version (IDXGIAdapter::CheckInterfaceSupport, pUMDVersion).
+        let driver_version = unsafe { adapter.CheckInterfaceSupport(&IDXGIDevice::IID) }
+            .ok()
+            .map(logic::driver_version);
         out.push(GpuInfo {
             name,
             vendor,
             dedicated_vram_mb: vram,
             integrated: logic::gpu_is_integrated(vendor, vram),
+            driver_version,
         });
         let _ = adapter.as_raw(); // keep the Interface import meaningful across windows versions
     }

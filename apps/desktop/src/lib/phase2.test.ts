@@ -37,7 +37,7 @@ describe("first-run recommendation", () => {
   it("warns about HDDs and integrated graphics", () => {
     const r = recommend(withInfo((i) => {
       i.disk = { model: "x", kind: "hdd", systemDrive: "C:" };
-      i.gpus = [{ name: "Intel UHD", vendor: "intel", dedicatedVramMb: 128, integrated: true }];
+      i.gpus = [{ name: "Intel UHD", vendor: "intel", dedicatedVramMb: 128, integrated: true, driverVersion: null }];
     }));
     expect(r.cautions.some((x) => x.includes("hard disk"))).toBe(true);
     expect(r.cautions.some((x) => x.includes("Integrated graphics"))).toBe(true);

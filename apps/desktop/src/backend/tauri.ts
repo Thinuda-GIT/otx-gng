@@ -34,6 +34,8 @@ import type {
 import type { MatchRecord, MatchSummary } from "./types";
 import type { CheckupReport } from "./generated/CheckupReport";
 import type { RepairId } from "./generated/RepairId";
+import type { BenchRun } from "./generated/BenchRun";
+import type { ProcessRef } from "./generated/ProcessRef";
 
 interface ProbeStats {
   sent: number;
@@ -643,6 +645,18 @@ export class TauriBackend extends MockBackend {
   }
 
   /* ---------------- Sessions (Step 5) ---------------- */
+
+  override async benchRunStart(target: ProcessRef, ping: boolean) {
+    await invoke("bench_run_start", { target, ping });
+  }
+
+  override async benchRunStop() {
+    return invoke<BenchRun>("bench_run_stop");
+  }
+
+  override async benchRunCancel() {
+    await invoke("bench_run_cancel");
+  }
 
   override async listSessions() {
     return invoke<MatchSummary[]>("sessions_list");

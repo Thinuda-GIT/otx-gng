@@ -1,11 +1,13 @@
 //! Game sessions (MASTER_PROMPT Step 5). Everything here is pure logic or local storage, so it is
 //! unit tested without a game, a GPU or the Core:
 //! * [`stats`] — Appendix B frame statistics (average FPS, 1 % / 0.1 % lows, P99, stutters);
+//! * [`ab`] — Benchmark Lab run metrics, the exact Mann–Whitney U test and A/B verdicts;
 //! * [`correlate`] — the "What happened" correlation rule;
 //! * [`detect`] — how detection signals combine into "game" or "not a game";
 //! * [`store`] — SQLite (WAL) storage with retention;
 //! * [`export`] — JSON, CSV and a self-contained HTML report.
 
+pub mod ab;
 pub mod bottleneck;
 pub mod correlate;
 pub mod detect;

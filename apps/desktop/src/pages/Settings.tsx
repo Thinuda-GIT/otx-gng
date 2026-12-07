@@ -43,7 +43,7 @@ export function Settings() {
   const gpuTier = useLive((x) => x.gpuTier);
   const system = useLive((x) => x.system);
   const core = useLive((x) => x.core);
-  const [capturing, setCapturing] = useState<null | "restartShortcut" | "restoreShortcut">(null);
+  const [capturing, setCapturing] = useState<null | "restartShortcut" | "restoreShortcut" | "benchShortcut">(null);
   const [resetOpen, setResetOpen] = useState(false);
   const [revertOpen, setRevertOpen] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
@@ -144,6 +144,12 @@ export function Settings() {
             <Row label={t("settings.restoreShortcut")} hint={capturing === "restoreShortcut" ? t("settings.shortcutHint") : t("settings.restoreShortcutHint")}>
               <GlassButton size="sm" icon={<Keyboard size={14} />} onClick={() => setCapturing("restoreShortcut")} aria-live="polite">
                 {capturing === "restoreShortcut" ? "Press keys…" : s.restoreShortcut}
+              </GlassButton>
+            </Row>
+            <Divider />
+            <Row label={t("settings.benchShortcut")} hint={capturing === "benchShortcut" ? t("settings.shortcutHint") : t("settings.benchShortcutHint")}>
+              <GlassButton size="sm" icon={<Keyboard size={14} />} onClick={() => setCapturing("benchShortcut")} aria-live="polite">
+                {capturing === "benchShortcut" ? "Press keys…" : s.benchShortcut}
               </GlassButton>
             </Row>
             <Divider />

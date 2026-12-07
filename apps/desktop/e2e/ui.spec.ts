@@ -318,7 +318,8 @@ test("pc boost: tweak cards and Only what works preset", async ({ page }) => {
   await dlg.getByRole("button", { name: "Apply" }).click();
   await expect(page.getByText("Only what works applied")).toBeVisible();
   await page.getByRole("button", { name: "Test this on my PC" }).first().click();
-  await expect(page.getByText(/^Testing: /)).toBeVisible();
+  await expect(page.getByRole("tab", { name: "One tweak" })).toHaveAttribute("aria-selected", "true");
+  await expect(page.getByRole("combobox", { name: "Tweak" })).toHaveValue(/.+/);
 });
 
 test("pc boost: startup tab turns an app off like Task Manager", async ({ page }) => {
@@ -470,4 +471,51 @@ test("network 2.0: bufferbloat wizard, Wi-Fi Doctor, pause during play, shaper s
   await expect(dlg.getByText("Download limits and DSCP priority are Not available", { exact: false })).toBeVisible();
   await dlg.getByRole("button", { name: "Cancel" }).click();
   await expect(page.getByText("Download limits are Not available", { exact: false })).toBeVisible();
+});
+
+test("benchmark lab 2.0: checklist, warm-up and interleaved runs, verdict on the Tweak Card (Step 12)", async ({ page }) => {
+  test.setTimeout(120_000);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await boot(page, "full");
+  await open(page, "Benchmark Lab");
+  await page.getByRole("tab", { name: "One tweak" }).click();
+  await expect(page.getByText("At least 4: with 3 runs per side the smallest possible p-value is 0.100", { exact: false })).toBeVisible();
+  const startTest = page.getByRole("button", { name: "Start test" });
+  await expect(startTest).toBeDisabled();
+  const boxes = page.getByRole("list", { name: "Checklist" }).getByRole("checkbox");
+  for (let i = 0; i < (await boxes.count()); i++) await boxes.nth(i).check();
+  await expect(startTest).toBeEnabled();
+
+  // A short test (1 s runs) on the Windows Game Mode card, so the whole protocol runs here.
+  await page.evaluate(() =>
+    localStorage.setItem(
+      "otx-bench",
+      JSON.stringify({
+        state: {
+          progress: { mode: "tweak", cardId: "game-mode", game: "Counter-Strike 2", kind: "fps", primary: "low1Fps", runsPerSide: 4, seconds: 1, scene: "Practice range", interleaved: true, plan: ["W", "A", "B", "B", "A", "A", "B", "B", "A"], done: [], tweakWasOn: false, startedAt: Date.now() },
+          last: null,
+          results: {},
+        },
+        version: 1,
+      }),
+    ),
+  );
+  await page.reload();
+  await open(page, "Benchmark Lab");
+  await expect(page.getByText("Warm-up (doesn't count)").first()).toBeVisible();
+  const results = page.getByRole("table", { name: "Benchmark results" });
+  for (let i = 0; i < 40 && !(await results.isVisible()); i++) {
+    const keep = page.getByRole("button", { name: "Keep it" });
+    const start = page.getByRole("button", { name: "Start run" });
+    if (await keep.isVisible()) await keep.click();
+    else if (await start.isVisible()) await start.click();
+    await page.waitForTimeout(1000);
+  }
+  await expect(results).toBeVisible();
+  await expect(page.getByText(/1% low FPS [+-]\d+\.\d% \(4 vs 4 runs, p = /)).toBeVisible();
+  await expect(page.getByRole("button", { name: "CSV" })).toBeVisible();
+
+  await open(page, "PC Boost");
+  await expect(page.getByText(/(Helped on this PC|No measurable difference|Worse on this PC)/).first()).toBeVisible();
+  await expect(page.getByText(/4 vs 4 runs, p = /).first()).toBeVisible();
 });
