@@ -95,7 +95,7 @@ export function useGameWatcher(): void {
         const failed = r.steps.filter((s) => s.status === "failed");
         ui().toast({
           tone: failed.length ? "warn" : "ok",
-          title: `Game Mode on for ${exe}`,
+          title: exe ? `Game Mode on for ${exe}` : "Boost on",
           body: failed.length ? failed.map((f) => `${f.label}: ${f.detail}`).join("; ") : `${Math.max(0, r.freedMb)} MB freed. Everything reverts when the game closes.`,
         });
       }),
@@ -104,7 +104,7 @@ export function useGameWatcher(): void {
         ui().logActivity(`${m.name} session saved`);
         useLive.getState().bumpSessions();
       }),
-      onDesktopEvent<[string, string]>("game-mode-failed", ([exe, msg]) => ui().toast({ tone: "error", title: `Game Mode could not start for ${exe}`, body: msg })),
+      onDesktopEvent<[string, string]>("game-mode-failed", ([exe, msg]) => ui().toast({ tone: "error", title: `Game Mode could not start for ${exe}`, body: msg, critical: true })),
     ];
     return () => offs.forEach((p) => void p.then((off) => off()));
   }, []);

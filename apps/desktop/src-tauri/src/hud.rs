@@ -48,6 +48,12 @@ pub fn toggle(app: &AppHandle) {
         st.hud.hidden.load(Ordering::Acquire)
     };
     let _ = app.emit("hud-toggled", (hidden, allowed));
+    crate::tray::refresh(app);
+}
+
+/// Not hidden with the hotkey or the tray menu.
+pub fn shown(app: &AppHandle) -> bool {
+    app.try_state::<AppState>().is_some_and(|st| !st.hud.hidden.load(Ordering::Acquire))
 }
 
 fn allowed_for(cfg: &crate::automation::AutoConfig, game_id: &str) -> bool {
@@ -157,6 +163,7 @@ pub fn spawn(app: AppHandle) {
             if now_game != last_game {
                 // A new game (or none): the hotkey's "hidden" was for the old one; its capture ends.
                 st.hud.hidden.store(false, Ordering::Release);
+                crate::tray::refresh(&app);
                 if peeking {
                     let _ = tauri::async_runtime::block_on(st.core.call(Request::EndPeek));
                     peeking = false;

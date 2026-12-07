@@ -1,5 +1,6 @@
 /** Non-persisted UI state: navigation, overlays, toasts and the activity feed. */
 import { create } from "zustand";
+import { flushHeld, HELD_MAX, OPEN_GATE, routeToast, type Gate } from "../lib/etiquette";
 
 export type PageId =
   | "home"
@@ -21,6 +22,8 @@ export interface Toast {
   tone: "ok" | "warn" | "error" | "info";
   title: string;
   body?: string;
+  /** Shown even while the user plays (Step 14), e.g. "Boost was reverted after an error". */
+  critical?: boolean;
 }
 
 export interface Activity {
@@ -38,6 +41,13 @@ interface UiStore {
   toggleGroup: (id: string) => void;
   paletteOpen: boolean;
   toasts: Toast[];
+  /** Step 14: messages held while the user plays, shown when the session ends. */
+  held: Omit<Toast, "id">[];
+  gate: Gate;
+  setGate: (g: Gate) => void;
+  /** Hotkeys Windows refused (already used by another app), by accelerator. */
+  shortcutFailures: string[];
+  setShortcutFailures: (f: string[]) => void;
   activity: Activity[];
   unread: number;
   go: (page: PageId, tab?: string) => void;
@@ -52,7 +62,9 @@ interface UiStore {
 
 let seq = 0;
 
-export const useUi = create<UiStore>()((set) => ({
+const windowFocused = () => typeof document !== "undefined" && document.hasFocus();
+
+export const useUi = create<UiStore>()((set, get) => ({
   page: "home",
   subTab: {},
   sidebarCollapsed: false,
@@ -60,6 +72,19 @@ export const useUi = create<UiStore>()((set) => ({
   toggleGroup: (id) => set((s) => ({ closedGroups: s.closedGroups.includes(id) ? s.closedGroups.filter((g) => g !== id) : [...s.closedGroups, id] })),
   paletteOpen: false,
   toasts: [],
+  held: [],
+  gate: OPEN_GATE,
+  setGate: (gate) => {
+    const was = get().gate.queue;
+    set({ gate });
+    if (!was || gate.queue) return;
+    const { shown, more } = flushHeld(get().held);
+    set({ held: [] });
+    if (more > 0) get().toast({ tone: "info", title: `${more + shown.length} messages while you played`, body: "The latest are below; all of them are in Recent activity." });
+    shown.forEach((t) => get().toast(t));
+  },
+  shortcutFailures: [],
+  setShortcutFailures: (shortcutFailures) => set({ shortcutFailures }),
   activity: [],
   unread: 0,
   go: (page, tab) => set((s) => ({ page, subTab: tab ? { ...s.subTab, [page]: tab } : s.subTab })),
@@ -67,6 +92,10 @@ export const useUi = create<UiStore>()((set) => ({
   toggleSidebar: () => set((s) => ({ sidebarCollapsed: !s.sidebarCollapsed })),
   setPalette: (paletteOpen) => set({ paletteOpen }),
   toast: (t) => {
+    if (routeToast(get().gate, !!t.critical, windowFocused()) === "hold") {
+      set((s) => ({ held: [...s.held, t].slice(-HELD_MAX) }));
+      return;
+    }
     const id = ++seq;
     set((s) => ({ toasts: [...s.toasts.slice(-3), { ...t, id }] }));
     setTimeout(() => set((s) => ({ toasts: s.toasts.filter((x) => x.id !== id) })), 5200);

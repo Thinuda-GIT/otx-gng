@@ -35,6 +35,37 @@ const ACCENTS: { value: Accent; rgb: string }[] = [
   { value: "amber", rgb: "255 176 32" },
 ];
 
+type Capturing = null | "restartShortcut" | "restoreShortcut" | "benchShortcut" | "hudShortcut";
+
+/** One hotkey: the combination, an on/off switch (Step 14: only hotkeys the user turned on are
+ *  registered) and, inline, whether Windows refused it. */
+function ShortcutRow(p: {
+  label: string;
+  hint: string | undefined;
+  keyName: "restartShortcut" | "restoreShortcut" | "hudShortcut";
+  onKey: "restartShortcutOn" | "restoreShortcutOn" | "hudShortcutOn";
+  capturing: Capturing;
+  setCapturing: (c: Capturing) => void;
+  failures: string[];
+}) {
+  const { t } = useTranslation();
+  const combo = useSettings((s) => s[p.keyName]);
+  const on = useSettings((s) => s[p.onKey]);
+  const set = useSettings((s) => s.set);
+  const taken = on && p.failures.includes(combo);
+  const hint = p.capturing === p.keyName ? t("settings.shortcutHint") : taken ? t("settings.shortcutTaken") : !on ? [p.hint, t("settings.shortcutOff")].filter(Boolean).join(" ") : p.hint;
+  return (
+    <Row label={p.label} hint={hint} badge={taken ? <GlassBadge tone="warn">{t("settings.shortcutTakenBadge")}</GlassBadge> : undefined}>
+      <div className="flex items-center gap-3">
+        <GlassButton size="sm" icon={<Keyboard size={14} />} onClick={() => p.setCapturing(p.keyName)} aria-live="polite" disabled={!on}>
+          {p.capturing === p.keyName ? "Press keys…" : combo}
+        </GlassButton>
+        <GlassToggle label={`${p.label}: on`} checked={on} onChange={(v) => set(p.onKey, v)} />
+      </div>
+    </Row>
+  );
+}
+
 export function Settings() {
   const { t } = useTranslation();
   const s = useSettings();
@@ -44,7 +75,8 @@ export function Settings() {
   const gpuTier = useLive((x) => x.gpuTier);
   const system = useLive((x) => x.system);
   const core = useLive((x) => x.core);
-  const [capturing, setCapturing] = useState<null | "restartShortcut" | "restoreShortcut" | "benchShortcut" | "hudShortcut">(null);
+  const [capturing, setCapturing] = useState<Capturing>(null);
+  const failures = useUi((x) => x.shortcutFailures);
   const [resetOpen, setResetOpen] = useState(false);
   const [revertOpen, setRevertOpen] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
@@ -136,17 +168,9 @@ export function Settings() {
           <Panel title={t("settings.advanced")}>
             <ToggleRow label={t("settings.hardware")} help={t("settings.hardwareHint")} checked={s.hardwareMonitoring} onChange={(v) => s.set("hardwareMonitoring", v)} />
             <Divider />
-            <Row label={t("settings.shortcut")} hint={capturing === "restartShortcut" ? t("settings.shortcutHint") : undefined}>
-              <GlassButton size="sm" icon={<Keyboard size={14} />} onClick={() => setCapturing("restartShortcut")} aria-live="polite">
-                {capturing === "restartShortcut" ? "Press keys…" : s.restartShortcut}
-              </GlassButton>
-            </Row>
+            <ShortcutRow label={t("settings.shortcut")} hint={undefined} keyName="restartShortcut" onKey="restartShortcutOn" capturing={capturing} setCapturing={setCapturing} failures={failures} />
             <Divider />
-            <Row label={t("settings.restoreShortcut")} hint={capturing === "restoreShortcut" ? t("settings.shortcutHint") : t("settings.restoreShortcutHint")}>
-              <GlassButton size="sm" icon={<Keyboard size={14} />} onClick={() => setCapturing("restoreShortcut")} aria-live="polite">
-                {capturing === "restoreShortcut" ? "Press keys…" : s.restoreShortcut}
-              </GlassButton>
-            </Row>
+            <ShortcutRow label={t("settings.restoreShortcut")} hint={t("settings.restoreShortcutHint")} keyName="restoreShortcut" onKey="restoreShortcutOn" capturing={capturing} setCapturing={setCapturing} failures={failures} />
             <Divider />
             <Row label={t("settings.benchShortcut")} hint={capturing === "benchShortcut" ? t("settings.shortcutHint") : t("settings.benchShortcutHint")}>
               <GlassButton size="sm" icon={<Keyboard size={14} />} onClick={() => setCapturing("benchShortcut")} aria-live="polite">
@@ -196,11 +220,7 @@ export function Settings() {
               />
             </Row>
             <Divider />
-            <Row label={t("settings.hudShortcut")} hint={capturing === "hudShortcut" ? t("settings.shortcutHint") : t("settings.hudShortcutHint")}>
-              <GlassButton size="sm" icon={<Keyboard size={14} />} onClick={() => setCapturing("hudShortcut")} aria-live="polite">
-                {capturing === "hudShortcut" ? "Press keys…" : s.hudShortcut}
-              </GlassButton>
-            </Row>
+            <ShortcutRow label={t("settings.hudShortcut")} hint={t("settings.hudShortcutHint")} keyName="hudShortcut" onKey="hudShortcutOn" capturing={capturing} setCapturing={setCapturing} failures={failures} />
             <HudPreview style={s.hudStyle} corner={s.hudCorner} />
             <p className="mt-3 text-[12px] text-t2">{t("settings.hudFullscreen")}</p>
           </Panel>

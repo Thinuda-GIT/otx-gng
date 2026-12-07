@@ -786,6 +786,11 @@ export async function setCloseToTray(enabled: boolean): Promise<void> {
   await invoke("set_close_to_tray", { enabled });
 }
 
+/** Step 14: whether non-critical messages should wait (the user is playing or busy). */
+export async function notifyGate(): Promise<import("../lib/etiquette").Gate> {
+  return invoke("notify_gate");
+}
+
 /** Returns accelerators that could not be registered (already taken by another app). */
 export async function setShortcuts(bindings: [string, string][]): Promise<string[]> {
   return invoke<string[]>("set_shortcuts", { bindings });

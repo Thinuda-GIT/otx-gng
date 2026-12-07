@@ -207,7 +207,7 @@ fn display_name(st: &AppState, g: &Running) -> String {
         .unwrap_or_else(|| g.exe.trim_end_matches(".exe").trim_end_matches(".EXE").to_string())
 }
 
-fn default_profile() -> SessionProfile {
+pub(crate) fn default_profile() -> SessionProfile {
     SessionProfile {
         game_priority: PriorityLevel::High,
         background: vec![],
@@ -263,6 +263,7 @@ pub fn spawn(app: AppHandle) {
                 crate::recorder::stop(&app);
                 // The Core's own watchdog reverts the session; just tell the UI.
                 let _ = app.emit("game-closed", old);
+                crate::tray::set_boost(&app, false);
             }
             if let Some(g) = now {
                 let _ = app.emit("game-started", g.clone());
@@ -307,9 +308,12 @@ pub fn spawn(app: AppHandle) {
                                 ));
                             }
                             let _ = app.emit("game-mode-started", (g.exe.clone(), report));
+                            crate::tray::set_boost(&app, true);
                         }
                         Ok(_) => {}
                         Err(e) => {
+                            // Critical: whatever it changed was put back. Quietly, never taking focus.
+                            crate::etiquette::critical(&app, "Game Mode didn't start (changes were put back)", &e.message);
                             let _ = app.emit("game-mode-failed", (g.exe.clone(), e.message));
                         }
                     }

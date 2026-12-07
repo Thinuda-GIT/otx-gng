@@ -114,4 +114,14 @@ Record each run in `PROGRESS.md` with date, Windows build and result.
 | M1 | Over a real game | Test PC: allow the Mini HUD in a DirectX 11/12 game's profile, play borderless, then windowed | Values update about twice a second and match the Usage Monitor; clicks reach the game through the HUD; the game keeps focus; the HUD hides when you Alt+Tab away. Also run PresentMon with and without the HUD and record the game's present mode in each case (a window over a borderless game can move it from independent flip to composed flip) |
 | M2 | Exclusive fullscreen | Same game in exclusive fullscreen | The HUD isn't visible (expected); nothing flickers or minimises |
 | M3 | Strict anti-cheat | A game with a kernel-level anti-cheat: allow the HUD after the notice, play a match | No anti-cheat warning or kick; record the game and anti-cheat in ANTICHEAT_NOTES.md either way |
-| M4 | Hotkey with the window in the tray | Close OTX to the tray, start an allowed game, press Shift+Ctrl+Alt+H twice | The HUD hides and comes back; the game keeps focus |
+| M4 | Hotkey with the window in the tray | Turn the Mini HUD hotkey on in General Settings, close OTX to the tray, start an allowed game, press Shift+Ctrl+Alt+H twice | The HUD hides and comes back; the game keeps focus |
+
+## Game-time etiquette (Step 14)
+
+| ID | What | How | Pass when |
+|----|------|-----|-----------|
+| E1 | Fullscreen game, nothing interrupts | Test PC: start a game in exclusive fullscreen, then borderless, with OTX open in the tray. While playing: let a session end in another game profile's automation, trigger a Benchmark Lab notice, launch OTX.GNG a second time from the Start menu | No OTX window, toast banner or sound appears over the game; the game keeps focus and stays in fullscreen. After quitting the game the held messages appear in OTX (the last three, plus "N messages while you played") |
+| E2 | Critical message while playing | Same game; make Game Mode fail (for example stop the Core service while the game starts) | A Windows notification goes straight to the notification centre (no banner over the game), the tray tooltip shows the message, the game keeps focus |
+| E3 | Toast attribution | Installed build (not dev): trigger E2 on the desktop | The notification shows "OTX.GNG" as its app (the Start menu shortcut's AppUserModelID matches `io.github.otxgng.app`) |
+| E4 | Tray menu | Right-click the tray icon with no game: Boost now, then End boost; Mini HUD; Revert everything; Quit with a boost active | Boost starts and ends without opening the window; the item text follows; Quit asks first and Cancel keeps OTX running |
+| E5 | Hotkey clash | Turn on a hotkey another running app already holds | The Settings row says Windows refused it, and a message names it |

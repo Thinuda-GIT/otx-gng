@@ -341,3 +341,30 @@ Format: date · decision · why · alternatives considered.
   (`serde(other)`) instead of failing the whole automation config, and the UI import drops such values.
 - **Kept:** Rust (`{:.0}`, round-half-even on exact ties) and JS (`toFixed`) can differ on exact .5 ties in the
   preview; the preview shows sample values only, so this is left as is.
+
+## 2026-12-07 — D-v3-24: Game-time etiquette (Step 14)
+- **Who decides:** the app's Rust side answers "may I interrupt?" (`notify_gate`: Windows' notification state, the
+  detected game in front, a running game session); the UI holds its own toasts while the answer is no. Rust only
+  sends critical messages itself, because the UI may be closed to the tray.
+- **"Until the session ends":** a running game or an active boost counts as a session, so messages wait even when
+  the game is briefly in the background. Exception: when OTX.GNG's own window has focus the user is looking at it,
+  and feedback for what they clicked is shown at once.
+- **Critical = something was undone or couldn't be done** (Game Mode failed and was put back, Boost couldn't start
+  or end). Shown as a silent toast that goes straight to the notification centre while the user is busy
+  (`ToastNotification.SuppressPopup`), plus the tray tooltip until the icon is clicked. No balloon tips (they can
+  take focus on older systems) and no window activation.
+- **No focus stealing:** the window is only activated when the user asked: the tray icon or menu, or the first
+  launch. A second launch while a game is in front is ignored (logged). The only focus call in the app is the
+  window's `set_focus` in `show_main` (Tauri uses `SetForegroundWindow` for it), behind `may_activate`; there is no
+  `BringWindowToTop`.
+- **Hotkeys off by default:** the spec says only hotkeys the user enabled. Existing users' hotkeys are off after the
+  update too (settings v3); the Settings rows say how to turn them on. The Mini HUD can always be toggled from the
+  tray. Defaults use three modifiers (Shift+Ctrl+Alt+…), which games rarely bind.
+- **Tray Boost runs in Rust** with the running game's profile (or the default profile) so it works with the window
+  closed; the old "Restore normal internet" tray item moved to its hotkey and the command palette (the spec's tray
+  menu has five items).
+- **AUMID (Experimental until E3 passes):** toasts of an unpackaged app need an AppUserModelID that a Start menu
+  shortcut carries. The app sets `io.github.otxgng.app` (the bundle identifier) for its process; whether the Tauri NSIS
+  installer gives its shortcut the same id was not verified here (no installer source or official doc checked
+  offline), so manual check E3 decides, and Step 18's installer work adds the id to the shortcut if it is missing. If
+  no toast can be shown, the tray tooltip still carries the message.

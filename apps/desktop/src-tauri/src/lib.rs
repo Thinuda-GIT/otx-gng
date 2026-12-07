@@ -10,6 +10,7 @@ mod bench;
 mod boost;
 mod checkup;
 mod core_client;
+mod etiquette;
 mod foreground;
 mod games;
 mod geo;
@@ -18,6 +19,7 @@ mod net;
 mod quality;
 mod recorder;
 mod startup;
+mod tray;
 mod webview_memory;
 
 use core_client::CoreClient;
@@ -27,8 +29,6 @@ use otx_protocol::{
 };
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Mutex;
-use tauri::menu::{Menu, MenuItem, PredefinedMenuItem};
-use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
 use tauri::{AppHandle, Emitter, Manager, WindowEvent};
 use tauri_plugin_global_shortcut::{GlobalShortcutExt, Shortcut, ShortcutState};
 
@@ -43,6 +43,9 @@ pub struct AppState {
     pub recorder: recorder::Recorder,
     pub bench: bench::Bench,
     pub hud: hud::HudState,
+    /// A Boost session is active (started from the UI, the tray or automatic Game Mode).
+    pub boost_active: AtomicBool,
+    tray: Mutex<Option<tray::Items>>,
     /// Unprivileged live monitor (no handles to other processes are opened).
     monitor: std::sync::Arc<Mutex<Option<otx_monitor::Monitor>>>,
     close_to_tray: AtomicBool,
@@ -65,7 +68,13 @@ fn ui_visibility(app: AppHandle, state: tauri::State<'_, AppState>, visible: boo
 }
 
 /// Shows the main window, recreating it (and its web view) if it was closed to the tray.
-fn show_main(app: &AppHandle) {
+/// `user_asked`: the tray icon or menu. Anything else never brings the window to the front while
+/// a game or a full-screen app is in front (Step 14).
+fn show_main(app: &AppHandle, user_asked: bool) {
+    if !etiquette::may_activate(user_asked, etiquette::user_state(), etiquette::game_in_front(app)) {
+        tracing::info!("not showing the window: a game or full-screen app is in front");
+        return;
+    }
     if app.get_webview_window("main").is_none() {
         if let Some(cfg) = app.config().app.windows.first().cloned() {
             if let Ok(w) = tauri::WebviewWindowBuilder::from_config(app, &cfg).and_then(|b| b.build()) {
@@ -274,52 +283,10 @@ fn set_shortcuts(app: AppHandle, state: tauri::State<'_, AppState>, bindings: Ve
     failed
 }
 
-fn build_tray(app: &tauri::App) -> tauri::Result<()> {
-    let item = |id: &str, label: &str, enabled: bool| MenuItem::with_id(app, id, label, enabled, None::<&str>);
-    let open = item("open", "Open OTX.GNG", true)?;
-    let boost = item("boost", "Boost now", true)?;
-    let game_mode = item("gameMode", "Game Mode (arrives in Phase 5)", false)?;
-    let restore = item("restoreInternet", "Restore normal internet", true)?;
-    let revert = item("revertAll", "Revert everything", true)?;
-    let quit = item("quit", "Quit", true)?;
-    let sep1 = PredefinedMenuItem::separator(app)?;
-    let sep2 = PredefinedMenuItem::separator(app)?;
-    let menu = Menu::with_items(app, &[&open, &sep1, &boost, &game_mode, &restore, &revert, &sep2, &quit])?;
-
-    let mut builder = TrayIconBuilder::with_id("main")
-        .tooltip(BRAND_LINE)
-        .menu(&menu)
-        .show_menu_on_left_click(false)
-        .on_menu_event(|app, e| match e.id.as_ref() {
-            "open" => show_main(app),
-            "quit" => app.exit(0),
-            other => {
-                // The UI owns these actions (and shows what happened).
-                show_main(app);
-                let _ = app.emit("tray-action", other.to_string());
-            }
-        })
-        .on_tray_icon_event(|tray, e| {
-            if let TrayIconEvent::Click {
-                button: MouseButton::Left,
-                button_state: MouseButtonState::Up,
-                ..
-            } = e
-            {
-                show_main(tray.app_handle());
-            }
-        });
-    if let Some(icon) = app.default_window_icon() {
-        builder = builder.icon(icon.clone());
-    }
-    builder.build(app)?;
-    Ok(())
-}
-
 pub fn run() {
     tauri::Builder::default()
         // Must be first: a second launch focuses the running window instead of starting again.
-        .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| show_main(app)))
+        .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| show_main(app, false)))
         .plugin(tauri_plugin_autostart::init(
             tauri_plugin_autostart::MacosLauncher::LaunchAgent,
             Some(vec!["--minimized"]),
@@ -358,6 +325,7 @@ pub fn run() {
             app_restart,
             set_close_to_tray,
             set_shortcuts,
+            etiquette::notify_gate,
             bench::bench_run_start,
             bench::bench_run_stop,
             bench::bench_run_cancel,
@@ -426,7 +394,8 @@ pub fn run() {
             recorder::session_export
         ])
         .setup(|app| {
-            build_tray(app)?;
+            etiquette::set_app_id();
+            tray::build(app)?;
             // Started by autostart with --minimized: stay in the tray.
             let minimized = std::env::args().any(|a| a == "--minimized");
             if let Some(w) = app.get_webview_window("main") {

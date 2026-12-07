@@ -377,13 +377,19 @@ pub async fn game_settings(state: tauri::State<'_, AppState>, id: String, gpu: u
 
 #[tauri::command]
 pub async fn session_start(
+    app: tauri::AppHandle,
     state: tauri::State<'_, AppState>,
     game: Option<ProcessRef>,
     profile: SessionProfile,
     dry_run: bool,
 ) -> Result<SessionReport, String> {
     match state.core.call(Request::StartSession { game, profile, dry_run }).await {
-        Ok(Response::Session(r)) => Ok(r),
+        Ok(Response::Session(r)) => {
+            if !dry_run {
+                crate::tray::set_boost(&app, true);
+            }
+            Ok(r)
+        }
         Ok(_) => Err("unexpected reply from the Core".into()),
         Err(e) if e.link != otx_protocol::CoreLink::Connected => {
             Err("Game Mode needs the OTX.GNG Core service, which is not running.".into())
@@ -393,9 +399,12 @@ pub async fn session_start(
 }
 
 #[tauri::command]
-pub async fn session_end(state: tauri::State<'_, AppState>) -> Result<SessionReport, String> {
+pub async fn session_end(app: tauri::AppHandle, state: tauri::State<'_, AppState>) -> Result<SessionReport, String> {
     match state.core.call(Request::EndSession).await {
-        Ok(Response::Session(r)) => Ok(r),
+        Ok(Response::Session(r)) => {
+            crate::tray::set_boost(&app, false);
+            Ok(r)
+        }
         Ok(_) => Err("unexpected reply from the Core".into()),
         Err(e) => Err(e.message),
     }

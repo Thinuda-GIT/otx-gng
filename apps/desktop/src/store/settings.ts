@@ -29,6 +29,10 @@ export interface Settings {
   sensorBridgePort: number;
   restartShortcut: string;
   restoreShortcut: string;
+  /** Step 14: a hotkey is registered only when the user turned it on. */
+  restartShortcutOn: boolean;
+  restoreShortcutOn: boolean;
+  hudShortcutOn: boolean;
   /** Benchmark Lab: starts and stops runs from inside the game (registered only during a test). */
   benchShortcut: string;
   /** Mini HUD (Step 13): shows or hides it in the game. Shows only for games whose profile allows it. */
@@ -105,8 +109,12 @@ export const DEFAULT_SETTINGS: Settings = {
   hardwareMonitoring: false,
   sensorBridge: false,
   sensorBridgePort: 8085,
-  restartShortcut: "Shift+Ctrl+Q",
+  // Three modifiers: games rarely bind them (Step 14).
+  restartShortcut: "Shift+Ctrl+Alt+Q",
   restoreShortcut: "Shift+Ctrl+Alt+R",
+  restartShortcutOn: false,
+  restoreShortcutOn: false,
+  hudShortcutOn: false,
   benchShortcut: "Shift+Ctrl+Alt+B",
   hudShortcut: "Shift+Ctrl+Alt+H",
   hudCorner: "topLeft",
@@ -204,9 +212,14 @@ export const useSettings = create<SettingsStore>()(
     }),
     {
       name: "otx-gng.settings",
-      version: 2,
-      // v1 → v2 adds restoreShortcut; missing keys fall back to defaults.
-      migrate: (persisted) => ({ ...DEFAULT_SETTINGS, ...(persisted as Partial<Settings>) }),
+      version: 3,
+      // v1 → v2 adds restoreShortcut; missing keys fall back to defaults. v2 → v3 (Step 14): hotkeys
+      // are off until turned on, and the old two-modifier restart default moves to three.
+      migrate: (persisted, version) => {
+        const p = { ...DEFAULT_SETTINGS, ...(persisted as Partial<Settings>) };
+        if (version < 3 && p.restartShortcut === "Shift+Ctrl+Q") p.restartShortcut = DEFAULT_SETTINGS.restartShortcut;
+        return p;
+      },
       storage: createJSONStorage(() => localStorage),
       partialize: (s) => {
         const { set: _s, reset: _r, importJson: _i, ...rest } = s;
