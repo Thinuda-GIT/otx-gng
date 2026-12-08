@@ -599,8 +599,9 @@ Thinuda OK'd the download (NEEDS_YOU #11). Choices:
   client to query the releases API). Manifests aren't trusted: the minisign signature covers the installer
   and, with `requireSignedVersion` and `signer sign --app-version`, the version, so an older signed release
   can't be announced as a newer one.
-- **No key, no contact.** `plugins.updater.pubkey` is empty until NEEDS_YOU #3; the app then reports Not
-  available and makes no request. The key is never created by Claude Code.
+- **No key, no contact.** A build with an empty `plugins.updater.pubkey` reports Not available and makes no
+  request. The key is never created by Claude Code: Thinuda generated the pair on 2026-12-08 (NEEDS_YOU #3)
+  and the public half is built in; the private key and password are GitHub secrets only.
 - **User in control.** Checks only on request or, with automatic checks on (off by default, listed in
   Settings → Privacy and PRIVACY.md), at most once a day a minute after the window opens (the timer lives in
   the webview, which is closed while in the tray); nothing installs without a click, and only the version

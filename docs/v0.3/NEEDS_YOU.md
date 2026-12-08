@@ -7,7 +7,7 @@ in-app updater on in 0.3.0, **5** (manual tests), then **1** again to release. I
 |---|---|---|---|
 | 1 | Push `release/v0.3`, let CI run, run the release dry run, then merge, tag `v0.3.0` and publish the draft | **Now** — see below | Steps 17–19 are done locally; nothing has run on GitHub yet |
 | 2 | Apply to SignPath Foundation (free code signing) | **Ready** — see below | Any time; releases stay unsigned (with a warning) until approved |
-| 3 | Create the updater key pair; add the private key + password as GitHub secrets; paste the public key into `tauri.conf.json` (or give it to Claude Code) | **Ready** — see below | Before the first release with in-app updates; the app side is built and shows Not available until then |
+| 3 | Create the updater key pair; add the private key + password as GitHub secrets; paste the public key into `tauri.conf.json` (or give it to Claude Code) | **Key made; public key built in** (2026-12-08). Still yours: the two secrets `TAURI_SIGNING_PRIVATE_KEY` / `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` and an offline backup of both key files | Before the next release dry run; without the secrets the release has no `latest.json` |
 | 11 | ~~Allow the updater plugin download~~ | **Done** (2026-12-08) — `tauri-plugin-updater` wired in; the npm package wasn't needed | — |
 | 4 | Create the community-list signing key (keep the private key offline) | **Ready** — see below | Any time; until then only the bundled list is used |
 | 5 | Run [MANUAL_TEST.md](MANUAL_TEST.md) (Windows 11 clean + upgrade, Windows 10 22H2 VM, laptop/Wi-Fi, anti-cheat games you own) | **Now** | Use the dry run's installer (item 1) |
