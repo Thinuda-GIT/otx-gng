@@ -640,6 +640,20 @@ pub struct CoreEnv<'a> {
     pub state: &'a CoreState,
 }
 
+/// True when moving from `current` to `target` lowers the priority.
+fn lowers(current: PriorityLevel, target: PriorityLevel) -> bool {
+    fn rank(l: PriorityLevel) -> u8 {
+        match l {
+            PriorityLevel::Idle => 0,
+            PriorityLevel::BelowNormal => 1,
+            PriorityLevel::Normal => 2,
+            PriorityLevel::AboveNormal => 3,
+            PriorityLevel::High => 4,
+        }
+    }
+    rank(target) < rank(current)
+}
+
 fn ids_of(r: Result<Response, ActionError>) -> Result<Ids, Fail> {
     match r {
         Ok(Response::Action(a)) => Ok(a.change_id.into_iter().collect()),
@@ -714,7 +728,15 @@ impl BoostEnv for CoreEnv<'_> {
         ids_of(crate::actions::opt_out_throttling(self.state, p, dry))
     }
     fn calm(&self, p: ProcessRef, dry: bool) -> Result<Ids, Fail> {
-        let mut ids = ids_of(crate::actions::set_priority(self.state, p, PriorityLevel::BelowNormal, dry))?;
+        // Calming only ever lowers: an app already at Low (Idle) or Below normal keeps its priority.
+        let current = crate::process::open(p, crate::process::RIGHTS_SET)
+            .ok()
+            .and_then(|t| crate::process::current_priority(&t));
+        let mut ids = if current.is_some_and(|c| !lowers(c, PriorityLevel::BelowNormal)) {
+            Ids::new()
+        } else {
+            ids_of(crate::actions::set_priority(self.state, p, PriorityLevel::BelowNormal, dry))?
+        };
         match ids_of(crate::actions::set_efficiency(self.state, p, true, dry)) {
             Ok(more) => ids.extend(more),
             Err(e) => {
@@ -1172,6 +1194,17 @@ mod tests {
         r.calm_background(&e.processes(), Some("game.exe"));
         assert_eq!(r.out.steps[0].status, StepStatus::Skipped);
         assert!(e.calls.borrow().is_empty());
+    }
+
+    /// Calming lowers only: Low stays Low (a boost once raised Edge tabs from Low to Below normal).
+    #[test]
+    fn calming_never_raises_a_priority() {
+        use PriorityLevel::*;
+        assert!(!lowers(Idle, BelowNormal), "Low must stay Low");
+        assert!(!lowers(BelowNormal, BelowNormal));
+        assert!(lowers(Normal, BelowNormal));
+        assert!(lowers(AboveNormal, BelowNormal));
+        assert!(lowers(High, BelowNormal));
     }
 
     /// The app that started the session is never calmed, even when its exe is on the list.
