@@ -13,7 +13,7 @@ in-app updater on in 0.3.0, **5** (manual tests), then **1** again to release. I
 | 5 | Run [MANUAL_TEST.md](MANUAL_TEST.md) (Windows 11 clean + upgrade, Windows 10 22H2 VM, laptop/Wi-Fi, anti-cheat games you own) | **Now** | Use the dry run's installer (item 1) |
 | 6 | SmartScreen: submit the installer to Microsoft for analysis; scan with VirusTotal before announcing | Waiting | At release |
 | 7 | Optional: winget manifest pull request | Optional | After release |
-| 8 | The GitHub repository showed "Not Found" on 2026-11-17; confirm it is public (or intended private) so CI and releases run | **Now** (check only) | — |
+| 8 | ~~Confirm the GitHub repository exists~~ | **Done** (2026-12-08) — Thinuda confirmed https://github.com/Thinuda-GIT/otx-gng exists | — |
 | 9 | Allow measuring the v0.3 build on this PC for `PERF.md` "After Step 2" (window memory, tray memory, UI CPU) | Done | Thinuda: "OK to measure here" (2026-12-06) |
 | 10 | Allow re-measuring the v0.3 build on this PC after Step 3 (same ~5 min method as #9; autostart is backed up and compared) | Done | Thinuda: "OK to measure" (2026-12-06) |
 | 12 | Final "After" measurement for `PERF.md` (same method as #9) | Optional — say "OK to measure the final build" | Step 19; the Step 3 numbers stand until then |
