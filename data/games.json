@@ -1,0 +1,250 @@
+{
+  "$schema": "./schemas/games.schema.json",
+  "version": 1,
+  "note": "Known games: launcher, launcher ID (Steam app ID where known) and anti-cheat (an id from anticheat.json). Detection reads only names; nothing in a game folder is changed.",
+  "games": [
+    {
+      "exe": "valorant-win64-shipping.exe",
+      "name": "VALORANT",
+      "launcher": "riot",
+      "launcherId": null,
+      "antiCheat": "vanguard",
+      "notes": "",
+      "verified": false
+    },
+    {
+      "exe": "league of legends.exe",
+      "name": "League of Legends",
+      "launcher": "riot",
+      "launcherId": null,
+      "antiCheat": "vanguard",
+      "notes": "",
+      "verified": false
+    },
+    {
+      "exe": "fortniteclient-win64-shipping.exe",
+      "name": "Fortnite",
+      "launcher": "epic",
+      "launcherId": null,
+      "antiCheat": "eac",
+      "notes": "",
+      "verified": false
+    },
+    {
+      "exe": "r5apex.exe",
+      "name": "Apex Legends",
+      "launcher": "steam",
+      "launcherId": "1172470",
+      "antiCheat": "eac",
+      "notes": "",
+      "verified": false
+    },
+    {
+      "exe": "r5apex_dx12.exe",
+      "name": "Apex Legends (DX12)",
+      "launcher": "steam",
+      "launcherId": "1172470",
+      "antiCheat": "eac",
+      "notes": "",
+      "verified": false
+    },
+    {
+      "exe": "marvel-win64-shipping.exe",
+      "name": "Marvel Rivals",
+      "launcher": "steam",
+      "launcherId": "2767030",
+      "antiCheat": "eac",
+      "notes": "",
+      "verified": false
+    },
+    {
+      "exe": "eldenring.exe",
+      "name": "ELDEN RING",
+      "launcher": "steam",
+      "launcherId": "1245620",
+      "antiCheat": "eac",
+      "notes": "",
+      "verified": false
+    },
+    {
+      "exe": "cod.exe",
+      "name": "Call of Duty",
+      "launcher": "battlenet",
+      "launcherId": null,
+      "antiCheat": "ricochet",
+      "notes": "",
+      "verified": false
+    },
+    {
+      "exe": "rainbowsix.exe",
+      "name": "Rainbow Six Siege",
+      "launcher": "steam",
+      "launcherId": "359550",
+      "antiCheat": "battleye",
+      "notes": "",
+      "verified": false
+    },
+    {
+      "exe": "tslgame.exe",
+      "name": "PUBG: BATTLEGROUNDS",
+      "launcher": "steam",
+      "launcherId": "578080",
+      "antiCheat": "battleye",
+      "notes": "",
+      "verified": false
+    },
+    {
+      "exe": "gta5.exe",
+      "name": "Grand Theft Auto V",
+      "launcher": "steam",
+      "launcherId": "271590",
+      "antiCheat": "battleye",
+      "notes": "",
+      "verified": false
+    },
+    {
+      "exe": "gta5_enhanced.exe",
+      "name": "Grand Theft Auto V Enhanced",
+      "launcher": "steam",
+      "launcherId": "3240220",
+      "antiCheat": "battleye",
+      "notes": "",
+      "verified": false
+    },
+    {
+      "exe": "cs2.exe",
+      "name": "Counter-Strike 2",
+      "launcher": "steam",
+      "launcherId": "730",
+      "antiCheat": "vac",
+      "notes": "",
+      "verified": false
+    },
+    {
+      "exe": "dota2.exe",
+      "name": "Dota 2",
+      "launcher": "steam",
+      "launcherId": "570",
+      "antiCheat": "vac",
+      "notes": "",
+      "verified": false
+    },
+    {
+      "exe": "deadlock.exe",
+      "name": "Deadlock",
+      "launcher": "steam",
+      "launcherId": "1422450",
+      "antiCheat": "vac",
+      "notes": "",
+      "verified": false
+    },
+    {
+      "exe": "robloxplayerbeta.exe",
+      "name": "Roblox",
+      "launcher": "roblox",
+      "launcherId": null,
+      "antiCheat": "hyperion",
+      "notes": "",
+      "verified": false
+    },
+    {
+      "exe": "overwatch.exe",
+      "name": "Overwatch 2",
+      "launcher": "battlenet",
+      "launcherId": null,
+      "antiCheat": null,
+      "notes": "",
+      "verified": false
+    },
+    {
+      "exe": "rocketleague.exe",
+      "name": "Rocket League",
+      "launcher": "epic",
+      "launcherId": null,
+      "antiCheat": "eac",
+      "notes": "",
+      "verified": false
+    },
+    {
+      "exe": "minecraft.windows.exe",
+      "name": "Minecraft for Windows",
+      "launcher": "xbox",
+      "launcherId": null,
+      "antiCheat": null,
+      "notes": "",
+      "verified": false
+    },
+    {
+      "exe": "bf2042.exe",
+      "name": "Battlefield 2042",
+      "launcher": "steam",
+      "launcherId": "1517290",
+      "antiCheat": "javelin",
+      "notes": "",
+      "verified": false
+    },
+    {
+      "exe": "cyberpunk2077.exe",
+      "name": "Cyberpunk 2077",
+      "launcher": "steam",
+      "launcherId": "1091500",
+      "antiCheat": null,
+      "notes": "",
+      "verified": false
+    },
+    {
+      "exe": "helldivers2.exe",
+      "name": "HELLDIVERS 2",
+      "launcher": "steam",
+      "launcherId": "553850",
+      "antiCheat": "gameguard",
+      "notes": "",
+      "verified": false
+    },
+    {
+      "exe": "palworld-win64-shipping.exe",
+      "name": "Palworld",
+      "launcher": "steam",
+      "launcherId": "1623730",
+      "antiCheat": null,
+      "notes": "",
+      "verified": false
+    },
+    {
+      "exe": "thefinals.exe",
+      "name": "THE FINALS",
+      "launcher": "steam",
+      "launcherId": "2073850",
+      "antiCheat": "eac",
+      "notes": "",
+      "verified": false
+    },
+    {
+      "exe": "destiny2.exe",
+      "name": "Destiny 2",
+      "launcher": "steam",
+      "launcherId": "1085660",
+      "antiCheat": "battleye",
+      "notes": "",
+      "verified": false
+    },
+    {
+      "exe": "warframe.x64.exe",
+      "name": "Warframe",
+      "launcher": "steam",
+      "launcherId": "230410",
+      "antiCheat": null,
+      "notes": "",
+      "verified": false
+    },
+    {
+      "exe": "fc25.exe",
+      "name": "EA SPORTS FC 25",
+      "launcher": "ea",
+      "launcherId": null,
+      "antiCheat": "javelin",
+      "notes": "",
+      "verified": false
+    }
+  ]
+}

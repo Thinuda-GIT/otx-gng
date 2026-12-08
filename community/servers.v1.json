@@ -1,0 +1,32 @@
+{
+ "schema": 1,
+ "version": 1,
+ "validUntil": 1830211200,
+ "dns": [
+  {
+   "id": "cloudflare",
+   "name": "Cloudflare 1.1.1.1",
+   "operator": "Cloudflare, Inc.",
+   "ipv4": ["1.1.1.1", "1.0.0.1"],
+   "ipv6": ["2606:4700:4700::1111", "2606:4700:4700::1001"],
+   "privacyPolicy": "https://developers.cloudflare.com/1.1.1.1/privacy/public-dns-resolver/"
+  },
+  {
+   "id": "google",
+   "name": "Google Public DNS",
+   "operator": "Google LLC",
+   "ipv4": ["8.8.8.8", "8.8.4.4"],
+   "ipv6": ["2001:4860:4860::8888", "2001:4860:4860::8844"],
+   "privacyPolicy": "https://developers.google.com/speed/public-dns/privacy"
+  },
+  {
+   "id": "quad9",
+   "name": "Quad9",
+   "operator": "Quad9 Foundation",
+   "ipv4": ["9.9.9.9", "149.112.112.112"],
+   "ipv6": ["2620:fe::fe", "2620:fe::9"],
+   "privacyPolicy": "https://quad9.net/privacy/policy/"
+  }
+ ],
+ "relays": []
+}

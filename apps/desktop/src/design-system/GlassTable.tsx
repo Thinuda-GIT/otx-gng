@@ -1,4 +1,7 @@
-/** Virtualized, sortable table with a sticky header (TanStack Virtual). */
+/** DataTable: virtualized (TanStack Virtual), sortable, filterable and keyboard-friendly
+ *  (arrow keys, Home/End, Page Up/Down move between rows; Enter or Space selects). */
+import { tr } from "../i18n";
+import "../i18n/ui/designsystem_glassTable";
 import { useVirtualizer } from "@tanstack/react-virtual";
 import { ArrowDown, ArrowUp } from "lucide-react";
 import { useMemo, useRef, useState, type ReactNode } from "react";
@@ -22,6 +25,9 @@ export interface GlassTableProps<T> {
   initialSort?: { key: string; dir: "asc" | "desc" };
   label: string;
   rowHeight?: number;
+  /** Rows whose filterText contains this (case-insensitive) are shown. */
+  filter?: string;
+  filterText?: (row: T) => string;
 }
 
 export function GlassTable<T>({
@@ -34,23 +40,31 @@ export function GlassTable<T>({
   initialSort,
   label,
   rowHeight = 44,
+  filter,
+  filterText,
 }: GlassTableProps<T>) {
   const [sort, setSort] = useState(initialSort ?? null);
   const scroller = useRef<HTMLDivElement>(null);
   const template = columns.map((c) => c.width).join(" ");
 
+  const filtered = useMemo(() => {
+    const q = filter?.trim().toLowerCase();
+    if (!q || !filterText) return rows;
+    return rows.filter((r) => filterText(r).toLowerCase().includes(q));
+  }, [rows, filter, filterText]);
+
   const sorted = useMemo(() => {
-    if (!sort) return rows;
+    if (!sort) return filtered;
     const col = columns.find((c) => c.key === sort.key);
-    if (!col?.sortValue) return rows;
+    if (!col?.sortValue) return filtered;
     const sv = col.sortValue;
-    return [...rows].sort((a, b) => {
+    return [...filtered].sort((a, b) => {
       const x = sv(a);
       const y = sv(b);
       const r = typeof x === "number" && typeof y === "number" ? x - y : String(x).localeCompare(String(y));
       return sort.dir === "asc" ? r : -r;
     });
-  }, [rows, columns, sort]);
+  }, [filtered, columns, sort]);
 
   const v = useVirtualizer({
     count: sorted.length,
@@ -59,11 +73,28 @@ export function GlassTable<T>({
     overscan: 8,
   });
 
+  const page = Math.max(1, Math.floor(height / rowHeight) - 1);
+  const focusRow = (i: number) => {
+    const n = Math.min(sorted.length - 1, Math.max(0, i));
+    v.scrollToIndex(n);
+    requestAnimationFrame(() => scroller.current?.querySelector<HTMLElement>(`[data-index="${n}"]`)?.focus());
+  };
+  const onRowKey = (e: React.KeyboardEvent, i: number, row: T) => {
+    const moves: Record<string, number> = { ArrowDown: i + 1, ArrowUp: i - 1, Home: 0, End: sorted.length - 1, PageDown: i + page, PageUp: i - page };
+    if (e.key in moves) {
+      e.preventDefault();
+      focusRow(moves[e.key]!);
+    } else if (e.key === "Enter" || e.key === " ") {
+      e.preventDefault();
+      onSelect?.(row);
+    }
+  };
+
   const toggleSort = (key: string) =>
     setSort((s) => (s?.key === key ? { key, dir: s.dir === "asc" ? "desc" : "asc" } : { key, dir: "desc" }));
 
   return (
-    <div role="table" aria-label={label} aria-rowcount={sorted.length} className="flex flex-col overflow-hidden">
+    <div role="table" aria-label={label} aria-rowcount={sorted.length + 1} className="flex flex-col overflow-hidden">
       <div role="rowgroup">
         <div
           role="row"
@@ -89,6 +120,7 @@ export function GlassTable<T>({
       </div>
       <div ref={scroller} role="rowgroup" className="overflow-y-auto" style={{ height }}>
         <div style={{ height: v.getTotalSize(), position: "relative" }}>
+          {sorted.length === 0 && <div className="px-4 py-6 text-center text-t2">{filter ? tr("ui.designsystem_glassTable.noRowsMatchTheFilter") : tr("ui.designsystem_glassTable.nothingToShowYet")}</div>}
           {v.getVirtualItems().map((vi) => {
             const row = sorted[vi.index]!;
             const key = rowKey(row);
@@ -97,10 +129,12 @@ export function GlassTable<T>({
               <div
                 key={key}
                 role="row"
-                tabIndex={onSelect ? 0 : -1}
+                data-index={vi.index}
+                aria-rowindex={vi.index + 2}
+                tabIndex={vi.index === 0 ? 0 : -1}
                 aria-selected={onSelect ? sel : undefined}
                 onClick={() => onSelect?.(row)}
-                onKeyDown={(e) => (e.key === "Enter" || e.key === " ") && (e.preventDefault(), onSelect?.(row))}
+                onKeyDown={(e) => onRowKey(e, vi.index, row)}
                 className={[
                   "absolute left-0 right-0 grid items-center gap-3 px-4 text-sm transition-colors",
                   onSelect ? "cursor-pointer" : "",

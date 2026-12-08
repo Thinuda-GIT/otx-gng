@@ -1,37 +1,151 @@
 name: CI
 
+# Step 17: every action pinned to a commit SHA (Dependabot keeps them current), read-only token,
+# no pull_request_target. Windows jobs run on windows-2025 (= windows-latest) and windows-2022.
 on:
   push:
-    branches: [main]
+    branches: [main, "release/**"]
   pull_request:
+  workflow_dispatch:
 
 permissions:
   contents: read
 
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: always
+
 jobs:
   rust:
-    name: Rust tests (all crates, incl. named-pipe IPC and relay)
-    runs-on: windows-latest
+    name: Rust (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-2025, windows-2022]
+    runs-on: ${{ matrix.os }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: dtolnay/rust-toolchain@stable
-      - uses: Swatinem/rust-cache@v2
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Toolchain from rust-toolchain.toml
+        run: rustup toolchain install
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      - name: Format
+        run: cargo fmt --all -- --check
+      # The desktop crate needs its sidecar and a frontend folder to compile (tauri-build checks
+      # both); the real frontend is built and tested in the UI job.
+      - name: Core sidecar and a placeholder frontend for the desktop crate
+        shell: pwsh
+        run: |
+          node apps/desktop/scripts/build-core.mjs
+          New-Item -ItemType Directory -Force apps/desktop/dist | Out-Null
+          Set-Content apps/desktop/dist/index.html "<!doctype html><title>OTX.GNG</title>"
+      - name: Clippy (no warnings)
+        run: cargo clippy --locked --workspace --all-targets --all-features -- -D warnings
       - name: Test
-        run: cargo test --locked -p otx-protocol -p otx-sysinfo -p otx-monitor -p otx-tweaks -p otx-net -p otx-games -p otx-core -p otx-relay
+        run: cargo test --locked --workspace
+      - name: System tests on the disposable runner (elevated; firewall, QoS, frame capture)
+        run: |
+          cargo build --locked -p otx-testgame
+          cargo test --locked -p otx-core -- --ignored firewall_rule_round_trip sweep_removes_unjournaled_rules_and_policies --nocapture
+          cargo test --locked -p otx-core testgame_cap_and_hitches -- --nocapture
+          cargo test --locked -p otx-core testgame_benchmark_lab_ab -- --nocapture
+          cargo test --locked -p otx-core concurrent_start_and_peek_keep_the_owner -- --nocapture
+        env:
+          OTX_ALLOW_SYSTEM_CHANGES: "1"
+      - name: PC Checkup full scan on the runner (read-only, incl. the DPC/ISR trace)
+        run: cargo test --locked -p otx-core checkup_full_scan_on_this_machine -- --nocapture
+        env:
+          OTX_REAL_SCAN: "1"
       - name: Generated TypeScript types are up to date
         run: git diff --exit-code -- apps/desktop/src/backend/generated
-      - name: Hardware detection runs on the CI machine
+      - name: Hardware detection runs on the runner
         run: cargo run --locked -p otx-sysinfo --example sysinfo
 
+  supply-chain:
+    name: Supply chain (cargo-deny, cargo-audit, licences)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: EmbarkStudios/cargo-deny-action@bb119f768ea239e765aeaef5769558d4f21213aa # v2.1.5
+        with:
+          command: check advisories licenses bans sources
+      - uses: taiki-e/install-action@ba5e746c23a7afe3397118297613968c6e2d46e6 # v2.90.16
+        with:
+          tool: cargo-audit,cargo-deny
+      - name: cargo-audit
+        run: cargo audit
+      - name: Rust licence report
+        run: cargo deny list --format tsv > rust-licenses.tsv
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: apps/desktop/package-lock.json
+      - name: npm audit (production, high and above) and licence report
+        working-directory: apps/desktop
+        run: |
+          npm ci
+          npm audit --omit=dev --audit-level=high
+          node ../../tools/ci/npm-licenses.mjs
+      - name: Markdown links
+        run: node tools/ci/check-links.mjs
+      - name: THIRD_PARTY_NOTICES.md is up to date
+        run: |
+          cargo fetch --locked
+          node tools/ci/third-party-notices.mjs --check
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: licence-reports
+          path: |
+            rust-licenses.tsv
+            apps/desktop/npm-licenses.md
+          retention-days: 30
+
+  relay-linux:
+    name: OTX Relay on Linux (the Docker image's platform, incl. the ICMP probe)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - run: rustup toolchain install
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      - name: Test
+        run: |
+          # GitHub's Ubuntu runners ship with ping sockets off ("1 0"); Docker turns them on for
+          # containers, which is where the relay runs. Turn them on for this disposable runner.
+          sudo sysctl -w net.ipv4.ping_group_range="0 2147483647"
+          cat /proc/sys/net/ipv4/ping_group_range
+          cargo test --locked -p otx-relay -p otx-lists
+          cargo test --locked -p otx-relay datagram_echo_reaches_loopback -- --ignored --nocapture
+      - name: Docker image builds
+        run: docker build -f crates/otx-relay/Dockerfile -t otx-relay . && docker run --rm --entrypoint otx-relay otx-relay --version
+
+  fuzz-smoke:
+    name: Fuzz smoke (pipe frames, relay control frames, community lists)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - run: rustup toolchain install
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      - name: 200,000 random and mutated inputs per decoder
+        run: cargo test --locked --release -p otx-protocol -p otx-relay -p otx-lists --test fuzz_smoke -- --ignored --nocapture
+        env:
+          OTX_FUZZ_ITERS: "200000"
+
   ui:
-    name: UI typecheck, tests, build
-    runs-on: windows-latest
+    name: UI (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-2025, windows-2022]
+    runs-on: ${{ matrix.os }}
     defaults:
       run:
         working-directory: apps/desktop
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 22
           cache: npm
@@ -39,28 +153,75 @@ jobs:
       - run: npm ci
       - run: npm run typecheck
       - run: npm test
+      - run: npm run lint
+      # Step 16: no hard-coded UI text (missing translation keys fail `npm test`).
+      - name: Translations (no hard-coded UI text)
+        run: node ../../tools/i18n/extract.mjs --check
+      # Rule 2.7: no todo!(), unimplemented!(), TODO(release) or console.log in release code.
+      - name: No half-built code markers
+        working-directory: .
+        run: node tools/ci/check-markers.mjs
       - run: npm run build
-      - name: Audit production dependencies
-        run: npm audit --omit=dev --audit-level=high
+      # Step 3: every page at 1024x640 and 1920x1080 in Full and Lite glass, axe (no serious or
+      # critical issues), keyboard checks and the page-switch budget. Uses the runner's Edge.
+      - name: UI snapshots and accessibility (Playwright + axe, mocked backend)
+        if: matrix.os == 'windows-2025'
+        run: npm run test:e2e
+      - name: Upload UI screenshots
+        if: always() && matrix.os == 'windows-2025'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ui-screenshots
+          path: apps/desktop/test-results/
+          retention-days: 14
 
-  shell:
-    name: Desktop app compiles (with Core sidecar)
-    runs-on: windows-latest
+  build:
+    name: App builds without bundling (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-2025, windows-2022]
+    runs-on: ${{ matrix.os }}
     defaults:
       run:
         working-directory: apps/desktop
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 22
           cache: npm
           cache-dependency-path: apps/desktop/package-lock.json
-      - uses: dtolnay/rust-toolchain@stable
-      - uses: Swatinem/rust-cache@v2
+      - run: rustup toolchain install
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
       - run: npm ci
-      - run: npm run build:core:dev
-      - run: npm run build
-      - name: cargo check (desktop app)
+      - name: tauri build --no-bundle (Core sidecar in release mode, then the app)
+        run: npx tauri build --no-bundle --ci
+
+  installer-e2e:
+    name: Installer round trip and Core idle CPU (windows-2025)
+    runs-on: windows-2025
+    needs: [rust, ui]
+    defaults:
+      run:
+        working-directory: apps/desktop
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: apps/desktop/package-lock.json
+      - run: rustup toolchain install
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      - run: npm ci
+      - name: Build the NSIS installer (unsigned test build)
+        run: npx tauri build --bundles nsis --ci
+      - name: Install, idle CPU budget, upgrade, uninstall, nothing left behind
+        shell: pwsh
         working-directory: .
-        run: cargo check --locked -p otx-gng
+        env:
+          OTX_ALLOW_SYSTEM_CHANGES: "1"
+        run: |
+          $installer = Get-ChildItem target/release/bundle/nsis/*-setup.exe | Select-Object -First 1
+          ./tools/ci/installer-e2e.ps1 -Installer $installer.FullName

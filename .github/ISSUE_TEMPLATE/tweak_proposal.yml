@@ -1,0 +1,112 @@
+name: Tweak proposal
+description: Propose a new tweak with its Tweak Card.
+labels: [tweak]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Every tweak in OTX.GNG has a Tweak Card (fields of `crates/otx-tweaks/data/cards.json`, shown in
+        docs/TWEAKS.md). Fill in what you know; "unknown" is an honest answer. Tweaks that weaken
+        security or touch games are not accepted.
+  - type: input
+    id: name
+    attributes:
+      label: Name
+    validations:
+      required: true
+  - type: input
+    id: description
+    attributes:
+      label: Description (one sentence)
+    validations:
+      required: true
+  - type: dropdown
+    id: category
+    attributes:
+      label: Category
+      options: [system, input, network, power, game]
+    validations:
+      required: true
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem it addresses
+    validations:
+      required: true
+  - type: textarea
+    id: mechanism
+    attributes:
+      label: Mechanism — summary, exact changes and docs link
+      description: Registry keys and values, power settings or APIs, and a Microsoft documentation link if there is one.
+    validations:
+      required: true
+  - type: textarea
+    id: helps_when
+    attributes:
+      label: Helps when
+      description: One situation per line.
+  - type: textarea
+    id: does_not_help_when
+    attributes:
+      label: Does not help when
+      description: One situation per line.
+  - type: dropdown
+    id: risk
+    attributes:
+      label: Risk
+      options: [safe, moderate, advanced]
+    validations:
+      required: true
+  - type: textarea
+    id: side_effects
+    attributes:
+      label: Side effects
+  - type: dropdown
+    id: evidence
+    attributes:
+      label: Evidence
+      options: [documented, community, experimental]
+    validations:
+      required: true
+  - type: textarea
+    id: sources
+    attributes:
+      label: Sources
+  - type: dropdown
+    id: metric_kind
+    attributes:
+      label: Success metric — kind
+      options: [fps, latency, input, storage, network]
+    validations:
+      required: true
+  - type: textarea
+    id: metric
+    attributes:
+      label: Success metric — what to measure and the test plan
+      description: What to measure in Benchmark Lab (1 % lows, stutters, latency …) and how.
+    validations:
+      required: true
+  - type: dropdown
+    id: scope
+    attributes:
+      label: Scope
+      options: [session, persistent, repair, user_choice]
+    validations:
+      required: true
+  - type: dropdown
+    id: restart
+    attributes:
+      label: Restart needed
+      options: [none, game, app, reboot]
+    validations:
+      required: true
+  - type: dropdown
+    id: applied_from
+    attributes:
+      label: Applied from
+      options: [pcBoost, gameProfile, gameSession]
+  - type: textarea
+    id: preconditions
+    attributes:
+      label: Preconditions and applies to
+      description: Windows versions, hardware, which games or apps.

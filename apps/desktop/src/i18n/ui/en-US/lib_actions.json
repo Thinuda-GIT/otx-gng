@@ -1,0 +1,15 @@
+{
+  "mbMoreMemoryAvailable": "{{freedMB}} MB more memory available",
+  "noMeasurableChange": "No measurable change",
+  "availableGbGbMeasuredBefore": "Available: {{beforeGb}} GB → {{afterGb}} GB (measured before and after)",
+  "normalInternetRestored": "Normal internet restored",
+  "allOtxGngFirewallRules": "All OTX.GNG firewall rules and QoS policies were removed.",
+  "everythingReverted": "Everything reverted",
+  "allOtxGngChangesWere": "All OTX.GNG changes were undone from the saved snapshot.",
+  "focusModeOn": "Focus mode on",
+  "focusModeOff": "Focus mode off",
+  "ramCleanupSkippedMemoryIs": "RAM cleanup skipped ({{trigger}}): memory is healthy",
+  "ramCleanedMb": "RAM cleaned ({{trigger}}): {{freedMB}} MB",
+  "restoredNormalInternet": "Restored normal internet",
+  "revertedEverythingToTheSnapshot": "Reverted everything to the snapshot"
+}

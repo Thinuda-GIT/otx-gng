@@ -8,7 +8,7 @@ authors.workspace = true
 rust-version.workspace = true
 
 [dependencies]
-otx-protocol = { version = "0.2.0", path = "../otx-protocol" }
+otx-protocol = { version = "0.3.0", path = "../otx-protocol" }
 tracing = "0.1.44"
 windows-service = "0.8.1"
 winreg = "0.56.0"

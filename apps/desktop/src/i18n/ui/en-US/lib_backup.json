@@ -1,0 +1,8 @@
+{
+  "thisFileIsnTJson": "This file isn't JSON.",
+  "thisIsnTAnOtx": "This isn't an OTX.GNG backup (version 1).",
+  "skippedAProfileWithAn": "Skipped a profile with an unusual game id.",
+  "testResultSWereNot": "{{dropped}} test result(s) were not in the expected form and were skipped.",
+  "relaysNotRestored": "{{count}} relay(s) not restored: backups never hold relay tokens. Add them again in Connections.",
+  "turnsOn": "This backup turns on “{{name}}” (Settings → Privacy)."
+}

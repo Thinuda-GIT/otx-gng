@@ -6,8 +6,26 @@
     <meta name="color-scheme" content="dark" />
     <link rel="icon" type="image/svg+xml" href="/logo.svg" />
     <title>OTX.GNG</title>
+    <!-- Splash: plain HTML so it paints before any script loads, and is removed as soon as the app
+         is ready (src/lib/bootSplash.ts). It never adds delay (Step 3). -->
+    <style>
+      #boot-splash { position: fixed; inset: 0; z-index: 100; display: flex; flex-direction: column; align-items: center;
+        justify-content: center; gap: 18px; background: radial-gradient(80% 80% at 50% 40%, #0d1120, #05060a 70%);
+        color: rgb(255 255 255 / 0.7); font: 14px "Segoe UI", system-ui, sans-serif; transition: opacity 200ms; }
+      #boot-splash[data-done] { opacity: 0; pointer-events: none; }
+      #boot-splash .by { font: 12px Consolas, monospace; letter-spacing: 0.5em; text-transform: uppercase; color: #1ef2a0; }
+      #boot-splash .name { font-weight: 800; font-size: 40px; letter-spacing: 0.14em; color: #fff; }
+      #boot-splash img { width: 96px; height: 96px; filter: drop-shadow(0 0 24px rgb(30 242 160 / 0.45)); }
+      @media (forced-colors: active) { #boot-splash { background: Canvas; color: CanvasText; } }
+    </style>
   </head>
   <body>
+    <div id="boot-splash" role="status" aria-label="OTX.GNG is starting">
+      <div class="by">Thinuda presents</div>
+      <img src="/logo.svg" alt="" />
+      <div class="name">OTX.GNG</div>
+      <div>OTX.GNG — Built and performed by Thinuda</div>
+    </div>
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>

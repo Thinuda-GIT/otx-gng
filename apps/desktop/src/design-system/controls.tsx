@@ -1,4 +1,6 @@
 /** Smaller primitives: Slider, Select, Tooltip ("?" bubble), Badge, Chip, and the SVG lens filter. */
+import { tr } from "../i18n";
+import "../i18n/ui/designsystem_controls";
 import { useId, useState, type ReactNode } from "react";
 import { HelpCircle, Sparkle } from "lucide-react";
 
@@ -78,7 +80,7 @@ export function GlassTooltip({ text, children }: { text: string; children?: Reac
         <button
           type="button"
           aria-describedby={open ? id : undefined}
-          aria-label="More info"
+          aria-label={tr("ui.designsystem_controls.moreInfo")}
           onFocus={() => setOpen(true)}
           onBlur={() => setOpen(false)}
           onKeyDown={(e) => e.key === "Escape" && setOpen(false)}
@@ -137,9 +139,9 @@ export function GlassBadge({ tone = "neutral", children, title }: { tone?: Badge
 /* ---------- Tier badge (every feature is labeled by tier) ---------- */
 export function TierBadge({ tier }: { tier: 0 | 1 | 2 }) {
   const map = {
-    0: { tone: "ok" as const, text: "Tier 0 · Local", title: "Runs entirely on your PC. Costs nothing to operate." },
-    1: { tone: "info" as const, text: "Tier 1 · Community lists", title: "Uses signed static lists published on GitHub; tested from your PC." },
-    2: { tone: "violet" as const, text: "Tier 2 · Needs a relay", title: "Needs a community-run OTX Relay. Optional." },
+    0: { tone: "ok" as const, text: tr("ui.designsystem_controls.tier0Local"), title: tr("ui.designsystem_controls.runsEntirelyOnYourPc") },
+    1: { tone: "info" as const, text: tr("ui.designsystem_controls.tier1CommunityLists"), title: tr("ui.designsystem_controls.usesSignedStaticListsPublished") },
+    2: { tone: "violet" as const, text: tr("ui.designsystem_controls.tier2NeedsARelay"), title: tr("ui.designsystem_controls.needsACommunityRunOtx") },
   };
   const m = map[tier];
   return (

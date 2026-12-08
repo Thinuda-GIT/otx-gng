@@ -86,10 +86,21 @@
   },
   {
     "id": "ue-config", "scope": "user", "title": "Unreal Engine config tuner",
-    "unsupported": "Applied per game from the Library, after you launch the game once so its config file exists."
+    "unsupported": "Held back: OTX.GNG never modifies game files or game config files (safety rule 3.1.2)."
   },
   {
     "id": "bg-priority", "scope": "machine", "title": "Lower priority for background apps", "inHighPerformance": true,
     "unsupported": "Part of Game Mode: applied while a game runs and undone when it closes. Turn it on in a game's profile."
-  }
+  },
+  {"id": "windowed-optimizations", "scope": "user", "title": "Optimizations for windowed games", "ops": [{"kind": "dxPref", "entry": "SwapEffectUpgradeEnable", "value": "1"}]},
+  {"id": "do-no-peer-upload", "scope": "machine", "title": "Don't upload updates to other PCs", "ops": [{"kind": "reg", "root": "hklm", "key": "SOFTWARE\\Policies\\Microsoft\\Windows\\DeliveryOptimization", "name": "DODownloadMode", "value": {"type": "dword", "data": 0}}]},
+  {"id": "do-bandwidth-limit", "scope": "machine", "title": "Limit background update downloads", "ops": [{"kind": "reg", "root": "hklm", "key": "SOFTWARE\\Policies\\Microsoft\\Windows\\DeliveryOptimization", "name": "DOPercentageMaxBackgroundBandwidth", "value": {"type": "dword", "data": 25}}]},
+  {"id": "wu-active-hours", "scope": "machine", "title": "Update active hours 8 AM to 2 AM", "ops": [{"kind": "reg", "root": "hklm", "key": "SOFTWARE\\Policies\\Microsoft\\Windows\\WindowsUpdate", "name": "SetActiveHours", "value": {"type": "dword", "data": 1}}, {"kind": "reg", "root": "hklm", "key": "SOFTWARE\\Policies\\Microsoft\\Windows\\WindowsUpdate", "name": "ActiveHoursStart", "value": {"type": "dword", "data": 8}}, {"kind": "reg", "root": "hklm", "key": "SOFTWARE\\Policies\\Microsoft\\Windows\\WindowsUpdate", "name": "ActiveHoursEnd", "value": {"type": "dword", "data": 2}}]},
+  {"id": "power-mode-best", "scope": "user", "title": "Power mode: Best performance", "unsupported": "Part of Boost: applied while a game session runs and put back afterwards (Home → Boost).", "ops": []},
+  {"id": "services-pause", "scope": "machine", "title": "Pause selected services during play", "unsupported": "Set up in PC Boost → Background apps & services. Off by default; only a curated list.", "ops": []},
+  {"id": "close-on-boost", "scope": "user", "title": "Close chosen apps during play", "unsupported": "Set up per app in PC Boost → Background apps & services. Off by default.", "ops": []},
+  {"id": "wifi-game-mode", "scope": "user", "title": "Wi-Fi game mode", "unsupported": "Set up per game in Library → the game → Profile → Network. Applied while a game session runs and put back afterwards.", "ops": []},
+  {"id": "msi-mode", "scope": "machine", "requiresReboot": true, "title": "MSI mode for the graphics card", "unsupported": "Held back: device-level, needs a restart and can stop devices from working; it would need per-device proof first.", "ops": []},
+  {"id": "hpet-dynamic-tick", "scope": "machine", "requiresReboot": true, "title": "HPET and dynamic tick boot settings", "unsupported": "Held back: often harmful. PC Checkup finds these settings and offers to restore Windows' defaults.", "ops": []},
+  {"id": "mpo-off", "scope": "machine", "requiresReboot": true, "title": "Turn off multiplane overlay (MPO)", "unsupported": "Held back: a troubleshooting fix, not a boost, and its behaviour depends on the Windows version. It may come back as a verified PC Checkup fix.", "ops": []}
 ]

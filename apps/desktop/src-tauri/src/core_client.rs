@@ -6,8 +6,8 @@
 //! works from the source tree.
 
 use otx_protocol::{
-    check_len, decode, encode, CoreConnection, CoreLink, ErrorCode, Request, RequestFrame, Response, ResponseBody,
-    ResponseFrame, PIPE_NAME, PROTOCOL_VERSION,
+    check_len, decode, encode, CoreConnection, CoreLink, ErrorCode, Request, RequestFrame, Response, ResponseBody, ResponseFrame,
+    PIPE_NAME, PROTOCOL_VERSION,
 };
 use std::os::windows::io::AsRawHandle;
 use std::path::PathBuf;
@@ -16,9 +16,9 @@ use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::windows::named_pipe::{ClientOptions, NamedPipeClient};
 use tokio::sync::Mutex;
 use windows::core::PWSTR;
-use windows::Win32::Foundation::{CloseHandle, ERROR_PIPE_BUSY, HANDLE};
+use windows::Win32::Foundation::{ERROR_PIPE_BUSY, HANDLE};
 use windows::Win32::System::Pipes::GetNamedPipeServerProcessId;
-use windows::Win32::System::Threading::{OpenProcess, QueryFullProcessImageNameW, PROCESS_NAME_WIN32, PROCESS_QUERY_LIMITED_INFORMATION};
+use windows::Win32::System::Threading::{QueryFullProcessImageNameW, PROCESS_NAME_WIN32};
 
 const TIMEOUT: Duration = Duration::from_secs(5);
 
@@ -30,7 +30,10 @@ pub struct ClientError {
 
 impl ClientError {
     fn new(link: CoreLink, message: impl Into<String>) -> Self {
-        Self { link, message: message.into() }
+        Self {
+            link,
+            message: message.into(),
+        }
     }
 }
 
@@ -49,12 +52,10 @@ fn server_image(pipe: &NamedPipeClient) -> Result<PathBuf, String> {
     unsafe {
         let mut pid = 0u32;
         GetNamedPipeServerProcessId(HANDLE(pipe.as_raw_handle()), &mut pid).map_err(|e| e.to_string())?;
-        let h = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, false, pid).map_err(|e| e.to_string())?;
+        let h = otx_monitor::access::open(pid, otx_monitor::access::Purpose::Identify).map_err(|e| e.user_message())?;
         let mut buf = vec![0u16; 1024];
         let mut len = buf.len() as u32;
-        let r = QueryFullProcessImageNameW(h, PROCESS_NAME_WIN32, PWSTR(buf.as_mut_ptr()), &mut len);
-        let _ = CloseHandle(h);
-        r.map_err(|e| e.to_string())?;
+        QueryFullProcessImageNameW(h.raw(), PROCESS_NAME_WIN32, PWSTR(buf.as_mut_ptr()), &mut len).map_err(|e| e.to_string())?;
         Ok(PathBuf::from(String::from_utf16_lossy(&buf[..len as usize])))
     }
 }
@@ -65,7 +66,9 @@ fn expected_core_path() -> Option<PathBuf> {
 
 async fn write_frame(pipe: &mut NamedPipeClient, f: &RequestFrame) -> Result<(), ClientError> {
     let bytes = encode(f).map_err(|e| ClientError::new(CoreLink::Error, e.to_string()))?;
-    pipe.write_all(&bytes).await.map_err(|e| ClientError::new(CoreLink::Error, e.to_string()))
+    pipe.write_all(&bytes)
+        .await
+        .map_err(|e| ClientError::new(CoreLink::Error, e.to_string()))
 }
 
 async fn read_frame(pipe: &mut NamedPipeClient) -> Result<ResponseFrame, ClientError> {
@@ -100,20 +103,40 @@ async fn connect() -> Result<Conn, ClientError> {
         if !actual.to_string_lossy().eq_ignore_ascii_case(&expected.to_string_lossy()) {
             return Err(ClientError::new(
                 CoreLink::Untrusted,
-                format!("The pipe is served by {} instead of the installed Core. Not connecting.", actual.display()),
+                format!(
+                    "The pipe is served by {} instead of the installed Core. Not connecting.",
+                    actual.display()
+                ),
             ));
         }
     }
 
-    let nonce = format!("{:x}", std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap_or_default().as_nanos());
-    write_frame(&mut pipe, &RequestFrame { id: 1, request: Request::Hello { protocol: PROTOCOL_VERSION, client_nonce: nonce.clone() } }).await?;
+    let nonce = format!(
+        "{:x}",
+        std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap_or_default()
+            .as_nanos()
+    );
+    write_frame(
+        &mut pipe,
+        &RequestFrame {
+            id: 1,
+            request: Request::Hello {
+                protocol: PROTOCOL_VERSION,
+                client_nonce: nonce.clone(),
+            },
+        },
+    )
+    .await?;
     let reply = read_frame(&mut pipe).await?;
     match reply.body {
         ResponseBody::Ok(Response::Welcome(w)) if w.client_nonce == nonce => Ok(Conn { pipe, next_id: 2 }),
         ResponseBody::Ok(_) => Err(ClientError::new(CoreLink::Error, "unexpected handshake reply")),
         ResponseBody::Err(e) => {
             let link = match e.code {
-                ErrorCode::Unauthorized | ErrorCode::VersionMismatch => CoreLink::Rejected,
+                ErrorCode::VersionMismatch => CoreLink::NeedsRepair,
+                ErrorCode::Unauthorized => CoreLink::Rejected,
                 _ => CoreLink::Error,
             };
             Err(ClientError::new(link, e.message))
@@ -127,13 +150,24 @@ impl CoreClient {
         let mut guard = self.conn.lock().await;
         for attempt in 0..2 {
             if guard.is_none() {
-                *guard = Some(tokio::time::timeout(TIMEOUT, connect()).await.map_err(|_| ClientError::new(CoreLink::Error, "timed out connecting to the Core"))??);
+                *guard = Some(
+                    tokio::time::timeout(TIMEOUT, connect())
+                        .await
+                        .map_err(|_| ClientError::new(CoreLink::Error, "timed out connecting to the Core"))??,
+                );
             }
             let conn = guard.as_mut().expect("connected above");
             let id = conn.next_id;
             conn.next_id = conn.next_id.wrapping_add(1).max(2);
             let round_trip = async {
-                write_frame(&mut conn.pipe, &RequestFrame { id, request: request.clone() }).await?;
+                write_frame(
+                    &mut conn.pipe,
+                    &RequestFrame {
+                        id,
+                        request: request.clone(),
+                    },
+                )
+                .await?;
                 read_frame(&mut conn.pipe).await
             };
             match tokio::time::timeout(TIMEOUT, round_trip).await {
@@ -154,11 +188,45 @@ impl CoreClient {
         Err(ClientError::new(CoreLink::Error, "could not reach the Core"))
     }
 
+    /// One long request (PC Checkup's deep scan) on its own pipe connection, so the shared
+    /// connection stays free for status and metrics while it runs.
+    pub async fn call_long(&self, request: Request, timeout: Duration) -> Result<Response, ClientError> {
+        let mut conn = tokio::time::timeout(TIMEOUT, connect())
+            .await
+            .map_err(|_| ClientError::new(CoreLink::Error, "timed out connecting to the Core"))??;
+        let id = conn.next_id;
+        let round_trip = async {
+            write_frame(&mut conn.pipe, &RequestFrame { id, request }).await?;
+            read_frame(&mut conn.pipe).await
+        };
+        match tokio::time::timeout(timeout, round_trip).await {
+            Ok(Ok(f)) if f.id == id => match f.body {
+                ResponseBody::Ok(r) => Ok(r),
+                ResponseBody::Err(e) => Err(ClientError::new(CoreLink::Connected, format!("{:?}: {}", e.code, e.message))),
+            },
+            Ok(Ok(_)) => Err(ClientError::new(CoreLink::Error, "response id mismatch")),
+            Ok(Err(e)) => Err(e),
+            Err(_) => Err(ClientError::new(CoreLink::Error, "the Core did not answer in time")),
+        }
+    }
+
     pub async fn connection(&self) -> CoreConnection {
         match self.call(Request::GetStatus).await {
-            Ok(Response::Status(s)) => CoreConnection { link: CoreLink::Connected, message: None, status: Some(s) },
-            Ok(_) => CoreConnection { link: CoreLink::Error, message: Some("unexpected reply".into()), status: None },
-            Err(e) => CoreConnection { link: e.link, message: Some(e.message), status: None },
+            Ok(Response::Status(s)) => CoreConnection {
+                link: CoreLink::Connected,
+                message: None,
+                status: Some(s),
+            },
+            Ok(_) => CoreConnection {
+                link: CoreLink::Error,
+                message: Some("unexpected reply".into()),
+                status: None,
+            },
+            Err(e) => CoreConnection {
+                link: e.link,
+                message: Some(e.message),
+                status: None,
+            },
         }
     }
 }

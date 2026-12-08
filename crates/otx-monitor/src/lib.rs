@@ -3,11 +3,14 @@
 //!
 //! Per-process network traffic needs ETW (elevated) and arrives with the Core in Phase 6.
 
+pub mod access;
 pub mod details;
 pub mod gpu;
 pub mod nt;
 pub mod pdh;
 pub mod policy;
+pub mod sampling;
+pub mod sensors;
 
 use otx_protocol::{PriorityLevel, ProcessCategory, ProcessGroup, ProcessRef, SystemMetrics};
 use std::collections::HashMap;
@@ -105,6 +108,28 @@ impl Monitor {
     }
 
     /// System-wide sample. Call about once per second; rates are measured since the last call.
+    /// Step 9 sensors: GPU values from the driver (read now), CPU clocks and throttling from the
+    /// counters the last `system()` call collected. Read-only; no drivers.
+    pub fn sensors(&mut self, bridge_port: Option<u16>) -> otx_protocol::Sensors {
+        let cpu = self.pdh.as_ref().map(|p| p.cpu_sensors()).unwrap_or_default();
+        let gpus: Vec<_> = sensors::win::gpus().iter().map(sensors::gpu_from).collect();
+        let mut notes = Vec::new();
+        if gpus.is_empty() || gpus.iter().all(sensors::gpu_empty) {
+            notes.push("Not reported by your GPU driver.".to_string());
+        }
+        if cpu.effective_mhz.is_none() {
+            notes.push("CPU clock counters are unavailable on this PC.".to_string());
+        }
+        let bridge = bridge_port.and_then(|port| match sensors::bridge::read_lhm(port) {
+            Ok(b) => Some(b),
+            Err(e) => {
+                notes.push(format!("Sensor bridge: {e}"));
+                None
+            }
+        });
+        otx_protocol::Sensors { gpus, cpu, bridge, notes }
+    }
+
     pub fn system(&mut self) -> SystemMetrics {
         let mut notes = Vec::new();
 
@@ -119,15 +144,22 @@ impl Monitor {
             _ => vec![0.0; cores.len()],
         };
         self.prev_cores = Some(cores);
-        let cpu = if per_core.is_empty() { 0.0 } else { per_core.iter().sum::<f32>() / per_core.len() as f32 };
+        let cpu = if per_core.is_empty() {
+            0.0
+        } else {
+            per_core.iter().sum::<f32>() / per_core.len() as f32
+        };
 
         // Memory
-        let mut m = MEMORYSTATUSEX { dwLength: std::mem::size_of::<MEMORYSTATUSEX>() as u32, ..Default::default() };
+        let mut m = MEMORYSTATUSEX {
+            dwLength: std::mem::size_of::<MEMORYSTATUSEX>() as u32,
+            ..Default::default()
+        };
         let _ = unsafe { GlobalMemoryStatusEx(&mut m) };
         let mb = |b: u64| b / 1_048_576;
 
         // PDH: GPU, disk, standby
-        let (gpu, disk_read, disk_write, disk_active, standby) = match &self.pdh {
+        let (gpu, disk_read, disk_write, disk_active, standby, disk_latency, hard_faults) = match &self.pdh {
             Some(p) => {
                 p.collect();
                 notes.extend(p.notes.iter().cloned());
@@ -136,11 +168,19 @@ impl Monitor {
                     self.gpu_by_pid = gpu::per_process(&samples);
                     gpu::system(&samples)
                 });
-                (gpu, p.disk_read_mbs(), p.disk_write_mbs(), p.disk_active_pct(), p.standby_mb())
+                (
+                    gpu,
+                    p.disk_read_mbs(),
+                    p.disk_write_mbs(),
+                    p.disk_active_pct(),
+                    p.standby_mb(),
+                    p.disk_latency_ms(),
+                    p.hard_faults(),
+                )
             }
             None => {
                 notes.push("Performance counters could not be opened; GPU and disk activity are unavailable.".into());
-                (None, None, None, None, None)
+                (None, None, None, None, None, None, None)
             }
         };
 
@@ -148,7 +188,10 @@ impl Monitor {
         let (down, up) = self.network_rates();
 
         SystemMetrics {
-            t_ms: SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_millis() as u64).unwrap_or(0),
+            t_ms: SystemTime::now()
+                .duration_since(UNIX_EPOCH)
+                .map(|d| d.as_millis() as u64)
+                .unwrap_or(0),
             cpu,
             per_core,
             gpu,
@@ -160,6 +203,8 @@ impl Monitor {
             disk_read_mbs: disk_read,
             disk_write_mbs: disk_write,
             disk_active_pct: disk_active,
+            disk_latency_ms: disk_latency,
+            hard_faults,
             net_down_kbps: down,
             net_up_kbps: up,
             notes,
@@ -191,7 +236,10 @@ impl Monitor {
         let rates = match self.prev_net {
             Some((t, prx, ptx)) if rx >= prx && tx >= ptx => {
                 let s = now.duration_since(t).as_secs_f64().max(0.001);
-                (((rx - prx) as f64 * 8.0 / 1000.0 / s) as f32, ((tx - ptx) as f64 * 8.0 / 1000.0 / s) as f32)
+                (
+                    ((rx - prx) as f64 * 8.0 / 1000.0 / s) as f32,
+                    ((tx - ptx) as f64 * 8.0 / 1000.0 / s) as f32,
+                )
             }
             _ => (0.0, 0.0),
         };
@@ -210,14 +258,17 @@ impl Monitor {
 
     /// Per-app view (processes with the same exe merged). Rates are since the previous call.
     pub fn processes(&mut self) -> Vec<ProcessGroup> {
-        let raw = nt::processes().unwrap_or_default();
+        let raw = nt::snapshot(nt::SHARED_MAX_AGE).unwrap_or_default();
         let now = Instant::now();
-        let wall_100ns = self.prev_procs_at.map(|t| (now.duration_since(t).as_nanos() / 100) as u64).unwrap_or(0);
+        let wall_100ns = self
+            .prev_procs_at
+            .map(|t| (now.duration_since(t).as_nanos() / 100) as u64)
+            .unwrap_or(0);
         let secs = wall_100ns as f64 / 10_000_000.0;
 
         let mut groups: HashMap<String, ProcessGroup> = HashMap::new();
         let mut next_prev = HashMap::with_capacity(raw.len());
-        for p in &raw {
+        for p in raw.iter() {
             if p.pid == 0 {
                 continue; // Idle "process" is just unused CPU
             }
@@ -230,7 +281,14 @@ impl Monitor {
                 ),
                 _ => (0.0, 0.0, 0.0),
             };
-            next_prev.insert(key, ProcPrev { cpu: p.cpu_time_100ns, read: p.read_bytes, write: p.write_bytes });
+            next_prev.insert(
+                key,
+                ProcPrev {
+                    cpu: p.cpu_time_100ns,
+                    read: p.read_bytes,
+                    write: p.write_bytes,
+                },
+            );
             let path = if p.pid <= 4 { None } else { self.path_of(p.pid, p.create_time) };
             let (gpu, engine) = self.gpu_by_pid.get(&p.pid).cloned().unwrap_or((0.0, String::new()));
 
@@ -240,7 +298,9 @@ impl Monitor {
                 let k = policy::lookup(&p.name);
                 ProcessGroup {
                     id: id.clone(),
-                    name: k.map(|k| k.name.clone()).unwrap_or_else(|| p.name.trim_end_matches(".exe").to_string()),
+                    name: k
+                        .map(|k| k.name.clone())
+                        .unwrap_or_else(|| p.name.trim_end_matches(".exe").to_string()),
                     exe: p.name.clone(),
                     path: path.clone(),
                     category,
@@ -261,7 +321,10 @@ impl Monitor {
                     safe_to_close: policy::safe_to_close(&p.name, category),
                 }
             });
-            g.processes.push(ProcessRef { pid: p.pid, create_time: p.create_time });
+            g.processes.push(ProcessRef {
+                pid: p.pid,
+                create_time: p.create_time,
+            });
             g.cpu += cpu;
             if gpu > g.gpu {
                 g.gpu = gpu;
@@ -360,7 +423,10 @@ mod tests {
         assert_eq!(priority_from_base(8), Some(PriorityLevel::Normal));
         assert_eq!(priority_from_base(13), Some(PriorityLevel::High));
         assert_eq!(priority_from_base(24), None);
-        let dev = vec![(r"\Device\HarddiskVolume3".to_string(), "C:".to_string()), (r"\Device\HarddiskVolume30".to_string(), "D:".to_string())];
+        let dev = vec![
+            (r"\Device\HarddiskVolume3".to_string(), "C:".to_string()),
+            (r"\Device\HarddiskVolume30".to_string(), "D:".to_string()),
+        ];
         assert_eq!(nt_to_dos(r"\Device\HarddiskVolume3\Windows\x.exe", &dev), r"C:\Windows\x.exe");
         assert_eq!(nt_to_dos(r"\Device\HarddiskVolume30\Games\g.exe", &dev), r"D:\Games\g.exe");
         assert_eq!(nt_to_dos(r"\Device\Mup\server\x.exe", &dev), r"\Device\Mup\server\x.exe");
@@ -379,9 +445,15 @@ mod tests {
         assert!((0.0..=100.0).contains(&s.cpu));
         let procs = m.processes();
         assert!(procs.len() > 10);
-        let me = procs.iter().find(|g| g.processes.iter().any(|p| p.pid == std::process::id())).expect("own process");
+        let me = procs
+            .iter()
+            .find(|g| g.processes.iter().any(|p| p.pid == std::process::id()))
+            .expect("own process");
         let path = me.path.as_deref().expect("own path resolved without a handle");
         assert!(path.chars().nth(1) == Some(':'), "converted to a drive path: {path}");
-        assert!(procs.iter().any(|g| g.id == "svchost.exe" && g.protected && g.processes.len() > 3), "svchost grouped and protected");
+        assert!(
+            procs.iter().any(|g| g.id == "svchost.exe" && g.protected && g.processes.len() > 3),
+            "svchost grouped and protected"
+        );
     }
 }

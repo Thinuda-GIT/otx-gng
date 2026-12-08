@@ -1,0 +1,19 @@
+{
+  "memoryPressure": "Memory pressure",
+  "backgroundCpu": "Background CPU",
+  "backgroundGpu": "Background GPU",
+  "diskActivity": "Disk activity",
+  "networkQuality": "Network quality",
+  "powerPlan": "Power plan",
+  "startupLoad": "Startup load",
+  "pcCheckup": "PC Checkup",
+  "lowAvailableMemoryOrA": "Low available memory or a nearly full commit limit makes Windows page to disk, which causes stutter.",
+  "browsersVideoAndOverlaysThat": "Browsers, video and overlays that use the GPU take frame time away from the game.",
+  "latencyJitterAndPacketLoss": "Latency, jitter and packet loss to your last tested server. Unmeasured counts as neutral (50).",
+  "appsThatStartWithWindows": "Apps that start with Windows keep running in the background and use memory and CPU.",
+  "fromYourLastPcCheckup": "From your last PC Checkup. Power plan and startup apps are scored above, so they don't count twice.",
+  "memoryValue": "{{available}}% available, commit {{commit}}%",
+  "startupValue": "{{count}} apps start with Windows",
+  "cpuTimeUsedByApps": "CPU time used by apps other than your game competes for cores and can lower 1% lows.",
+  "powerSaverCapsCpuClocks": "Power saver caps CPU clocks. Balanced is fine on most desktops; High performance helps some laptops when plugged in."
+}

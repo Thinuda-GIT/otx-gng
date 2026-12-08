@@ -1,14 +1,16 @@
 /** Ctrl+K command palette: jump to any page or run a quick action. */
+import { tr } from "../i18n";
+import "../i18n/ui/shell_commandPalette";
 import { AnimatePresence, motion } from "motion/react";
 import { CornerDownLeft, Eraser, Gauge, Rocket, RotateCcw, Search, Sparkles, Wifi } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { spring } from "../design-system";
-import { cleanRamNow, restoreInternet, revertEverything } from "../lib/actions";
+import { openRamCleaner, restoreInternet, revertEverything } from "../lib/actions";
 import { rank } from "../lib/search";
 import { useSettings } from "../store/settings";
 import { useUi, type PageId } from "../store/ui";
-import { EXTRA_PAGES, NAV } from "./nav";
+import { NAV } from "./nav";
 
 interface Cmd {
   id: string;
@@ -40,13 +42,13 @@ export function CommandPalette() {
   const input = useRef<HTMLInputElement>(null);
 
   const cmds = useMemo<Cmd[]>(() => {
-    const pages: Cmd[] = [...NAV, ...EXTRA_PAGES].map((n) => {
+    const pages: Cmd[] = NAV.map((n) => {
       const Icon = n.icon;
       return { id: `page-${n.id}`, label: t(`nav.${n.id}`), group: "pages", icon: <Icon size={17} />, keywords: PAGE_KEYWORDS[n.id], run: () => go(n.id) };
     });
     const actions: Cmd[] = [
       { id: "a-boost", label: t("palette.boost"), group: "actions", icon: <Rocket size={17} />, keywords: ["game mode"], run: () => go("home") },
-      { id: "a-ram", label: t("palette.cleanRam"), group: "actions", icon: <Eraser size={17} />, keywords: ["memory"], run: () => void cleanRamNow() },
+      { id: "a-ram", label: t("palette.cleanRam"), group: "actions", icon: <Eraser size={17} />, keywords: ["memory"], run: openRamCleaner },
       { id: "a-net", label: t("palette.restoreInternet"), group: "actions", icon: <Wifi size={17} />, keywords: ["panic", "unblock"], run: () => void restoreInternet() },
       { id: "a-revert", label: t("palette.revertAll"), group: "actions", icon: <RotateCcw size={17} />, keywords: ["undo", "defaults"], run: () => void revertEverything() },
       { id: "a-focus", label: t("palette.focus"), group: "actions", icon: <Gauge size={17} />, run: () => go("shaper") },
@@ -104,11 +106,11 @@ export function CommandPalette() {
     <AnimatePresence>
       {open && (
         <motion.div className="absolute inset-0 z-[85] flex justify-center pt-[12vh]" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
-          <div className="absolute inset-0" style={{ background: "rgb(3 4 8 / .5)", backdropFilter: "blur(4px)" }} onClick={() => setOpen(false)} aria-hidden />
+          <div className="otx-scrim absolute inset-0" onClick={() => setOpen(false)} aria-hidden />
           <motion.div
             role="dialog"
             aria-modal="true"
-            aria-label="Command palette"
+            aria-label={tr("ui.shell_commandPalette.commandPalette")}
             className="glass glass--thick relative h-fit w-[620px] max-w-[90%] overflow-hidden"
             style={{ ["--radius" as string]: "22px" }}
             initial={{ y: -16, scale: 0.97 }}
@@ -130,7 +132,7 @@ export function CommandPalette() {
                 aria-activedescendant={results[idx] ? `cmd-${results[idx]!.id}` : undefined}
                 className="h-14 flex-1 bg-transparent text-base text-t1 outline-none placeholder:text-t3"
               />
-              <span className="kbd">Esc</span>
+              <span className="kbd">{tr("ui.shell_commandPalette.esc")}</span>
             </div>
             <ul id="palette-list" role="listbox" className="max-h-[360px] overflow-y-auto p-2">
               {results.length === 0 && <li className="p-4 text-t2">{t("palette.empty")}</li>}

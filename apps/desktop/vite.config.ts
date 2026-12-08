@@ -7,7 +7,8 @@ import tailwindcss from "@tailwindcss/vite";
 export default defineConfig({
   plugins: [react(), tailwindcss()],
   clearScreen: false,
-  server: { port: 1420, strictPort: true },
+  // The Tweak Cards live in the Rust crate (single source of truth); allow importing them.
+  server: { port: 1420, strictPort: true, fs: { allow: [".", "../../crates/otx-tweaks/data"] } },
   envPrefix: ["VITE_", "TAURI_ENV_"],
   build: {
     target: "chrome110", // WebView2 is Chromium-based and evergreen

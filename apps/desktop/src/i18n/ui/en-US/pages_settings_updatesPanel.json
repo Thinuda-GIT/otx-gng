@@ -1,0 +1,14 @@
+{
+  "notAvailable": "Not available yet",
+  "noKey": "This build has no update key, so it can't check for or install updates. Updates are manual: download the new installer from GitHub Releases and run it; your changes and data are kept.",
+  "autoCheck": "Check automatically",
+  "autoCheckHint": "At most once a day, a minute after the OTX.GNG window opens: one small request to GitHub. Off by default; nothing installs without you.",
+  "checkNow": "Check for updates",
+  "checking": "Checking…",
+  "upToDate": "OTX.GNG {{version}} is up to date.",
+  "available": "OTX.GNG {{version}} is available.",
+  "install": "Install {{version}}",
+  "installing": "Downloading and checking the signature…",
+  "installNote": "OTX.GNG checks the update's signature, keeps every change and all your data, and restarts. Windows asks for administrator approval.",
+  "notes": "What's new"
+}

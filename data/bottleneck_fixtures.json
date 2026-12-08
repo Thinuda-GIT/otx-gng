@@ -1,0 +1,20 @@
+[
+  { "name": "too short to tell", "gen": { "seconds": 5, "gpu": 99, "core": 50, "cpu": 30 }, "expect": "unknown", "confidence": "low" },
+  { "name": "no GPU counters and nothing else", "gen": { "seconds": 40, "core": 50, "cpu": 30 }, "expect": "unknown", "confidence": "low" },
+  { "name": "V-Sync at 60 Hz", "gen": { "seconds": 40, "gpu": 60, "core": 50, "cpu": 30, "fps": 60, "jitterPct": 1 }, "expect": "capped", "confidence": "high", "also": [] },
+  { "name": "user cap at 97 FPS", "gen": { "seconds": 40, "gpu": 70, "core": 50, "cpu": 30, "fps": 97, "jitterPct": 1, "capFps": 97 }, "expect": "capped" },
+  { "name": "steady 97 FPS without a known cap is not a cap", "gen": { "seconds": 40, "gpu": 70, "core": 60, "cpu": 30, "fps": 97, "jitterPct": 1 }, "expect": "noClearLimit", "confidence": "high" },
+  { "name": "GPU-limited", "gen": { "seconds": 40, "gpu": 98, "core": 60, "cpu": 35, "fps": 87, "jitterPct": 5 }, "expect": "gpuLimited", "confidence": "high", "also": [] },
+  { "name": "GPU at 98% on a 60 FPS cadence is not capped", "gen": { "seconds": 40, "gpu": 98, "core": 60, "cpu": 35, "fps": 60, "jitterPct": 1 }, "expect": "gpuLimited" },
+  { "name": "GPU-limited with few samples", "gen": { "seconds": 15, "gpu": 98, "core": 60, "cpu": 35, "fps": 87, "jitterPct": 5 }, "expect": "gpuLimited", "confidence": "medium" },
+  { "name": "CPU-limited", "gen": { "seconds": 40, "gpu": 70, "core": 97, "cpu": 55, "fps": 110, "jitterPct": 6 }, "expect": "cpuLimited", "confidence": "high" },
+  { "name": "low available RAM", "gen": { "seconds": 40, "gpu": 88, "core": 60, "cpu": 40, "ram": 7 }, "expect": "ramPressure", "confidence": "medium" },
+  { "name": "hard faults at stutters", "gen": { "seconds": 60, "gpu": 88, "core": 60, "cpu": 40, "fps": 100, "jitterPct": 8, "stutterEveryS": 10, "hardFaultsAtStutters": 400 }, "expect": "ramPressure" },
+  { "name": "VRAM full", "gen": { "seconds": 40, "gpu": 92, "core": 60, "cpu": 40, "vram": 98 }, "expect": "vramFull" },
+  { "name": "CPU performance limit under load", "gen": { "seconds": 40, "gpu": 80, "core": 70, "cpu": 60, "cpuLimit": 70 }, "expect": "throttling" },
+  { "name": "GPU at its warning temperature", "gen": { "seconds": 40, "gpu": 99, "core": 60, "cpu": 40, "gpuTemp": 90, "gpuTempWarn": 88 }, "expect": "throttling", "also": ["gpuLimited"] },
+  { "name": "stutters with slow disk", "gen": { "seconds": 60, "gpu": 80, "core": 60, "cpu": 40, "fps": 100, "jitterPct": 8, "stutterEveryS": 10, "diskLatencyAtStutters": 45 }, "expect": "storageHitches" },
+  { "name": "jitter rises with other uploads", "gen": { "seconds": 60, "gpu": 88, "core": 60, "cpu": 40, "ping": 30, "pingJitterWhenBusy": 20, "netBusyEveryS": 8 }, "expect": "network" },
+  { "name": "steady ping with uploads is fine", "gen": { "seconds": 60, "gpu": 88, "core": 60, "cpu": 40, "ping": 30, "netBusyEveryS": 8 }, "expect": "noClearLimit" },
+  { "name": "balanced PC", "gen": { "seconds": 40, "gpu": 90, "core": 70, "cpu": 40 }, "expect": "noClearLimit", "confidence": "medium" }
+]

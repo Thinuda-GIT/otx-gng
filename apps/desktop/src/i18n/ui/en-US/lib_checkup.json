@@ -1,0 +1,15 @@
+{
+  "powerAndPerformance": "Power and performance",
+  "display": "Display",
+  "memory": "Memory",
+  "storage": "Storage",
+  "driversAndSoftware": "Drivers and software",
+  "leftoversFromOtherFpsPacks": "Leftovers from other \"FPS packs\"",
+  "securityAndAntiCheatReadiness": "Security and anti-cheat readiness",
+  "networkQuickChecks": "Network quick checks",
+  "driverLatencyDeepCheck": "Driver latency (deep check)",
+  "problem": "Problem",
+  "canImprove": "Can improve",
+  "unknown": "Unknown",
+  "info": "Info"
+}

@@ -1,8 +1,8 @@
-/** "Automate cleanups" routine (desktop app only): cleans when status turns "Needs cleaning"
- *  and/or every N hours, at most once every 10 minutes, with Smart-mode methods. */
+/** "Automate cleanups" routine (desktop app only): cleans when memory is under pressure and/or
+ *  every N hours (off by default), at most once every 10 minutes. Healthy memory is never cleaned. */
 import { useEffect } from "react";
 import { backend } from "../backend";
-import { cleanRamNow } from "./actions";
+import { cleanRamAuto } from "./actions";
 import { isTauri } from "./tauri";
 import { useSettings } from "../store/settings";
 
@@ -36,13 +36,13 @@ export function useRamRoutine(): void {
           onStatus: s.ramOnStatus,
           scheduleOn: s.ramScheduleOn,
           everyHours: s.ramEveryHours,
-          needsCleaning: st.status === "needs-cleaning",
+          needsCleaning: st.status !== "healthy",
           now: Date.now(),
           lastClean: last,
         });
         if (why) {
           last = Date.now();
-          void cleanRamNow(why).catch(() => undefined);
+          void cleanRamAuto(why).catch(() => undefined);
         }
       });
     }, 60_000);

@@ -1,0 +1,4 @@
+# Ed25519 public keys (64 hex characters, one per line) whose signatures OTX.GNG accepts for
+# community/servers.v1.json. Empty until the maintainer creates the signing key with
+# `cargo run -p sign-list -- keygen --out <private key file outside the repo>` and pastes the
+# printed public key here (docs/v0.3/NEEDS_YOU.md). Until then only the bundled list is used.

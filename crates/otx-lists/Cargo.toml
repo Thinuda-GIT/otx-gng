@@ -1,0 +1,16 @@
+[package]
+name = "otx-lists"
+description = "Signed community lists (Step 15): Ed25519 signature, schema, valid_until and a version that only goes up."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+ring = "0.17.14"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+ts-rs = "12"
+
+[dev-dependencies]

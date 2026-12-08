@@ -17,6 +17,12 @@ interface LiveStore {
   /** A library or known game currently running (detected by exe name). */
   runningGame: RunningGame | null;
   setRunningGame: (g: RunningGame | null) => void;
+  /** Increments when a new session report was saved (pages reload their list). */
+  sessionsVersion: number;
+  bumpSessions: () => void;
+  /** When Game Mode (Boost) started for the running game, ms since epoch; null when not active. */
+  boostSince: number | null;
+  setBoostSince: (t: number | null) => void;
   setSystem: (s: SystemSnapshot) => void;
   setCore: (c: CoreConnection) => void;
   push: (m: Metrics) => void;
@@ -34,7 +40,12 @@ export const useLive = create<LiveStore>()((set) => ({
   glass: "full",
   paused: false,
   runningGame: null,
-  setRunningGame: (runningGame) => set({ runningGame }),
+  // A game that closes also ends its Boost.
+  sessionsVersion: 0,
+  bumpSessions: () => set((s) => ({ sessionsVersion: s.sessionsVersion + 1 })),
+  setRunningGame: (runningGame) => set(runningGame ? { runningGame } : { runningGame, boostSince: null }),
+  boostSince: null,
+  setBoostSince: (boostSince) => set({ boostSince }),
   setSystem: (system) => set({ system }),
   setCore: (core) => set({ core }),
   push: (m) => set((s) => ({ latest: m, history: [...s.history.slice(-(HISTORY - 1)), m] })),

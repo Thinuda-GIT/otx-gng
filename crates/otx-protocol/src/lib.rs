@@ -1,4 +1,4 @@
-//! OTX.GNG IPC protocol, version 1.
+//! OTX.GNG IPC protocol, version 2.
 //!
 //! Transport: a Windows named pipe (`PIPE_NAME`) in byte mode carrying frames of
 //! `u32 little-endian length` + `UTF-8 JSON`. Every frame is at most `MAX_FRAME` bytes.
@@ -11,6 +11,9 @@
 //!   client from what the kernel reports about the pipe client (process id → token user SID,
 //!   session, and executable path), not from anything the client claims.
 //! * Processes are always identified by PID + creation time so a recycled PID can never be hit.
+//! * v2: requests are decoded strictly (unknown fields anywhere in a request are rejected), and
+//!   the Core rate-limits each connection. A client with another protocol version gets
+//!   `VERSION_MISMATCH`; the app then shows "OTX needs to be repaired or restarted".
 //!
 //! TypeScript bindings: `cargo test -p otx-protocol` writes them to
 //! `apps/desktop/src/backend/generated/` (configured in `.cargo/config.toml`).
@@ -19,8 +22,10 @@ use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
 /// Protocol version. The Core refuses a Hello with a different major version.
-pub const PROTOCOL_VERSION: u32 = 1;
-/// The pipe the Core service listens on.
+pub const PROTOCOL_VERSION: u32 = 2;
+/// The pipe the Core service listens on. The "-v1" is the transport generation, not the protocol
+/// version (that is negotiated in Hello); renaming it would make an old app unable to reach a new
+/// Core to learn that it needs repair.
 pub const PIPE_NAME: &str = r"\\.\pipe\otx-gng-core-v1";
 /// Largest frame either side accepts (1 MiB). Larger frames close the connection.
 pub const MAX_FRAME: usize = 1024 * 1024;
@@ -32,8 +37,8 @@ pub const SERVICE_DISPLAY_NAME: &str = "OTX.GNG Core";
 // Envelope
 // ---------------------------------------------------------------------------------------------
 
-/// A client → Core frame.
-#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, TS)]
+/// A client → Core frame. Wire shape: `{"id":1,"method":"…","params":{…}}`.
+#[derive(Debug, Clone, Serialize, PartialEq, TS)]
 #[ts(export)]
 pub struct RequestFrame {
     /// Client-chosen id echoed in the response.
@@ -42,10 +47,33 @@ pub struct RequestFrame {
     pub request: Request,
 }
 
+/// Strict decoding: `serde(flatten)` cannot deny unknown fields, so the envelope is checked
+/// here and the request is decoded with `deny_unknown_fields` on every request type.
+impl<'de> Deserialize<'de> for RequestFrame {
+    fn deserialize<D: serde::Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
+        #[derive(Deserialize)]
+        #[serde(deny_unknown_fields)]
+        struct Wire {
+            id: u32,
+            method: String,
+            #[serde(default)]
+            params: Option<serde_json::Value>,
+        }
+        let w = Wire::deserialize(d)?;
+        let mut v = serde_json::Map::new();
+        v.insert("method".into(), serde_json::Value::String(w.method));
+        if let Some(p) = w.params {
+            v.insert("params".into(), p);
+        }
+        let request = Request::deserialize(serde_json::Value::Object(v)).map_err(serde::de::Error::custom)?;
+        Ok(RequestFrame { id: w.id, request })
+    }
+}
+
 /// Every request the Core accepts. Adding a capability means adding a variant here, which keeps
 /// the allow-list in one reviewed place.
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, TS)]
-#[serde(tag = "method", content = "params", rename_all = "camelCase")]
+#[serde(tag = "method", content = "params", rename_all = "camelCase", deny_unknown_fields)]
 #[ts(export)]
 pub enum Request {
     /// Must be the first frame. `client_nonce` is echoed so the client can match the session.
@@ -62,17 +90,30 @@ pub enum Request {
     GetSystemInfo,
     /// Change a process's CPU priority class. Realtime is not representable.
     #[serde(rename_all = "camelCase")]
-    SetProcessPriority { target: ProcessRef, level: PriorityLevel, dry_run: bool },
+    SetProcessPriority {
+        target: ProcessRef,
+        level: PriorityLevel,
+        dry_run: bool,
+    },
     /// Turn Windows efficiency mode (EcoQoS power throttling) on or off for a process.
     #[serde(rename_all = "camelCase")]
-    SetEfficiencyMode { target: ProcessRef, on: bool, dry_run: bool },
+    SetEfficiencyMode {
+        target: ProcessRef,
+        on: bool,
+        dry_run: bool,
+    },
     /// End a process (not reversible; the UI must confirm first).
     #[serde(rename_all = "camelCase")]
-    EndProcess { target: ProcessRef, dry_run: bool },
+    EndProcess {
+        target: ProcessRef,
+        dry_run: bool,
+    },
     /// Everything in the change journal.
     ListChanges,
     /// Undo one journaled change.
-    RevertChange { id: String },
+    RevertChange {
+        id: String,
+    },
     /// Undo every journaled change ("Revert everything").
     RevertAll,
     /// State of every machine-scope tweak (read-only checks).
@@ -80,37 +121,113 @@ pub enum Request {
     /// Apply (on) or revert (off) one machine-scope tweak by id. Only manifests built into the
     /// Core can run; the UI never sends registry paths or values.
     #[serde(rename_all = "camelCase")]
-    SetTweak { id: String, on: bool, dry_run: bool },
+    SetTweak {
+        id: String,
+        on: bool,
+        dry_run: bool,
+    },
     /// Free memory with the chosen methods. `allow` and `skip` are plain exe names
     /// (allow-listed apps and the running game); they are never trimmed.
     #[serde(rename_all = "camelCase")]
-    CleanMemory { methods: Vec<RamMethod>, allow: Vec<String>, skip: Vec<String>, dry_run: bool },
+    CleanMemory {
+        methods: Vec<RamMethod>,
+        allow: Vec<String>,
+        skip: Vec<String>,
+        dry_run: bool,
+    },
     /// Point the primary adapter at these DNS servers (IP literals only), or back to automatic
     /// (DHCP) when `servers` is empty.
     #[serde(rename_all = "camelCase")]
-    SetDns { servers: Vec<String>, dry_run: bool },
+    SetDns {
+        servers: Vec<String>,
+        dry_run: bool,
+    },
     /// Start a Game Mode session. `game` is None for a general tune-up (no game running).
     /// Every change is temporary and reverted by EndSession, by the Core's own watchdog when
     /// the game exits, or at the next Core start after a crash or reboot.
     #[serde(rename_all = "camelCase")]
-    StartSession { game: Option<ProcessRef>, profile: SessionProfile, dry_run: bool },
+    StartSession {
+        game: Option<ProcessRef>,
+        profile: SessionProfile,
+        dry_run: bool,
+    },
     EndSession,
     /// Cumulative per-process traffic counters (Kernel-Network ETW events).
     GetTraffic,
+    /// The Core's own cost: CPU time, memory, ETW sessions and their lost events (Step 2).
+    GetCoreMetrics,
+    /// The last lines of the Core's newest log file, user names already replaced (diagnostics
+    /// export, Step 16). At most 500 lines.
+    GetLogTail {
+        lines: u16,
+    },
     /// Replace the active Traffic Shaper rules (empty = none).
     #[serde(rename_all = "camelCase")]
-    ApplyShaper { rules: Vec<ShaperRuleSpec>, dry_run: bool },
+    ApplyShaper {
+        rules: Vec<ShaperRuleSpec>,
+        dry_run: bool,
+        /// The game the app detected, if any: its rules are held back while it runs.
+        #[serde(default)]
+        game: Option<String>,
+    },
     /// Remove every firewall rule and QoS policy OTX.GNG added.
     RestoreInternet,
     /// Prefer this connection (interface LUID as a decimal string); others become backups.
     #[serde(rename_all = "camelCase")]
-    PreferAdapter { luid: String, dry_run: bool },
+    PreferAdapter {
+        luid: String,
+        dry_run: bool,
+    },
     /// Return every connection to automatic metrics.
     ClearAdapterPreference,
     /// Begin recording Present events of this process (frame-time capture).
-    StartCapture { target: ProcessRef },
+    StartCapture {
+        target: ProcessRef,
+    },
     /// Stop recording and return the frame times.
     StopCapture,
+    /// Mini HUD (Step 13): the frame times of the last `seconds` (at most 30) of this process,
+    /// without stopping anything. Starts a live-only capture when none is running; another
+    /// process's capture is left alone (empty reply).
+    PeekCapture {
+        target: ProcessRef,
+        seconds: u32,
+    },
+    /// Mini HUD hidden: stops the capture only if `PeekCapture` started it.
+    EndPeek,
+    /// PC Checkup: read-only machine facts (deep = also the 60 s DPC/ISR trace).
+    GetCheckupFacts {
+        deep: bool,
+    },
+    /// PC Checkup: apply one machine-wide repair (journaled; never a security setting).
+    #[serde(rename_all = "camelCase")]
+    CheckupRepair {
+        repair: otx_checkup::RepairId,
+        dry_run: bool,
+    },
+    /// PC Boost → Startup: machine-wide startup items (HKLM, common Startup folder, sign-in
+    /// tasks, automatic third-party services). Read-only.
+    ListStartup,
+    /// Turn a machine startup item on or off the way Task Manager does (journaled, user choice).
+    #[serde(rename_all = "camelCase")]
+    SetStartup {
+        location: otx_startup::StartupLocation,
+        name: String,
+        enable: bool,
+        dry_run: bool,
+    },
+    /// Delay (or stop delaying) an automatic third-party service (journaled, user choice).
+    #[serde(rename_all = "camelCase")]
+    SetServiceDelayed {
+        name: String,
+        delayed: bool,
+        dry_run: bool,
+    },
+    /// Replace the user's "keep untouched" list (plain exe names, 3.3). The Core stores it and
+    /// refuses every process action on those apps.
+    SetKeepUntouched {
+        exes: Vec<String>,
+    },
 }
 
 #[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq, TS)]
@@ -122,13 +239,44 @@ pub enum ShaperAction {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, TS)]
-#[serde(rename_all = "camelCase")]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
 #[ts(export)]
 pub struct ShaperRuleSpec {
     /// Plain exe name, e.g. "OneDrive.exe".
     pub exe: String,
     pub action: ShaperAction,
     pub up_kbps: Option<u32>,
+}
+
+/// The Core's own resource use, shown on Settings → Core service.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct CoreMetrics {
+    #[ts(type = "number")]
+    pub uptime_s: u64,
+    /// User + kernel CPU time since the Core started.
+    #[ts(type = "number")]
+    pub cpu_time_ms: u64,
+    /// Average CPU use since start, in % of one logical core.
+    pub cpu_avg_pct_of_core: f32,
+    #[ts(type = "number")]
+    pub private_bytes: u64,
+    #[ts(type = "number")]
+    pub working_set_bytes: u64,
+    /// How long the last background sample (session watchdog) took, in microseconds.
+    pub last_sample_us: Option<u32>,
+    pub etw: Vec<EtwSessionStats>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct EtwSessionStats {
+    pub name: String,
+    pub running: bool,
+    pub events_lost: u32,
+    pub buffers_lost: u32,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, TS)]
@@ -145,7 +293,7 @@ pub struct PidTraffic {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, TS)]
-#[serde(rename_all = "camelCase")]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
 #[ts(export)]
 pub struct SessionProfile {
     /// Game priority (High at most).
@@ -153,9 +301,30 @@ pub struct SessionProfile {
     /// Exe names of background apps to calm (Below Normal + efficiency mode).
     pub background: Vec<String>,
     pub clean_memory: bool,
+    /// Clean even when memory is healthy (gentle methods only; Profiles 2.0 "always").
+    #[serde(default)]
+    pub clean_memory_always: bool,
     /// Apps the RAM cleaner must not trim (plain exe names).
     pub allow: Vec<String>,
     pub high_performance_power: bool,
+    /// Change the power mode or plan on battery too (default: leave it as is on battery).
+    #[serde(default)]
+    pub power_on_battery: bool,
+    /// Services to stop for the session and start again afterwards (only names on the curated
+    /// `data/services_pausable.json` list are honoured; PC Boost → Background, Step 8.5).
+    #[serde(default)]
+    pub pause_services: Vec<String>,
+    /// The user's "keep untouched" list (exe names): never calmed, trimmed or ended.
+    #[serde(default)]
+    pub keep: Vec<String>,
+    /// Wi-Fi game mode (Experimental): background scanning off, media streaming mode on, for the
+    /// session only (`WlanSetInterface`; Step 11.4).
+    #[serde(default)]
+    pub wifi_game_mode: bool,
+    /// "Pause during play": apps whose internet is blocked for the session (temporary firewall
+    /// rules). Never the game, its launcher, voice, streaming or anti-cheat (Step 11.5).
+    #[serde(default)]
+    pub pause_network: Vec<String>,
 }
 
 #[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq, TS)]
@@ -195,6 +364,8 @@ pub enum RamMethod {
     MemoryPriority,
     TrimWorkingSets,
     PurgeStandby,
+    /// Purges only the lowest-priority standby pages (Smart mode's first step when Critical).
+    PurgeLowPriorityStandby,
     FlushModified,
     TrimFileCache,
 }
@@ -238,7 +409,7 @@ pub struct RamCleanReport {
 
 /// A process identified by PID AND creation time, so a recycled PID can never be targeted.
 #[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq, Hash, TS)]
-#[serde(rename_all = "camelCase")]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
 #[ts(export)]
 pub struct ProcessRef {
     pub pid: u32,
@@ -297,7 +468,8 @@ pub enum Response {
     Welcome(Welcome),
     Pong,
     Status(CoreStatus),
-    SystemInfo(SystemInfo),
+    /// Boxed: by far the largest variant (keeps every other frame small). Serialized identically.
+    SystemInfo(Box<SystemInfo>),
     /// Result of a process action or revert.
     Action(ActionResult),
     Changes(Vec<ChangeEntry>),
@@ -307,6 +479,11 @@ pub enum Response {
     Traffic(Vec<PidTraffic>),
     /// Frame times in milliseconds.
     Capture(Vec<f32>),
+    CoreMetrics(CoreMetrics),
+    /// Redacted log lines, oldest first.
+    LogTail(Vec<String>),
+    CheckupFacts(Box<otx_checkup::Facts>),
+    Startup(Vec<otx_startup::StartupItem>),
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, TS)]
@@ -370,8 +547,71 @@ pub struct SystemMetrics {
     pub disk_read_mbs: Option<f32>,
     pub disk_write_mbs: Option<f32>,
     pub disk_active_pct: Option<f32>,
+    /// Average time per disk transfer (all physical disks).
+    #[serde(default)]
+    pub disk_latency_ms: Option<f32>,
+    /// Hard page faults that read from disk, per second.
+    #[serde(default)]
+    pub hard_faults: Option<f32>,
     pub net_down_kbps: f32,
     pub net_up_kbps: f32,
+    pub notes: Vec<String>,
+}
+
+/// Driver-reported GPU sensors (Step 9): `D3DKMTQueryAdapterInfo` with the adapter and node
+/// performance-data queries. `None` = not reported by the driver.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, TS, Default)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct GpuSensors {
+    pub name: String,
+    pub temperature_c: Option<f32>,
+    pub temperature_max_c: Option<f32>,
+    pub temperature_warning_c: Option<f32>,
+    pub fan_rpm: Option<u32>,
+    pub fan_max_rpm: Option<u32>,
+    /// Board power as a percentage of the driver's limit.
+    pub power_pct: Option<f32>,
+    pub memory_clock_mhz: Option<f32>,
+    pub memory_max_mhz: Option<f32>,
+    /// The fastest engine clock now, and its maximum (non-overclocked).
+    pub engine_clock_mhz: Option<f32>,
+    pub engine_max_mhz: Option<f32>,
+}
+
+/// CPU clocks and throttling from the "Processor Information" performance counters (Step 9).
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, TS, Default)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct CpuSensors {
+    /// Base (nominal) frequency.
+    pub base_mhz: Option<f32>,
+    /// Effective clock: base × "% Processor Performance".
+    pub effective_mhz: Option<f32>,
+    pub per_core_mhz: Vec<f32>,
+    /// "% Performance Limit": below 100 means power, thermal or platform limits hold it back.
+    pub performance_limit_pct: Option<f32>,
+    pub limit_flags: Option<u32>,
+}
+
+/// CPU temperature from a sensor tool the user already runs (optional, read-only bridge).
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct BridgeReading {
+    /// "LibreHardwareMonitor" or "HWiNFO".
+    pub source: String,
+    pub cpu_temperature_c: Option<f32>,
+    pub cpu_package_power_w: Option<f32>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, TS, Default)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct Sensors {
+    pub gpus: Vec<GpuSensors>,
+    pub cpu: CpuSensors,
+    pub bridge: Option<BridgeReading>,
     pub notes: Vec<String>,
 }
 
@@ -497,6 +737,8 @@ pub enum ErrorCode {
     AntiCheatActive,
     /// The target process is protected and is never touched.
     ProtectedProcess,
+    /// Too many requests on this connection; slow down and retry.
+    RateLimited,
     /// Anything else (details are in the Core log).
     Internal,
 }
@@ -600,6 +842,10 @@ pub struct GpuInfo {
     #[ts(type = "number")]
     pub dedicated_vram_mb: u64,
     pub integrated: bool,
+    /// Driver version "a.b.c.d", if Windows reports it (Benchmark Lab marks results for re-testing
+    /// after a driver change).
+    #[serde(default)]
+    pub driver_version: Option<String>,
 }
 
 #[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq, TS)]
@@ -714,8 +960,10 @@ pub enum CoreLink {
     NotRunning,
     /// The pipe exists but its server is not the installed otx-core.exe (possible squatting).
     Untrusted,
-    /// The Core refused us (wrong exe location, protocol mismatch).
+    /// The Core refused us (wrong exe location).
     Rejected,
+    /// The app and the Core speak different protocol versions: repair or restart needed.
+    NeedsRepair,
     /// Any other failure.
     Error,
 }
@@ -780,10 +1028,19 @@ pub fn decode<T: for<'de> Deserialize<'de>>(body: &[u8]) -> Result<T, FrameError
 
 impl ResponseFrame {
     pub fn ok(id: u32, r: Response) -> Self {
-        Self { id, body: ResponseBody::Ok(r) }
+        Self {
+            id,
+            body: ResponseBody::Ok(r),
+        }
     }
     pub fn err(id: u32, code: ErrorCode, message: impl Into<String>) -> Self {
-        Self { id, body: ResponseBody::Err(CoreError { code, message: message.into() }) }
+        Self {
+            id,
+            body: ResponseBody::Err(CoreError {
+                code,
+                message: message.into(),
+            }),
+        }
     }
 }
 
@@ -793,13 +1050,67 @@ mod tests {
 
     #[test]
     fn request_wire_format_is_stable() {
-        let f = RequestFrame { id: 7, request: Request::GetSystemInfo };
+        let f = RequestFrame {
+            id: 7,
+            request: Request::GetSystemInfo,
+        };
         assert_eq!(serde_json::to_string(&f).unwrap(), r#"{"id":7,"method":"getSystemInfo"}"#);
-        let h = RequestFrame { id: 1, request: Request::Hello { protocol: 1, client_nonce: "ab".into() } };
+        let h = RequestFrame {
+            id: 1,
+            request: Request::Hello {
+                protocol: 1,
+                client_nonce: "ab".into(),
+            },
+        };
         assert_eq!(
             serde_json::to_string(&h).unwrap(),
             r#"{"id":1,"method":"hello","params":{"protocol":1,"clientNonce":"ab"}}"#
         );
+    }
+
+    #[test]
+    fn v2_rejects_unknown_fields_everywhere_in_a_request() {
+        let ok = br#"{"id":1,"method":"setTweak","params":{"id":"x","on":true,"dryRun":true}}"#;
+        assert!(decode::<RequestFrame>(ok).is_ok());
+        assert!(decode::<RequestFrame>(br#"{"id":1,"method":"ping"}"#).is_ok());
+        for bad in [
+            &br#"{"id":1,"method":"ping","extra":1}"#[..],
+            br#"{"id":1,"method":"setTweak","params":{"id":"x","on":true,"dryRun":true,"path":"HKLM"}}"#,
+            br#"{"id":1,"method":"setProcessPriority","params":{"target":{"pid":5,"createTime":"1","x":0},"level":"high","dryRun":false}}"#,
+            br#"{"id":1,"method":"setProcessPriority","params":{"target":{"pid":5,"createTime":"1"},"level":"realtime","dryRun":false}}"#,
+            br#"{"id":1,"method":"setTweak","params":{"id":"x","on":true}}"#,
+        ] {
+            assert!(decode::<RequestFrame>(bad).is_err(), "{}", String::from_utf8_lossy(bad));
+        }
+    }
+
+    #[test]
+    fn every_request_round_trips_through_the_strict_decoder() {
+        let r = ProcessRef {
+            pid: 9,
+            create_time: 1 << 60,
+        };
+        for request in [
+            Request::Ping,
+            Request::RevertAll,
+            Request::SetProcessPriority {
+                target: r,
+                level: PriorityLevel::AboveNormal,
+                dry_run: true,
+            },
+            Request::CleanMemory {
+                methods: vec![],
+                allow: vec!["a.exe".into()],
+                skip: vec![],
+                dry_run: false,
+            },
+            Request::StartCapture { target: r },
+            Request::PeekCapture { target: r, seconds: 20 },
+            Request::EndPeek,
+        ] {
+            let f = RequestFrame { id: 4, request };
+            assert_eq!(decode::<RequestFrame>(&serde_json::to_vec(&f).unwrap()).unwrap(), f);
+        }
     }
 
     #[test]
@@ -829,13 +1140,17 @@ mod tests {
         assert_eq!(
             f.request,
             Request::SetProcessPriority {
-                target: ProcessRef { pid: 42, create_time: 133_795_871_234_567_890 },
+                target: ProcessRef {
+                    pid: 42,
+                    create_time: 133_795_871_234_567_890
+                },
                 level: PriorityLevel::BelowNormal,
                 dry_run: true
             }
         );
         // Realtime does not exist in the protocol.
-        let rt = br#"{"id":4,"method":"setProcessPriority","params":{"target":{"pid":42,"createTime":"1"},"level":"realtime","dryRun":false}}"#;
+        let rt =
+            br#"{"id":4,"method":"setProcessPriority","params":{"target":{"pid":42,"createTime":"1"},"level":"realtime","dryRun":false}}"#;
         assert!(decode::<RequestFrame>(rt).is_err());
     }
 
@@ -844,6 +1159,9 @@ mod tests {
         let f = ResponseFrame::ok(2, Response::Pong);
         assert_eq!(serde_json::to_string(&f).unwrap(), r#"{"id":2,"ok":{"kind":"pong"}}"#);
         let e = ResponseFrame::err(2, ErrorCode::SafeMode, "x");
-        assert_eq!(serde_json::to_string(&e).unwrap(), r#"{"id":2,"err":{"code":"SAFE_MODE","message":"x"}}"#);
+        assert_eq!(
+            serde_json::to_string(&e).unwrap(),
+            r#"{"id":2,"err":{"code":"SAFE_MODE","message":"x"}}"#
+        );
     }
 }

@@ -1,3 +1,5 @@
+import { tr } from "../i18n";
+import "../i18n/ui/pages_multiInternet";
 import { Cable, Globe, Shield, Smartphone, Wifi } from "lucide-react";
 import { useEffect, useState } from "react";
 import { backend } from "../backend";
@@ -8,7 +10,7 @@ import { useSettings } from "../store/settings";
 import { useUi } from "../store/ui";
 
 const ICON: Record<Adapter["kind"], typeof Cable> = { ethernet: Cable, wifi: Wifi, tether: Smartphone, ppp: Smartphone, vpn: Shield, other: Globe };
-const KIND_LABEL: Record<Adapter["kind"], string> = { ethernet: "Ethernet", wifi: "Wi-Fi", tether: "Mobile", ppp: "PPP / dial-up", vpn: "VPN", other: "Other" };
+const KIND_LABEL: Record<Adapter["kind"], string> = { ethernet: tr("ui.pages_multiInternet.ethernet"), wifi: tr("ui.pages_multiInternet.wiFi"), tether: tr("ui.pages_multiInternet.mobile"), ppp: tr("ui.pages_multiInternet.pppDialUp"), vpn: "VPN", other: tr("ui.pages_multiInternet.other") };
 
 export function MultiInternet() {
   const [adapters, setAdapters] = useState<Adapter[]>([]);
@@ -29,11 +31,11 @@ export function MultiInternet() {
     setBusy(id ?? "auto");
     try {
       const r = await backend.preferAdapter(id);
-      toast({ tone: "ok", title: r.dryRun ? "Dry run: nothing changed" : id ? "Connection preference set" : "Back to automatic", body: r.changes.join("; ") });
-      if (!r.dryRun) logActivity(r.changes[0] ?? "Connection preference changed");
+      toast({ tone: "ok", title: r.dryRun ? tr("ui.pages_multiInternet.dryRunNothingChanged") : id ? tr("ui.pages_multiInternet.connectionPreferenceSet") : tr("ui.pages_multiInternet.backToAutomatic"), body: r.changes.join("; ") });
+      if (!r.dryRun) logActivity(r.changes[0] ?? tr("ui.pages_multiInternet.connectionPreferenceChanged"));
       load();
     } catch (e) {
-      toast({ tone: "error", title: "Not changed", body: String(e) });
+      toast({ tone: "error", title: tr("ui.pages_multiInternet.notChanged"), body: String(e) });
     } finally {
       setBusy(null);
     }
@@ -43,7 +45,7 @@ export function MultiInternet() {
 
   return (
     <div>
-      <PageHeader title="Multi Internet" subtitle="Every connection, measured separately (each health check is sent from that connection's own address). Prefer one, and fail over when it drops." tier={0} />
+      <PageHeader title={tr("ui.pages_multiInternet.multiInternet")} subtitle={tr("ui.pages_multiInternet.everyConnectionMeasuredSeparatelyEach")} tier={0} />
       <div className="mb-5 grid grid-cols-1 gap-4 lg:grid-cols-3">
         {adapters.map((a) => {
           const Icon = ICON[a.kind];
@@ -59,19 +61,19 @@ export function MultiInternet() {
                   </div>
                   <div className="flex flex-wrap gap-1.5">
                     <GlassBadge tone="neutral">{KIND_LABEL[a.kind]}</GlassBadge>
-                    <GlassBadge tone={a.connected ? "ok" : "neutral"}>{a.connected ? "Internet" : "No internet"}</GlassBadge>
-                    {a.preferred && <GlassBadge tone="info">In use</GlassBadge>}
+                    <GlassBadge tone={a.connected ? "ok" : "neutral"}>{a.connected ? tr("ui.pages_multiInternet.internet") : tr("ui.pages_multiInternet.noInternet")}</GlassBadge>
+                    {a.preferred && <GlassBadge tone="info">{tr("ui.pages_multiInternet.inUse")}</GlassBadge>}
                   </div>
                 </div>
               </div>
               <div className="mt-4 grid grid-cols-3 gap-3">
-                <Stat label="Ping" value={a.pingMs !== null ? `${a.pingMs.toFixed(0)} ms` : "-"} />
-                <Stat label="Loss" value={a.lossPct !== null ? `${a.lossPct.toFixed(0)}%` : "-"} />
-                <Stat label="Metric" value={a.metric} sub="lower wins" />
+                <Stat label={tr("ui.pages_multiInternet.ping")} value={a.pingMs !== null ? `${a.pingMs.toFixed(0)} ms` : "-"} />
+                <Stat label={tr("ui.pages_multiInternet.loss")} value={a.lossPct !== null ? `${a.lossPct.toFixed(0)}%` : "-"} />
+                <Stat label={tr("ui.pages_multiInternet.metric")} value={a.metric} sub={tr("ui.pages_multiInternet.lowerWins")} />
               </div>
               {a.connected && !a.preferred && a.kind !== "vpn" && (
                 <GlassButton className="mt-4" size="sm" loading={busy === a.id} onClick={() => void prefer(a.id)}>
-                  Prefer this connection
+                  {tr("ui.pages_multiInternet.preferThisConnection")}
                 </GlassButton>
               )}
             </Glass>
@@ -80,25 +82,25 @@ export function MultiInternet() {
       </div>
 
       <div className="grid grid-cols-1 gap-5 xl:grid-cols-2">
-        <Panel title="Failover">
+        <Panel title={tr("ui.pages_multiInternet.failover")}>
           <ToggleRow
-            label="Automatic failover"
-            hint="When the connection in use stops reaching the internet three checks in a row and another connection works, OTX.GNG prefers the working one and tells you. Needs the Core service."
+            label={tr("ui.pages_multiInternet.automaticFailover")}
+            hint={tr("ui.pages_multiInternet.whenTheConnectionInUse")}
             checked={failover}
             onChange={(v) => setSetting("multiFailover", v)}
           />
           <p className="mt-2 text-[13px] text-t2">
-            {live.length < 2 ? "Only one connection reaches the internet right now, so there is nothing to fail over to." : `${live.length} connections reach the internet.`}
+            {live.length < 2 ? tr("ui.pages_multiInternet.onlyOneConnectionReachesThe") : tr("ui.pages_multiInternet.connectionsReachTheInternet", { length: live.length })}
           </p>
           <GlassButton className="mt-3" size="sm" kind="ghost" loading={busy === "auto"} onClick={() => void prefer(null)}>
-            Back to automatic (Windows decides)
+            {tr("ui.pages_multiInternet.backToAutomaticWindowsDecides")}
           </GlassButton>
         </Panel>
-        <Panel title={<span className="flex items-center gap-2">Dual-path stability <TierBadge tier={2} /></span>}>
+        <Panel title={<span className="flex items-center gap-2">{tr("ui.pages_multiInternet.dualPathStability")}{" "}<TierBadge tier={2} /></span>}>
           <p className="text-t2">
-            Windows cannot merge two internet connections into one faster connection on its own. What is possible with a relay: send each game packet over two connections to the same relay, which keeps the first copy and drops the duplicate. That hides packet loss on one path; it does not add speed.
+            {tr("ui.pages_multiInternet.windowsCannotMergeTwoInternet")}
           </p>
-          <p className="mt-3 text-[13px] text-t2">Needs a relay from Community Servers and a second connected adapter.</p>
+          <p className="mt-3 text-[13px] text-t2">{tr("ui.pages_multiInternet.needsARelayFromCommunity")}</p>
         </Panel>
       </div>
     </div>

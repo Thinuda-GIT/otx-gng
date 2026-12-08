@@ -1,26 +1,33 @@
-import { Activity, CheckCircle2, Info, Play, Wrench } from "lucide-react";
+import { tr } from "../i18n";
+import "../i18n/ui/pages_networkAnalyzer";
+import { Activity, CheckCircle2, Info, Wrench } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { backend } from "../backend";
-import type { Connection, QualityResult, TrafficApp, TuneFinding } from "../backend/types";
+import type { Connection, TrafficApp, TuneFinding } from "../backend/types";
 import { PageHeader, Panel, Stat } from "../components/ui";
 import { Glass, GlassBadge, GlassButton, GlassSegmented, GlassTable, Sparkline, type Column } from "../design-system";
 import { formatRate } from "../lib/format";
 import { useLive } from "../store/live";
 import { useUi } from "../store/ui";
+import { BackgroundNet } from "./network/BackgroundNet";
+import { DbIpCredit } from "./settings/NetworkNames";
+import { BufferbloatWizard } from "./network/BufferbloatWizard";
+import { WifiDoctor } from "./network/WifiDoctor";
 
-type Tab = "live" | "connections" | "quality" | "tuneup";
+type Tab =
+  "live" | "connections" | "quality" | "wifi" | "background" | "tuneup";
 
 const PURPOSE: Record<TrafficApp["purpose"], { label: string; tone: "ok" | "info" | "warn" | "violet" | "neutral" | "danger" }> = {
-  game: { label: "Game traffic", tone: "ok" },
-  launcher: { label: "Launcher", tone: "info" },
-  update: { label: "Update / download", tone: "warn" },
-  "cloud-sync": { label: "Cloud sync", tone: "warn" },
-  streaming: { label: "Streaming", tone: "violet" },
-  browser: { label: "Browser", tone: "violet" },
-  telemetry: { label: "Telemetry", tone: "neutral" },
-  voice: { label: "Voice chat", tone: "info" },
-  system: { label: "System", tone: "neutral" },
-  unknown: { label: "Unknown", tone: "danger" },
+  game: { label: tr("ui.pages_networkAnalyzer.gameTraffic"), tone: "ok" },
+  launcher: { label: tr("ui.pages_networkAnalyzer.launcher"), tone: "info" },
+  update: { label: tr("ui.pages_networkAnalyzer.updateDownload"), tone: "warn" },
+  "cloud-sync": { label: tr("ui.pages_networkAnalyzer.cloudSync"), tone: "warn" },
+  streaming: { label: tr("ui.pages_networkAnalyzer.streaming"), tone: "violet" },
+  browser: { label: tr("ui.pages_networkAnalyzer.browser"), tone: "violet" },
+  telemetry: { label: tr("ui.pages_networkAnalyzer.telemetry"), tone: "neutral" },
+  voice: { label: tr("ui.pages_networkAnalyzer.voiceChat"), tone: "info" },
+  system: { label: tr("ui.pages_networkAnalyzer.system"), tone: "neutral" },
+  unknown: { label: tr("ui.pages_networkAnalyzer.unknown"), tone: "danger" },
 };
 
 export function NetworkAnalyzer() {
@@ -28,24 +35,28 @@ export function NetworkAnalyzer() {
   const setSubTab = useUi((s) => s.setSubTab);
   return (
     <div>
-      <PageHeader title="Network Analyzer" subtitle="See which app uses your connection and for what, test its quality, and fix what can be fixed on this PC." tier={0} />
+      <PageHeader title={tr("ui.pages_networkAnalyzer.networkAnalyzer")} subtitle={tr("ui.pages_networkAnalyzer.seeWhichAppUsesYour")} tier={0} />
       <div className="mb-6">
         <GlassSegmented<Tab>
           role="tabs"
-          label="Network Analyzer sections"
+          label={tr("ui.pages_networkAnalyzer.networkAnalyzerSections")}
           value={tab}
           onChange={(v) => setSubTab("network", v)}
           options={[
-            { value: "live", label: "Live Traffic" },
-            { value: "connections", label: "Connections" },
-            { value: "quality", label: "Quality Test" },
-            { value: "tuneup", label: "Tune-up" },
+            { value: "live", label: tr("ui.pages_networkAnalyzer.liveTraffic") },
+            { value: "connections", label: tr("ui.pages_networkAnalyzer.connections") },
+            { value: "quality", label: tr("ui.pages_networkAnalyzer.bufferbloat") },
+            { value: "wifi", label: tr("ui.pages_networkAnalyzer.wiFiDoctor") },
+            { value: "background", label: tr("ui.pages_networkAnalyzer.background") },
+            { value: "tuneup", label: tr("ui.pages_networkAnalyzer.tuneUp") },
           ]}
         />
       </div>
       {tab === "live" && <LiveTraffic />}
       {tab === "connections" && <Connections />}
-      {tab === "quality" && <QualityTest />}
+      {tab === "quality" && <BufferbloatWizard />}
+      {tab === "wifi" && <WifiDoctor />}
+      {tab === "background" && <BackgroundNet />}
       {tab === "tuneup" && <TuneUp />}
     </div>
   );
@@ -70,18 +81,51 @@ function LiveTraffic() {
     const h = setInterval(load, 1000);
     return () => clearInterval(h);
   }, [paused]);
-  const sorted = [...apps].sort((a, b) => b.downKbps + b.upKbps - (a.downKbps + a.upKbps));
+  const [link, setLink] = useState<{ value: string; sub?: string } | null>(
+    null,
+  );
+  useEffect(() => {
+    void backend
+      .getWifi()
+      .then((w) =>
+        setLink(
+          w.connected
+            ? {
+                value: "Wi-Fi",
+                sub: [
+                  w.rxMbps !== null ? tr("ui.pages_networkAnalyzer.mbpsLink", { mbps: w.rxMbps.toFixed(0) }) : null,
+                  w.band ? tr("ui.pages_networkAnalyzer.ghz", { band: w.band }) : null,
+                ]
+                  .filter(Boolean)
+                  .join(", "),
+              }
+            : { value: tr("ui.pages_networkAnalyzer.notOnWiFi"), sub: tr("ui.pages_networkAnalyzer.ethernetOrAnotherAdapter") },
+        ),
+      )
+      .catch(() => setLink(null));
+  }, []);
+  const sorted = [...apps].sort(
+    (a, b) => b.downKbps + b.upKbps - (a.downKbps + a.upKbps),
+  );
   const max = Math.max(1, ...sorted.map((a) => a.downKbps + a.upKbps));
   return (
     <div className="space-y-5">
       <Glass className="grid grid-cols-2 gap-5 p-5 md:grid-cols-4">
-        <Stat label="Download (all apps)" value={latest ? formatRate(latest.net.downKbps) : "-"} color="var(--accent-cyan)" />
-        <Stat label="Upload (all apps)" value={latest ? formatRate(latest.net.upKbps) : "-"} color="var(--accent-violet)" />
-        <Stat label="Adapter" value="Wi-Fi" sub="866 Mbps link, 5 GHz" />
-        <Stat label="Apps using the network" value={apps.length} />
+        <Stat
+          label={tr("ui.pages_networkAnalyzer.downloadAllApps")}
+          value={latest ? formatRate(latest.net.downKbps) : "-"}
+          color="var(--accent-cyan)"
+        />
+        <Stat
+          label={tr("ui.pages_networkAnalyzer.uploadAllApps")}
+          value={latest ? formatRate(latest.net.upKbps) : "-"}
+          color="var(--accent-violet)"
+        />
+        <Stat label={tr("ui.pages_networkAnalyzer.connection")} value={link?.value ?? "-"} sub={link?.sub} />
+        <Stat label={tr("ui.pages_networkAnalyzer.appsUsingTheNetwork")} value={apps.length} />
       </Glass>
       {error && <p className="text-warn">{error}</p>}
-      <Panel title="Top talkers" help="Measured per process from Windows network events (ETW). The 'what is it for' label is a heuristic from the process, its publisher and where it connects.">
+      <Panel title={tr("ui.pages_networkAnalyzer.topTalkers")} help={tr("ui.pages_networkAnalyzer.measuredPerProcessFromWindows")}>
         <ul className="space-y-3">
           {sorted.map((a) => {
             const total = a.downKbps + a.upKbps;
@@ -96,7 +140,7 @@ function LiveTraffic() {
                   <Sparkline values={a.history} color={a.purpose === "game" ? "30 242 160" : "45 226 255"} height={36} />
                 </div>
                 <div className="otx-progress">
-                  <span style={{ width: `${(total / max) * 100}%`, background: a.purpose === "game" ? undefined : a.purpose === "update" || a.purpose === "cloud-sync" ? "linear-gradient(90deg,#FFB020,#FF3D5A)" : undefined }} />
+                  <span style={{ width: `${(total / max) * 100}%`, background: a.purpose === "game" ? undefined : a.purpose === "update" || a.purpose === "cloud-sync" ? "linear-gradient(90deg,var(--accent-amber),var(--accent-red))" : undefined }} />
                 </div>
                 <div className="num text-right text-[13px]">
                   <div className="text-t1">↓ {formatRate(a.downKbps)}</div>
@@ -118,87 +162,33 @@ function Connections() {
   const filtered = rows.filter((r) => (r.app + r.remote + r.rdns + r.asn).toLowerCase().includes(q.toLowerCase()));
   const columns = useMemo<Column<Connection>[]>(
     () => [
-      { key: "app", header: "App", width: "minmax(150px,1.2fr)", sortValue: (r) => r.app, render: (r) => <span className="text-t1">{r.app}</span> },
-      { key: "proto", header: "Proto", width: "60px", sortValue: (r) => r.protocol, render: (r) => r.protocol },
-      { key: "remote", header: "Remote", width: "minmax(160px,1fr)", sortValue: (r) => r.remote, render: (r) => <span className="num">{r.remote}</span> },
-      { key: "rdns", header: "Reverse DNS", width: "minmax(180px,1.4fr)", sortValue: (r) => r.rdns, render: (r) => <span className="text-t2">{r.rdns}</span> },
-      { key: "asn", header: "Network", width: "minmax(140px,1fr)", sortValue: (r) => r.asn, render: (r) => r.asn },
-      { key: "cc", header: "Country", width: "70px", sortValue: (r) => r.country, render: (r) => r.country },
-      { key: "state", header: "State", width: "110px", sortValue: (r) => r.state, render: (r) => <span className="text-t2">{r.state}</span> },
+      { key: "app", header: tr("ui.pages_networkAnalyzer.app"), width: "minmax(150px,1.2fr)", sortValue: (r) => r.app, render: (r) => <span className="text-t1">{r.app}</span> },
+      { key: "proto", header: tr("ui.pages_networkAnalyzer.proto"), width: "60px", sortValue: (r) => r.protocol, render: (r) => r.protocol },
+      { key: "remote", header: tr("ui.pages_networkAnalyzer.remote"), width: "minmax(160px,1fr)", sortValue: (r) => r.remote, render: (r) => <span className="num">{r.remote}</span> },
+      { key: "rdns", header: tr("ui.pages_networkAnalyzer.reverseDns"), width: "minmax(180px,1.4fr)", sortValue: (r) => r.rdns, render: (r) => <span className="text-t2">{r.rdns}</span> },
+      { key: "asn", header: tr("ui.pages_networkAnalyzer.network"), width: "minmax(140px,1fr)", sortValue: (r) => r.asn, render: (r) => r.asn },
+      { key: "cc", header: tr("ui.pages_networkAnalyzer.country"), width: "70px", sortValue: (r) => r.country, render: (r) => r.country },
+      { key: "state", header: tr("ui.pages_networkAnalyzer.state"), width: "110px", sortValue: (r) => r.state, render: (r) => <span className="text-t2">{r.state}</span> },
     ],
     [],
   );
   return (
     <Glass className="overflow-hidden">
       <div className="flex items-center justify-between gap-3 p-4">
-        <input className="otx-input max-w-sm" type="search" placeholder="Filter by app, address or network" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Filter connections" />
-        <span className="text-[13px] text-t2">Country and network names come from an offline database (DB-IP Lite, CC BY 4.0); nothing is looked up online.</span>
+        <input
+          className="otx-input max-w-sm"
+          type="search"
+          placeholder={tr("ui.pages_networkAnalyzer.filterByAppAddressOr")}
+          value={q}
+          onChange={(e) => setQ(e.target.value)}
+          aria-label={tr("ui.pages_networkAnalyzer.filterConnections")}
+        />
+        <span className="text-[13px] text-t2">
+          {tr("ui.pages_networkAnalyzer.countryAndNetworkNamesCome")}{" "}<DbIpCredit />.
+        </span>
       </div>
-      <GlassTable label="Connections" rows={filtered} columns={columns} rowKey={(r) => r.id} height={480} initialSort={{ key: "app", dir: "asc" }} />
+      <GlassTable label={tr("ui.pages_networkAnalyzer.connections")} rows={filtered} columns={columns} rowKey={(r) => r.id} height={480} initialSort={{ key: "app", dir: "asc" }} />
     </Glass>
-  );
-}
-
-function QualityTest() {
-  const [target, setTarget] = useState("game server (auto-detected)");
-  const [pct, setPct] = useState<number | null>(null);
-  const [res, setRes] = useState<QualityResult | null>(null);
-  const run = async () => {
-    setRes(null);
-    setPct(0);
-    setRes(await backend.runQualityTest(target, setPct));
-    setPct(null);
-  };
-  const ms = (v: number) => (Number.isFinite(v) ? `${v.toFixed(0)} ms` : "-");
-  const worst = res ? Math.max(Number.isFinite(res.loadedUpMs) ? res.loadedUpMs : res.idleMs, Number.isFinite(res.loadedDownMs) ? res.loadedDownMs : res.idleMs) : 0;
-  const rise = res ? worst - res.idleMs : 0;
-  const loadedKnown = !!res && (Number.isFinite(res.loadedUpMs) || Number.isFinite(res.loadedDownMs));
-  const grade = !res || !loadedKnown ? null : rise < 30 ? "A" : rise < 60 ? "B" : rise < 120 ? "C" : "D";
-  return (
-    <div className="grid grid-cols-1 gap-5 xl:grid-cols-2">
-      <Panel title="Run a test">
-        <label className="mb-1 block text-[13px] text-t2" htmlFor="qt-target">
-          Target
-        </label>
-        <input id="qt-target" className="otx-input mb-4" value={target} onChange={(e) => setTarget(e.target.value)} />
-        <p className="mb-4 text-[13px] text-t2">
-          Ping, jitter and loss use ICMP, and TCP connects when the target ignores ICMP. The bufferbloat part downloads about 25 MB and uploads about 10 MB from Cloudflare's public speed-test servers (35 MB in total). "auto" uses the running game's server when one is detected.
-        </p>
-        <GlassButton kind="primary" icon={<Play size={16} />} loading={pct !== null} onClick={() => void run()}>
-          Start test
-        </GlassButton>
-        {pct !== null && (
-          <div className="otx-progress mt-4" role="progressbar" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100}>
-            <span style={{ width: `${pct}%` }} />
-          </div>
-        )}
-      </Panel>
-      <Panel title="Results">
-        {!res ? (
-          <p className="text-t2">No results yet.</p>
-        ) : (
-          <div className="space-y-5">
-            <div className="grid grid-cols-3 gap-4">
-              <Stat label="Ping" value={ms(res.pingMs)} sub={`${res.method} probe`} color="var(--accent-cyan)" />
-              <Stat label="Jitter" value={`${res.jitterMs.toFixed(1)} ms`} />
-              <Stat label="Loss" value={`${res.lossPct.toFixed(1)}%`} />
-            </div>
-            <div>
-              <div className="mb-2 flex items-center gap-2">
-                <span className="font-medium text-t1">Bufferbloat</span>
-                {grade ? <GlassBadge tone={grade === "A" || grade === "B" ? "ok" : "warn"}>Grade {grade}</GlassBadge> : <GlassBadge tone="neutral">Load test unavailable</GlassBadge>}
-              </div>
-              <div className="grid grid-cols-3 gap-4">
-                <Stat label="Idle" value={ms(res.idleMs)} />
-                <Stat label="While downloading" value={ms(res.loadedDownMs)} />
-                <Stat label="While uploading" value={ms(res.loadedUpMs)} color="var(--accent-amber)" />
-              </div>
-            </div>
-            <p className="text-[13px] text-t2">Data used: {res.dataUsedMB} MB.</p>
-          </div>
-        )}
-      </Panel>
-    </div>
   );
 }
 
@@ -211,11 +201,11 @@ function TuneUp() {
   return (
     <div className="space-y-5">
       <Panel
-        title="Diagnosis"
-        help="Diagnose first, then fix. Each fix is reversible and labelled with how well the evidence supports it."
+        title={tr("ui.pages_networkAnalyzer.diagnosis")}
+        help={tr("ui.pages_networkAnalyzer.diagnoseFirstThenFixEach")}
         right={
-          <GlassButton size="sm" kind="ghost" onClick={() => toast({ tone: "ok", title: "Network settings reset to defaults", body: "Preview only: nothing was changed." })}>
-            Reset all to default
+          <GlassButton size="sm" kind="ghost" onClick={() => toast({ tone: "ok", title: tr("ui.pages_networkAnalyzer.networkSettingsResetToDefaults"), body: tr("ui.pages_networkAnalyzer.previewOnlyNothingWasChanged") })}>
+            {tr("ui.pages_networkAnalyzer.resetAllToDefault")}
           </GlassButton>
         }
       >
@@ -227,7 +217,7 @@ function TuneUp() {
                 <div className="flex flex-wrap items-center gap-2 text-t1">
                   {f.title}
                   <GlassBadge tone={f.evidence === "documented" ? "info" : f.evidence === "community" ? "neutral" : "violet"}>
-                    {f.evidence === "documented" ? "Documented" : f.evidence === "community" ? "Community-reported" : "Experimental"}
+                    {f.evidence === "documented" ? tr("ui.pages_networkAnalyzer.documented") : f.evidence === "community" ? tr("ui.pages_networkAnalyzer.communityReported") : tr("ui.pages_networkAnalyzer.experimental")}
                   </GlassBadge>
                 </div>
                 <p className="mt-0.5 text-[13px] text-t2">{f.detail}</p>
@@ -239,7 +229,7 @@ function TuneUp() {
                   onClick={() => {
                     if (!f.fixTweak) return;
                     void backend.setTweak(f.fixTweak, true, false).then((r) =>
-                      toast(r.ok ? { tone: "ok", title: f.fixLabel!, body: r.changes.join("; ") } : { tone: "error", title: "Not changed", body: r.error }),
+                      toast(r.ok ? { tone: "ok", title: f.fixLabel!, body: r.changes.join("; ") } : { tone: "error", title: tr("ui.pages_networkAnalyzer.notChanged"), body: r.error }),
                     );
                   }}
                 >

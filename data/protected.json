@@ -1,0 +1,136 @@
+{
+  "$schema": "./schemas/protected.schema.json",
+  "version": 1,
+  "note": "Never-touch list (MASTER_PROMPT 3.3). A process is protected if its name matches a rule, if its signer is a protected signer, or if processes.json puts it in a protected category. Matching by name is kept only as an extra safety net: protecting too much is the safe failure. `pathPrefix` records where the genuine file lives (documentation and logging); it never narrows protection (DECISIONS D-v3-05).",
+  "groups": [
+    {
+      "id": "windows-critical",
+      "why": "Core Windows processes; changing them can freeze or crash Windows.",
+      "names": [
+        "system",
+        "registry",
+        "memory compression",
+        "idle",
+        "secure system",
+        "smss.exe",
+        "csrss.exe",
+        "wininit.exe",
+        "winlogon.exe",
+        "services.exe",
+        "lsass.exe",
+        "lsaiso.exe",
+        "svchost.exe",
+        "dwm.exe",
+        "fontdrvhost.exe",
+        "audiodg.exe",
+        "sihost.exe",
+        "ctfmon.exe",
+        "conhost.exe",
+        "wudfhost.exe",
+        "dashost.exe",
+        "spoolsv.exe",
+        "trustedinstaller.exe",
+        "tiworker.exe",
+        "gamingservices.exe",
+        "gamingservicesnet.exe",
+        "msiexec.exe"
+      ],
+      "pathPrefix": "%SystemRoot%",
+      "signers": [],
+      "categories": []
+    },
+    {
+      "id": "explorer",
+      "why": "The desktop and taskbar. Never put in efficiency mode.",
+      "names": [
+        "explorer.exe"
+      ],
+      "pathPrefix": "%SystemRoot%",
+      "signers": [],
+      "categories": []
+    },
+    {
+      "id": "security",
+      "why": "Antivirus and security software (rule 3.1.7).",
+      "names": [
+        "msmpeng.exe",
+        "nissrv.exe",
+        "securityhealthservice.exe",
+        "smartscreen.exe",
+        "mssense.exe",
+        "sgrmbroker.exe",
+        "mpdefendercoreservice.exe"
+      ],
+      "pathPrefix": null,
+      "signers": [
+        "AO Kaspersky Lab",
+        "Gen Digital Inc.",
+        "Avast Software s.r.o.",
+        "Bitdefender SRL",
+        "Malwarebytes Inc",
+        "ESET, spol. s r.o.",
+        "McAfee, LLC",
+        "CrowdStrike, Inc.",
+        "SentinelOne",
+        "Sentinel Labs, Inc.",
+        "Sophos Ltd",
+        "Trend Micro, Inc."
+      ],
+      "categories": [
+        "security"
+      ]
+    },
+    {
+      "id": "gpu-drivers",
+      "why": "Graphics driver services.",
+      "names": [
+        "nvdisplay.container.exe",
+        "atiesrxx.exe",
+        "atieclxx.exe",
+        "amdfendrsr.exe",
+        "igfxcuiservice.exe",
+        "igfxem.exe"
+      ],
+      "pathPrefix": null,
+      "signers": [],
+      "categories": []
+    },
+    {
+      "id": "anticheat",
+      "why": "Anti-cheat: no handle, no change, no firewall rule (rules 3.1.5, 3.4).",
+      "names": [],
+      "pathPrefix": null,
+      "signers": [],
+      "categories": [
+        "anticheat"
+      ],
+      "fromAnticheatJson": true
+    },
+    {
+      "id": "voice-streaming-peripheral-audio-accessibility",
+      "why": "Voice chat, streaming and recording, peripheral, audio and accessibility software the player relies on during play.",
+      "names": [],
+      "pathPrefix": null,
+      "signers": [],
+      "categories": [
+        "voice",
+        "streaming",
+        "peripheral",
+        "audio",
+        "accessibility"
+      ]
+    },
+    {
+      "id": "otx",
+      "why": "OTX.GNG itself.",
+      "names": [
+        "otx-core.exe",
+        "otx-gng.exe",
+        "otx.gng.exe"
+      ],
+      "pathPrefix": null,
+      "signers": [],
+      "categories": []
+    }
+  ]
+}

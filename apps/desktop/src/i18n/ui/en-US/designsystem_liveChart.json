@@ -1,0 +1,5 @@
+{
+  "nowLowHigh": "now {{now}}, low {{low}}, high {{high}}",
+  "noData": "No data yet.",
+  "trend": "Trend"
+}

@@ -25,6 +25,12 @@ pub fn gpu_vendor(vendor_id: u32) -> GpuVendor {
     }
 }
 
+/// A packed driver version (four 16-bit parts, most significant first) as "a.b.c.d".
+pub fn driver_version(v: i64) -> String {
+    let v = v as u64;
+    format!("{}.{}.{}.{}", v >> 48, (v >> 32) & 0xFFFF, (v >> 16) & 0xFFFF, v & 0xFFFF)
+}
+
 /// Integrated GPUs share system memory and report little or no dedicated VRAM.
 /// Intel Arc discrete cards report several GB, so the VRAM rule covers them too.
 pub fn gpu_is_integrated(vendor: GpuVendor, dedicated_vram_mb: u64) -> bool {
@@ -145,6 +151,13 @@ mod tests {
     }
 
     #[test]
+    fn driver_versions_are_four_16_bit_parts() {
+        // 32.0.15.6614 (an NVIDIA 566.14 driver)
+        let v: i64 = (32 << 48) | (15 << 16) | 6614;
+        assert_eq!(driver_version(v), "32.0.15.6614");
+    }
+
+    #[test]
     fn gpus_are_classified() {
         assert_eq!(gpu_vendor(0x10DE), GpuVendor::Nvidia);
         assert_eq!(gpu_vendor(0x1002), GpuVendor::Amd);
@@ -166,19 +179,46 @@ mod tests {
     #[test]
     fn hybrid_cpus_split_into_p_and_e_cores() {
         // i7-12700H: 6 P-cores (2 threads, class 1) + 8 E-cores (1 thread, class 0)
-        let mut cores = vec![CoreEntry { efficiency_class: 1, threads: 2 }; 6];
-        cores.extend(vec![CoreEntry { efficiency_class: 0, threads: 1 }; 8]);
+        let mut cores = vec![
+            CoreEntry {
+                efficiency_class: 1,
+                threads: 2
+            };
+            6
+        ];
+        cores.extend(vec![
+            CoreEntry {
+                efficiency_class: 0,
+                threads: 1
+            };
+            8
+        ]);
         let c = summarize_cores("x".into(), &cores);
         assert_eq!((c.cores, c.threads, c.hybrid), (14, 20, true));
         assert_eq!((c.performance_cores, c.efficiency_cores), (Some(6), Some(8)));
 
-        let flat = summarize_cores("y".into(), &[CoreEntry { efficiency_class: 0, threads: 2 }; 8]);
-        assert_eq!((flat.cores, flat.threads, flat.hybrid, flat.performance_cores), (8, 16, false, None));
+        let flat = summarize_cores(
+            "y".into(),
+            &[CoreEntry {
+                efficiency_class: 0,
+                threads: 2,
+            }; 8],
+        );
+        assert_eq!(
+            (flat.cores, flat.threads, flat.hybrid, flat.performance_cores),
+            (8, 16, false, None)
+        );
     }
 
     #[test]
     fn primary_adapter_is_lowest_metric() {
-        let a = |n: &str, m: u32| AdapterCandidate { name: n.into(), description: String::new(), if_type: 6, link_bps: 0, metric: m };
+        let a = |n: &str, m: u32| AdapterCandidate {
+            name: n.into(),
+            description: String::new(),
+            if_type: 6,
+            link_bps: 0,
+            metric: m,
+        };
         assert_eq!(pick_primary(vec![a("wifi", 35), a("eth", 25)]).unwrap().name, "eth");
         assert!(pick_primary(vec![]).is_none());
     }

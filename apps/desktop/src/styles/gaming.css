@@ -1,0 +1,268 @@
+/* OTX.GNG gaming layer: neon HUD details on top of the Liquid Glass system.
+   Every animation here is transform/opacity/background-position only, pauses with the rest of the
+   UI (html[data-paused]) and collapses under reduced motion (rules in app.css). */
+
+/* ---------- Display type ---------- */
+.font-display {
+  font-family: var(--font-display);
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+/* Gradient neon text: white core fading into the accent, with a soft glow */
+.neon-text {
+  background: linear-gradient(100deg, #fff 0%, #fff 35%, var(--accent) 70%, var(--accent-cyan) 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  filter: drop-shadow(0 0 14px rgb(var(--rgb-accent) / 0.45));
+}
+
+/* Small mono "terminal" kicker above titles: // SYS://HOME */
+.hud-kicker {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  color: rgb(var(--rgb-accent) / 0.9);
+}
+.hud-kicker .sep { color: var(--text-3); }
+
+/* Angled accent rule under page titles */
+.hud-rule {
+  position: relative;
+  height: 3px;
+  width: 140px;
+  margin-top: 12px;
+  background: linear-gradient(90deg, var(--accent), rgb(var(--rgb-accent) / 0));
+  clip-path: polygon(0 0, 100% 0, calc(100% - 6px) 100%, 0 100%);
+  box-shadow: 0 0 12px rgb(var(--rgb-accent) / 0.6);
+}
+.hud-rule::after {
+  content: "";
+  position: absolute;
+  left: 148px;
+  top: 0;
+  width: 18px;
+  height: 3px;
+  background: rgb(var(--rgb-accent) / 0.5);
+  transform: skewX(-30deg);
+}
+
+/* Section titles: uppercase with a glowing skewed tick */
+.otx-section-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  font-size: 1rem;
+}
+.otx-section-title::before {
+  content: "";
+  width: 4px;
+  height: 15px;
+  border-radius: 1px;
+  background: var(--accent);
+  transform: skewX(-14deg);
+  box-shadow: 0 0 10px rgb(var(--rgb-accent) / 0.8);
+  flex-shrink: 0;
+}
+
+/* ---------- Panel HUD frame ---------- */
+/* Four corner ticks (the existing .hud-corners draws two; this draws the other two) */
+.hud-frame { position: absolute; inset: 0; pointer-events: none; z-index: 2; border-radius: inherit; }
+.hud-frame::before,
+.hud-frame::after {
+  content: "";
+  position: absolute;
+  width: 14px;
+  height: 14px;
+  border: 1.5px solid rgb(var(--hud, var(--rgb-accent)) / 0.55);
+}
+.hud-frame::before { top: 8px; right: 8px; border-left: 0; border-bottom: 0; border-top-right-radius: 7px; }
+.hud-frame::after { bottom: 8px; left: 8px; border-right: 0; border-top: 0; border-bottom-left-radius: 7px; }
+.hud-corners--soft::before,
+.hud-corners--soft::after {
+  width: 14px;
+  height: 14px;
+  top: auto; left: auto; right: auto; bottom: auto;
+  border-width: 1.5px;
+  border-color: rgb(var(--hud, var(--rgb-accent)) / 0.55);
+}
+.hud-corners--soft::before { top: 8px; left: 8px; border-top-left-radius: 7px; }
+.hud-corners--soft::after { bottom: 8px; right: 8px; border-bottom-right-radius: 7px; }
+
+/* ---------- Backdrop: synthwave floor, scanlines, sweep ---------- */
+.otx-floor {
+  position: absolute;
+  left: -50%;
+  right: -50%;
+  bottom: -8%;
+  height: 62%;
+  transform: perspective(520px) rotateX(64deg);
+  transform-origin: 50% 100%;
+  background-image:
+    linear-gradient(rgb(var(--rgb-accent) / 0.32) 1.5px, transparent 1.5px),
+    linear-gradient(90deg, rgb(var(--rgb-cyan) / 0.22) 1.5px, transparent 1.5px);
+  background-size: 64px 64px;
+  -webkit-mask-image: linear-gradient(to top, #000 0%, rgb(0 0 0 / 0.55) 45%, transparent 92%);
+  mask-image: linear-gradient(to top, #000 0%, rgb(0 0 0 / 0.55) 45%, transparent 92%);
+  /* Static on purpose (Step 2): animating background-position repaints this full-width layer every
+     frame and makes every glass panel above it re-blur — measured at >1 core of GPU time while idle. */
+  opacity: 0.55;
+}
+/* Horizon glow where the floor meets the "sky" */
+.otx-horizon {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 38%;
+  height: 2px;
+  background: linear-gradient(90deg, transparent, rgb(var(--rgb-accent) / 0.7), rgb(var(--rgb-cyan) / 0.7), transparent);
+  box-shadow: 0 0 40px 10px rgb(var(--rgb-accent) / 0.18);
+  opacity: 0.6;
+}
+.otx-scanlines {
+  position: absolute;
+  inset: 0;
+  /* No mix-blend-mode: a blended full-window layer stops Chromium caching what lies behind the glass. */
+  background: repeating-linear-gradient(to bottom, rgb(255 255 255 / 0.018) 0 1px, transparent 1px 3px);
+}
+.otx-sweep {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  height: 140px;
+  background: linear-gradient(to bottom, transparent, rgb(var(--rgb-accent) / 0.07), transparent);
+  animation: otx-sweep 9s linear infinite;
+  will-change: transform;
+}
+@keyframes otx-sweep {
+  from { transform: translateY(-160px); }
+  to { transform: translateY(110vh); }
+}
+
+/* Cheaper tiers: keep the look, drop the moving parts */
+html[data-glass="off"] .otx-floor,
+html[data-glass="off"] .otx-sweep,
+html[data-transparency="reduced"] .otx-sweep { animation: none; }
+html[data-glass="off"] .otx-sweep,
+html[data-glass="off"] .otx-scanlines { display: none; }
+
+/* ---------- Sidebar brand + player card ---------- */
+.brand-logo {
+  position: relative;
+  filter: drop-shadow(0 0 10px rgb(var(--rgb-accent) / 0.55));
+}
+.brand-logo::after {
+  content: "";
+  position: absolute;
+  inset: -5px;
+  border-radius: 14px;
+  border: 1px solid rgb(var(--rgb-accent) / 0.35);
+}
+.brand-by {
+  font-family: var(--font-mono);
+  font-size: 9.5px;
+  letter-spacing: 0.24em;
+  text-transform: uppercase;
+  color: var(--text-2);
+}
+.brand-by b { color: var(--accent); font-weight: 600; }
+
+.player-card {
+  position: relative;
+  border-radius: 16px;
+  padding: 10px;
+  background: linear-gradient(120deg, rgb(var(--rgb-accent) / 0.16), rgb(var(--rgb-violet) / 0.1) 60%, rgb(255 255 255 / 0.03));
+  box-shadow: inset 0 0 0 1px rgb(var(--rgb-accent) / 0.28), 0 0 24px -10px rgb(var(--rgb-accent) / 0.7);
+  overflow: hidden;
+}
+.player-card::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: repeating-linear-gradient(-45deg, rgb(255 255 255 / 0.03) 0 6px, transparent 6px 12px);
+  pointer-events: none;
+}
+.player-avatar {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  flex-shrink: 0;
+  font-family: var(--font-display);
+  font-weight: 800;
+  font-size: 17px;
+  color: #05060a;
+  background: linear-gradient(135deg, var(--accent), var(--accent-cyan));
+  clip-path: polygon(25% 0, 75% 0, 100% 50%, 75% 100%, 25% 100%, 0 50%);
+}
+.player-online {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--accent-green);
+  box-shadow: 0 0 8px var(--accent-green);
+  animation: otx-blink 2.4s ease-in-out infinite;
+}
+@keyframes otx-blink { 50% { opacity: 0.35; } }
+
+/* Active nav item: neon bar on the left edge */
+.nav-bar {
+  position: absolute;
+  left: -3px;
+  top: 9px;
+  bottom: 9px;
+  width: 3px;
+  border-radius: 3px;
+  background: #fff;
+  box-shadow: 0 0 10px rgb(var(--rgb-red)), 0 0 18px rgb(var(--rgb-red) / 0.8);
+}
+
+/* ---------- Boost orb HUD rings ---------- */
+.orb-ring {
+  position: absolute;
+  border-radius: 50%;
+  pointer-events: none;
+}
+.orb-ring--dash {
+  inset: 6px;
+  border: 2px dashed rgb(var(--orb) / 0.45);
+  animation: otx-spin 26s linear infinite;
+}
+.orb-ring--ticks {
+  inset: 18px;
+  background: repeating-conic-gradient(rgb(var(--orb) / 0.7) 0 1.2deg, transparent 1.2deg 15deg);
+  -webkit-mask: radial-gradient(circle, transparent 66%, #000 67%, #000 71%, transparent 72%);
+  mask: radial-gradient(circle, transparent 66%, #000 67%, #000 71%, transparent 72%);
+  animation: otx-spin 40s linear infinite reverse;
+}
+.orb-ring--arc {
+  inset: -2px;
+  background: conic-gradient(from 0deg, rgb(var(--orb) / 0.9) 0 12%, transparent 12% 50%, rgb(var(--orb) / 0.9) 50% 62%, transparent 62%);
+  -webkit-mask: radial-gradient(circle, transparent 69%, #000 70%, #000 71.2%, transparent 72%);
+  mask: radial-gradient(circle, transparent 69%, #000 70%, #000 71.2%, transparent 72%);
+  animation: otx-spin 12s linear infinite;
+  filter: drop-shadow(0 0 6px rgb(var(--orb)));
+}
+
+/* ---------- Windows contrast themes (forced-colors) ---------- */
+@media (forced-colors: active) {
+  .neon-text {
+    background: none;
+    color: CanvasText;
+    filter: none;
+  }
+  .otx-backdrop,
+  .hud-frame,
+  .hud-corners,
+  .hud-rule { display: none; }
+  .nav-bar { background: Highlight; box-shadow: none; }
+  .player-card { border: 1px solid CanvasText; box-shadow: none; }
+  :focus-visible { outline-color: Highlight; }
+}

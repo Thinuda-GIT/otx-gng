@@ -11,6 +11,33 @@ gamePriority: PriorityLevel,
  */
 background: Array<string>, cleanMemory: boolean, 
 /**
+ * Clean even when memory is healthy (gentle methods only; Profiles 2.0 "always").
+ */
+cleanMemoryAlways: boolean, 
+/**
  * Apps the RAM cleaner must not trim (plain exe names).
  */
-allow: Array<string>, highPerformancePower: boolean, };
+allow: Array<string>, highPerformancePower: boolean, 
+/**
+ * Change the power mode or plan on battery too (default: leave it as is on battery).
+ */
+powerOnBattery: boolean, 
+/**
+ * Services to stop for the session and start again afterwards (only names on the curated
+ * `data/services_pausable.json` list are honoured; PC Boost → Background, Step 8.5).
+ */
+pauseServices: Array<string>, 
+/**
+ * The user's "keep untouched" list (exe names): never calmed, trimmed or ended.
+ */
+keep: Array<string>, 
+/**
+ * Wi-Fi game mode (Experimental): background scanning off, media streaming mode on, for the
+ * session only (`WlanSetInterface`; Step 11.4).
+ */
+wifiGameMode: boolean, 
+/**
+ * "Pause during play": apps whose internet is blocked for the session (temporary firewall
+ * rules). Never the game, its launcher, voice, streaming or anti-cheat (Step 11.5).
+ */
+pauseNetwork: Array<string>, };

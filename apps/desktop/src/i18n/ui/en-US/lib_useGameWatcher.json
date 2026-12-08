@@ -1,0 +1,14 @@
+{
+  "closed": "{{exe}} closed",
+  "gameModeChangesWereReverted": "Game Mode changes were reverted automatically.",
+  "gameModeOnFor": "Game Mode on for {{exe}}",
+  "boostOn": "Boost on",
+  "mbFreedEverythingRevertsWhen": "{{freedMb}} MB freed. Everything reverts when the game closes.",
+  "sessionSaved": "Session saved: {{name}}",
+  "fpsAverageStuttersOpenSessions": "{{avgFps}} FPS average, {{stutters}} stutters. Open Sessions for the report.",
+  "openSessionsForTheReport": "Open Sessions for the report.",
+  "gameModeCouldNotStart": "Game Mode could not start for {{exe}}",
+  "started": "{{exe}} started",
+  "closedSessionReverted": "{{exe}} closed: session reverted",
+  "sessionSaved2": "{{name}} session saved"
+}

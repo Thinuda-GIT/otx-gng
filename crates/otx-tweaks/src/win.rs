@@ -4,24 +4,27 @@
 use crate::engine::Sys;
 use crate::model::{RegValue, Root, Scope, SpiSetting, StartType};
 use windows::core::{GUID, HSTRING, PCWSTR};
-use windows::Win32::Foundation::{HLOCAL, LocalFree, ERROR_SUCCESS};
-use windows::Win32::System::Power::{PowerDuplicateScheme, PowerGetActiveScheme, PowerReadACValueIndex, PowerSetActiveScheme, PowerWriteACValueIndex};
+use windows::Win32::Foundation::{LocalFree, ERROR_SUCCESS, HLOCAL};
+use windows::Win32::System::Power::{
+    PowerDuplicateScheme, PowerGetActiveScheme, PowerReadACValueIndex, PowerSetActiveScheme, PowerWriteACValueIndex,
+};
 use windows::Win32::System::Services::{
     ChangeServiceConfig2W, ChangeServiceConfigW, CloseServiceHandle, ControlService, OpenSCManagerW, OpenServiceW, QueryServiceConfig2W,
     QueryServiceConfigW, StartServiceW, ENUM_SERVICE_TYPE, QUERY_SERVICE_CONFIGW, SC_HANDLE, SC_MANAGER_CONNECT, SERVICE_AUTO_START,
-    SERVICE_CHANGE_CONFIG, SERVICE_CONFIG_DELAYED_AUTO_START_INFO, SERVICE_CONTROL_STOP, SERVICE_DELAYED_AUTO_START_INFO, SERVICE_DEMAND_START,
-    SERVICE_DISABLED, SERVICE_ERROR, SERVICE_NO_CHANGE, SERVICE_QUERY_CONFIG, SERVICE_START, SERVICE_START_TYPE, SERVICE_STATUS, SERVICE_STOP,
+    SERVICE_CHANGE_CONFIG, SERVICE_CONFIG_DELAYED_AUTO_START_INFO, SERVICE_CONTROL_STOP, SERVICE_DELAYED_AUTO_START_INFO,
+    SERVICE_DEMAND_START, SERVICE_DISABLED, SERVICE_ERROR, SERVICE_NO_CHANGE, SERVICE_QUERY_CONFIG, SERVICE_START, SERVICE_START_TYPE,
+    SERVICE_STATUS, SERVICE_STOP,
 };
 use windows::Win32::UI::WindowsAndMessaging::{
-    SystemParametersInfoW, SPIF_SENDCHANGE, SPIF_UPDATEINIFILE, SPI_GETKEYBOARDDELAY, SPI_GETKEYBOARDSPEED, SPI_GETMOUSE, SPI_SETKEYBOARDDELAY,
-    SPI_SETKEYBOARDSPEED, SPI_SETMOUSE,
+    SystemParametersInfoW, SPIF_SENDCHANGE, SPIF_UPDATEINIFILE, SPI_GETKEYBOARDDELAY, SPI_GETKEYBOARDSPEED, SPI_GETMOUSE,
+    SPI_SETKEYBOARDDELAY, SPI_SETKEYBOARDSPEED, SPI_SETMOUSE,
 };
-use winreg::enums::{HKEY_CURRENT_USER, HKEY_LOCAL_MACHINE, KEY_READ, KEY_SET_VALUE, REG_DWORD, REG_SZ};
+use winreg::enums::{HKEY_CURRENT_USER, HKEY_LOCAL_MACHINE, KEY_READ, KEY_SET_VALUE, REG_BINARY, REG_DWORD, REG_MULTI_SZ, REG_SZ};
 use winreg::{RegKey, RegValue as WinRegValue};
 
 const ULTIMATE: &str = "e9a42b02-d5df-448d-aa00-03f14749eb61";
 const HIGH: &str = "8c5e7fda-e8bf-4a96-9a85-a6e23a8c635c";
-const NET_CLASS: &str = r"SYSTEM\CurrentControlSet\Control\Class\{4d36e972-e325-11ce-bfc1-08002be10318}";
+pub(crate) const NET_CLASS: &str = r"SYSTEM\CurrentControlSet\Control\Class\{4d36e972-e325-11ce-bfc1-08002be10318}";
 const OTX_KEY: &str = r"SOFTWARE\OTX.GNG";
 
 pub struct WinSys {
@@ -79,8 +82,14 @@ impl Sys for WinSys {
             Err(e) => return Err(e.to_string()),
         };
         match k.get_raw_value(name) {
-            Ok(v) if v.vtype == REG_DWORD && v.bytes.len() >= 4 => Ok(Some(RegValue::Dword(u32::from_le_bytes(v.bytes[..4].try_into().expect("4 bytes"))))),
+            Ok(v) if v.vtype == REG_DWORD && v.bytes.len() >= 4 => {
+                Ok(Some(RegValue::Dword(u32::from_le_bytes(v.bytes[..4].try_into().expect("4 bytes")))))
+            }
             Ok(v) if v.vtype == REG_SZ => Ok(Some(RegValue::Sz(k.get_value::<String, _>(name).map_err(|e| e.to_string())?))),
+            Ok(v) if v.vtype == REG_MULTI_SZ => Ok(Some(RegValue::MultiSz(
+                k.get_value::<Vec<String>, _>(name).map_err(|e| e.to_string())?,
+            ))),
+            Ok(v) if v.vtype == REG_BINARY => Ok(Some(RegValue::Binary(v.bytes.to_vec()))),
             Ok(v) => Err(format!("{name} has an unexpected registry type {:?}", v.vtype)),
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(None),
             Err(e) => Err(e.to_string()),
@@ -90,8 +99,22 @@ impl Sys for WinSys {
     fn reg_set(&self, root: Root, key: &str, name: &str, value: &RegValue) -> Result<(), String> {
         let (k, _) = hive(root).create_subkey(key).map_err(|e| e.to_string())?;
         match value {
-            RegValue::Dword(d) => k.set_raw_value(name, &WinRegValue { vtype: REG_DWORD, bytes: d.to_le_bytes().to_vec().into() }),
+            RegValue::Dword(d) => k.set_raw_value(
+                name,
+                &WinRegValue {
+                    vtype: REG_DWORD,
+                    bytes: d.to_le_bytes().to_vec().into(),
+                },
+            ),
             RegValue::Sz(s) => k.set_value(name, s),
+            RegValue::MultiSz(v) => k.set_value(name, v),
+            RegValue::Binary(b) => k.set_raw_value(
+                name,
+                &WinRegValue {
+                    vtype: REG_BINARY,
+                    bytes: b.clone().into(),
+                },
+            ),
         }
         .map_err(|e| e.to_string())
     }
@@ -108,7 +131,9 @@ impl Sys for WinSys {
     }
 
     fn service_start(&self, name: &str) -> Result<Option<StartType>, String> {
-        let Some((_scm, svc)) = open_service(name, SERVICE_QUERY_CONFIG)? else { return Ok(None) };
+        let Some((_scm, svc)) = open_service(name, SERVICE_QUERY_CONFIG)? else {
+            return Ok(None);
+        };
         unsafe {
             let mut needed = 0u32;
             let _ = QueryServiceConfigW(svc.0, None, 0, &mut needed);
@@ -120,7 +145,10 @@ impl Sys for WinSys {
             let _ = QueryServiceConfig2W(
                 svc.0,
                 SERVICE_CONFIG_DELAYED_AUTO_START_INFO,
-                Some(std::slice::from_raw_parts_mut((&mut delayed as *mut SERVICE_DELAYED_AUTO_START_INFO).cast(), std::mem::size_of::<SERVICE_DELAYED_AUTO_START_INFO>())),
+                Some(std::slice::from_raw_parts_mut(
+                    (&mut delayed as *mut SERVICE_DELAYED_AUTO_START_INFO).cast(),
+                    std::mem::size_of::<SERVICE_DELAYED_AUTO_START_INFO>(),
+                )),
                 &mut n,
             );
             Ok(Some(match cfg.dwStartType {
@@ -156,8 +184,14 @@ impl Sys for WinSys {
             )
             .map_err(|e| e.to_string())?;
             if matches!(start, StartType::Automatic | StartType::AutomaticDelayed) {
-                let mut d = SERVICE_DELAYED_AUTO_START_INFO { fDelayedAutostart: (start == StartType::AutomaticDelayed).into() };
-                let _ = ChangeServiceConfig2W(svc.0, SERVICE_CONFIG_DELAYED_AUTO_START_INFO, Some((&mut d as *mut SERVICE_DELAYED_AUTO_START_INFO).cast()));
+                let mut d = SERVICE_DELAYED_AUTO_START_INFO {
+                    fDelayedAutostart: (start == StartType::AutomaticDelayed).into(),
+                };
+                let _ = ChangeServiceConfig2W(
+                    svc.0,
+                    SERVICE_CONFIG_DELAYED_AUTO_START_INFO,
+                    Some((&mut d as *mut SERVICE_DELAYED_AUTO_START_INFO).cast()),
+                );
                 let _ = StartServiceW(svc.0, None); // bring it back now, not only after a reboot
             }
             if start == StartType::Disabled {
@@ -252,7 +286,11 @@ impl Sys for WinSys {
             match setting {
                 SpiSetting::KeyboardDelay | SpiSetting::KeyboardSpeed => {
                     let mut v = 0u32;
-                    let a = if setting == SpiSetting::KeyboardDelay { SPI_GETKEYBOARDDELAY } else { SPI_GETKEYBOARDSPEED };
+                    let a = if setting == SpiSetting::KeyboardDelay {
+                        SPI_GETKEYBOARDDELAY
+                    } else {
+                        SPI_GETKEYBOARDSPEED
+                    };
                     SystemParametersInfoW(a, 0, Some((&mut v as *mut u32).cast()), Default::default()).map_err(|e| e.to_string())?;
                     Ok(vec![v])
                 }
@@ -274,7 +312,11 @@ impl Sys for WinSys {
             match setting {
                 SpiSetting::KeyboardDelay | SpiSetting::KeyboardSpeed => {
                     let v = *value.first().ok_or("missing value")?;
-                    let a = if setting == SpiSetting::KeyboardDelay { SPI_SETKEYBOARDDELAY } else { SPI_SETKEYBOARDSPEED };
+                    let a = if setting == SpiSetting::KeyboardDelay {
+                        SPI_SETKEYBOARDDELAY
+                    } else {
+                        SPI_SETKEYBOARDSPEED
+                    };
                     SystemParametersInfoW(a, v, None, flags).map_err(|e| e.to_string())
                 }
                 SpiSetting::Mouse => {
@@ -293,10 +335,15 @@ impl Sys for WinSys {
         match placeholder {
             "$adapterGuid" => Ok(guid),
             "$adapterClassKey" => {
-                let class = RegKey::predef(HKEY_LOCAL_MACHINE).open_subkey_with_flags(NET_CLASS, KEY_READ).map_err(|e| e.to_string())?;
+                let class = RegKey::predef(HKEY_LOCAL_MACHINE)
+                    .open_subkey_with_flags(NET_CLASS, KEY_READ)
+                    .map_err(|e| e.to_string())?;
                 for sub in class.enum_keys().filter_map(Result::ok) {
                     if let Ok(k) = class.open_subkey_with_flags(&sub, KEY_READ) {
-                        if k.get_value::<String, _>("NetCfgInstanceId").map(|v| v.eq_ignore_ascii_case(&guid)).unwrap_or(false) {
+                        if k.get_value::<String, _>("NetCfgInstanceId")
+                            .map(|v| v.eq_ignore_ascii_case(&guid))
+                            .unwrap_or(false)
+                        {
                             return Ok(format!(r"{NET_CLASS}\{sub}"));
                         }
                     }

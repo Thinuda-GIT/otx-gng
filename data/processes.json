@@ -1,0 +1,1975 @@
+{
+  "$schema": "./schemas/processes.schema.json",
+  "version": 1,
+  "note": "Descriptions are written by OTX.GNG. Publisher names are the expected file signers; 'verified' turns true once a name and signer were checked on a real installation (docs/v0.3/MANUAL_TEST.md).",
+  "processes": {
+    "acrotray.exe": {
+      "name": "Adobe Acrobat tray",
+      "category": "background",
+      "publisher": "Adobe Inc.",
+      "safe": "yes",
+      "desc": "Adobe Acrobat helper.",
+      "verified": false
+    },
+    "adobe desktop service.exe": {
+      "name": "Adobe Creative Cloud",
+      "category": "background",
+      "publisher": "Adobe Inc.",
+      "safe": "yes",
+      "desc": "Adobe Creative Cloud background service.",
+      "verified": false
+    },
+    "adobearm.exe": {
+      "name": "Adobe updater",
+      "category": "updater",
+      "publisher": "Adobe Inc.",
+      "safe": "yes",
+      "desc": "Updates Adobe Acrobat and Reader.",
+      "verified": false
+    },
+    "afterburner.exe": {
+      "name": "MSI Afterburner",
+      "category": "peripheral",
+      "publisher": "Micro-Star International",
+      "safe": "caution",
+      "desc": "GPU overclocking and monitoring.",
+      "verified": false
+    },
+    "agent.exe": {
+      "name": "Battle.net Agent",
+      "category": "launcher",
+      "publisher": "Blizzard Entertainment",
+      "safe": "caution",
+      "desc": "Battle.net update agent.",
+      "verified": false
+    },
+    "amazon games ui.exe": {
+      "name": "Amazon Games",
+      "category": "launcher",
+      "publisher": "Amazon.com Services LLC",
+      "safe": "yes",
+      "desc": "Amazon Games launcher.",
+      "verified": false
+    },
+    "amdfendrsr.exe": {
+      "name": "AMD Crash Defender",
+      "category": "system",
+      "publisher": "Advanced Micro Devices, Inc.",
+      "safe": "no",
+      "desc": "AMD driver recovery service. Protected.",
+      "verified": false
+    },
+    "amdow.exe": {
+      "name": "AMD Overlay",
+      "category": "streaming",
+      "publisher": "Advanced Micro Devices, Inc.",
+      "safe": "caution",
+      "desc": "Radeon in-game overlay.",
+      "verified": false
+    },
+    "amdrsserv.exe": {
+      "name": "AMD Radeon Software service",
+      "category": "streaming",
+      "publisher": "Advanced Micro Devices, Inc.",
+      "safe": "caution",
+      "desc": "Radeon Software features including ReLive capture.",
+      "verified": false
+    },
+    "applicationframehost.exe": {
+      "name": "Application Frame Host",
+      "category": "system",
+      "publisher": "Microsoft Corporation",
+      "safe": "caution",
+      "desc": "Draws the window frames of Store apps.",
+      "verified": false
+    },
+    "arc.exe": {
+      "name": "Arc",
+      "category": "browser",
+      "publisher": "The Browser Company",
+      "safe": "yes",
+      "desc": "Web browser.",
+      "verified": false
+    },
+    "armourycrate.service.exe": {
+      "name": "Armoury Crate Service",
+      "category": "peripheral",
+      "publisher": "ASUSTeK Computer Inc.",
+      "safe": "caution",
+      "desc": "ASUS device, lighting and fan control.",
+      "verified": false
+    },
+    "armourycrate.usersessionhelper.exe": {
+      "name": "Armoury Crate helper",
+      "category": "peripheral",
+      "publisher": "ASUSTeK Computer Inc.",
+      "safe": "caution",
+      "desc": "ASUS per-user helper.",
+      "verified": false
+    },
+    "atiesrxx.exe": {
+      "name": "AMD External Events",
+      "category": "system",
+      "publisher": "Advanced Micro Devices, Inc.",
+      "safe": "no",
+      "desc": "AMD driver service. Protected.",
+      "verified": false
+    },
+    "audiodg.exe": {
+      "name": "Windows Audio Device Graph",
+      "category": "system",
+      "publisher": "Microsoft Corporation",
+      "safe": "no",
+      "desc": "Audio processing. Protected so game and voice audio keep working.",
+      "verified": false
+    },
+    "avastsvc.exe": {
+      "name": "Avast Antivirus",
+      "category": "security",
+      "publisher": "Gen Digital Inc.",
+      "safe": "no",
+      "desc": "Antivirus. Never touched.",
+      "verified": false
+    },
+    "avgsvc.exe": {
+      "name": "AVG Antivirus",
+      "category": "security",
+      "publisher": "Gen Digital Inc.",
+      "safe": "no",
+      "desc": "Antivirus. Never touched.",
+      "verified": false
+    },
+    "avp.exe": {
+      "name": "Kaspersky",
+      "category": "security",
+      "publisher": "AO Kaspersky Lab",
+      "safe": "no",
+      "desc": "Antivirus. Never touched.",
+      "verified": false
+    },
+    "backgroundtaskhost.exe": {
+      "name": "Background Task Host",
+      "category": "system",
+      "publisher": "Microsoft Corporation",
+      "safe": "caution",
+      "desc": "Runs background tasks of Store apps.",
+      "verified": false
+    },
+    "battle.net helper.exe": {
+      "name": "Battle.net helper",
+      "category": "launcher",
+      "publisher": "Blizzard Entertainment",
+      "safe": "caution",
+      "desc": "Helper of Battle.net.",
+      "verified": false
+    },
+    "battle.net.exe": {
+      "name": "Battle.net",
+      "category": "launcher",
+      "publisher": "Blizzard Entertainment",
+      "safe": "caution",
+      "desc": "Blizzard and Call of Duty launcher.",
+      "verified": false
+    },
+    "bdagent.exe": {
+      "name": "Bitdefender agent",
+      "category": "security",
+      "publisher": "Bitdefender SRL",
+      "safe": "no",
+      "desc": "Antivirus. Never touched.",
+      "verified": false
+    },
+    "beservice.exe": {
+      "name": "BattlEye",
+      "category": "anticheat",
+      "publisher": "BattlEye Innovations e.K.",
+      "safe": "no",
+      "desc": "Anti-cheat. Never touched.",
+      "verified": false
+    },
+    "beservice_x64.exe": {
+      "name": "BattlEye",
+      "category": "anticheat",
+      "publisher": "BattlEye Innovations e.K.",
+      "safe": "no",
+      "desc": "Anti-cheat. Never touched.",
+      "verified": false
+    },
+    "bf2042.exe": {
+      "name": "Battlefield 2042",
+      "category": "game",
+      "publisher": "Electronic Arts",
+      "safe": "caution",
+      "desc": "Game.",
+      "verified": false
+    },
+    "brave.exe": {
+      "name": "Brave",
+      "category": "browser",
+      "publisher": "Brave Software, Inc.",
+      "safe": "yes",
+      "desc": "Web browser.",
+      "verified": false
+    },
+    "chrome.exe": {
+      "name": "Google Chrome",
+      "category": "browser",
+      "publisher": "Google LLC",
+      "safe": "yes",
+      "desc": "Web browser. Every tab and extension is a separate process; video tabs use CPU and GPU.",
+      "verified": false
+    },
+    "cod.exe": {
+      "name": "Call of Duty",
+      "category": "game",
+      "publisher": "Activision Publishing Inc.",
+      "safe": "caution",
+      "desc": "Game.",
+      "verified": false
+    },
+    "code.exe": {
+      "name": "Visual Studio Code",
+      "category": "background",
+      "publisher": "Microsoft Corporation",
+      "safe": "caution",
+      "desc": "Code editor. Save your work before closing.",
+      "verified": false
+    },
+    "compattelrunner.exe": {
+      "name": "Compatibility Telemetry Runner",
+      "category": "background",
+      "publisher": "Microsoft Corporation",
+      "safe": "caution",
+      "desc": "Windows compatibility checks. Runs briefly, then exits.",
+      "verified": false
+    },
+    "conhost.exe": {
+      "name": "Console Window Host",
+      "category": "system",
+      "publisher": "Microsoft Corporation",
+      "safe": "no",
+      "desc": "Hosts command-line windows. Part of Windows.",
+      "verified": false
+    },
+    "corsair.service.exe": {
+      "name": "Corsair Service",
+      "category": "peripheral",
+      "publisher": "Corsair Memory, Inc.",
+      "safe": "no",
+      "desc": "Background service for Corsair devices.",
+      "verified": false
+    },
+    "cpuz.exe": {
+      "name": "CPU-Z",
+      "category": "background",
+      "publisher": "CPUID",
+      "safe": "yes",
+      "desc": "Hardware information tool.",
+      "verified": false
+    },
+    "crossdeviceresume.exe": {
+      "name": "Cross Device Resume",
+      "category": "background",
+      "publisher": "Microsoft Corporation",
+      "safe": "yes",
+      "desc": "Lets you continue tasks from your phone. Safe to close.",
+      "verified": false
+    },
+    "cs2.exe": {
+      "name": "Counter-Strike 2",
+      "category": "game",
+      "publisher": "Valve Corp.",
+      "safe": "caution",
+      "desc": "Game.",
+      "verified": false
+    },
+    "csfalconservice.exe": {
+      "name": "CrowdStrike Falcon",
+      "category": "security",
+      "publisher": "CrowdStrike, Inc.",
+      "safe": "no",
+      "desc": "Endpoint protection. Never touched.",
+      "verified": false
+    },
+    "csrss.exe": {
+      "name": "Client Server Runtime",
+      "category": "system",
+      "publisher": "Microsoft Corporation",
+      "safe": "no",
+      "desc": "Core Windows process. Ending it crashes Windows. Protected.",
+      "verified": false
+    },
+    "ctfmon.exe": {
+      "name": "Text Input",
+      "category": "system",
+      "publisher": "Microsoft Corporation",
+      "safe": "no",
+      "desc": "Keyboard layouts and text input.",
+      "verified": false
+    },
+    "cyberpunk2077.exe": {
+      "name": "Cyberpunk 2077",
+      "category": "game",
+      "publisher": "CD PROJEKT S.A.",
+      "safe": "caution",
+      "desc": "Game.",
+      "verified": false
+    },
+    "dashost.exe": {
+      "name": "Device Association Framework",
+      "category": "system",
+      "publisher": "Microsoft Corporation",
+      "safe": "no",
+      "desc": "Pairs and manages connected devices such as Bluetooth peripherals.",
+      "verified": false
+    },
+    "deadlock.exe": {
+      "name": "Deadlock",
+      "category": "game",
+      "publisher": "Valve Corp.",
+      "safe": "caution",
+      "desc": "Game.",
+      "verified": false
+    },
+    "dellsupportassistremedationservice.exe": {
+      "name": "Dell SupportAssist",
+      "category": "background",
+      "publisher": "Dell Inc.",
+      "safe": "caution",
+      "desc": "Dell support and updates.",
+      "verified": false
+    },
+    "destiny2.exe": {
+      "name": "Destiny 2",
+      "category": "game",
+      "publisher": "Bungie, Inc.",
+      "safe": "caution",
+      "desc": "Game.",
+      "verified": false
+    },
+    "discord.exe": {
+      "name": "Discord",
+      "category": "voice",
+      "publisher": "Discord Inc.",
+      "safe": "caution",
+      "desc": "Voice and text chat. Keeps full network in Focus mode so voice keeps working.",
+      "verified": false
+    },
+    "dllhost.exe": {
+      "name": "COM Surrogate",
+      "category": "system",
+      "publisher": "Microsoft Corporation",
+      "safe": "caution",
+      "desc": "Runs COM components (for example thumbnail generators) outside the app that asked for them.",
+      "verified": false
+    },
+    "dota2.exe": {
+      "name": "Dota 2",
+      "category": "game",
+      "publisher": "Valve Corp.",
+      "safe": "caution",
+      "desc": "Game.",
+      "verified": false
+    },
+    "dropbox.exe": {
+      "name": "Dropbox",
+      "category": "background",
+      "publisher": "Dropbox, Inc",
+      "safe": "yes",
+      "desc": "Cloud file sync.",
+      "verified": false
+    },
+    "ds4windows.exe": {
+      "name": "DS4Windows",
+      "category": "peripheral",
+      "publisher": "DS4Windows",
+      "safe": "no",
+      "desc": "Controller mapping tool.",
+      "verified": false
+    },
+    "dwm.exe": {
+      "name": "Desktop Window Manager",
+      "category": "system",
+      "publisher": "Microsoft Corporation",
+      "safe": "no",
+      "desc": "Draws every window on screen. Protected.",
+      "verified": false
+    },
+    "eaanticheat.gameservice.exe": {
+      "name": "EA Javelin Anti-Cheat",
+      "category": "anticheat",
+      "publisher": "Electronic Arts",
+      "safe": "no",
+      "desc": "Anti-cheat service. OTX.GNG never touches it.",
+      "verified": false
+    },
+    "eaanticheat.installer.exe": {
+      "name": "EA Javelin Anti-Cheat installer",
+      "category": "anticheat",
+      "publisher": "Electronic Arts",
+      "safe": "no",
+      "desc": "Installs EA's anti-cheat.",
+      "verified": false
+    },
+    "eabackgroundservice.exe": {
+      "name": "EA Background Service",
+      "category": "launcher",
+      "publisher": "Electronic Arts",
+      "safe": "caution",
+      "desc": "Background service of the EA app.",
+      "verified": false
+    },
+    "eadesktop.exe": {
+      "name": "EA app",
+      "category": "launcher",
+      "publisher": "Electronic Arts",
+      "safe": "caution",
+      "desc": "EA game launcher.",
+      "verified": false
+    },
+    "easyanticheat.exe": {
+      "name": "Easy Anti-Cheat",
+      "category": "anticheat",
+      "publisher": "Epic Games, Inc.",
+      "safe": "no",
+      "desc": "Anti-cheat. Never touched.",
+      "verified": false
+    },
+    "easyanticheat_eos.exe": {
+      "name": "Easy Anti-Cheat (EOS)",
+      "category": "anticheat",
+      "publisher": "Epic Games, Inc.",
+      "safe": "no",
+      "desc": "Anti-cheat. Never touched.",
+      "verified": false
+    },
+    "ekrn.exe": {
+      "name": "ESET service",
+      "category": "security",
+      "publisher": "ESET, spol. s r.o.",
+      "safe": "no",
+      "desc": "Antivirus. Never touched.",
+      "verified": false
+    },
+    "eldenring.exe": {
+      "name": "Elden Ring",
+      "category": "game",
+      "publisher": "FromSoftware, Inc.",
+      "safe": "caution",
+      "desc": "Game.",
+      "verified": false
+    },
+    "epicgameslauncher.exe": {
+      "name": "Epic Games Launcher",
+      "category": "launcher",
+      "publisher": "Epic Games, Inc.",
+      "safe": "caution",
+      "desc": "Game launcher.",
+      "verified": false
+    },
+    "epiconlineservices.exe": {
+      "name": "Epic Online Services",
+      "category": "launcher",
+      "publisher": "Epic Games, Inc.",
+      "safe": "caution",
+      "desc": "Used by games that use Epic Online Services.",
+      "verified": false
+    },
+    "epiconlineserviceshost.exe": {
+      "name": "Epic Online Services host",
+      "category": "launcher",
+      "publisher": "Epic Games, Inc.",
+      "safe": "caution",
+      "desc": "Overlay host of Epic Online Services.",
+      "verified": false
+    },
+    "everything.exe": {
+      "name": "Everything",
+      "category": "background",
+      "publisher": "voidtools",
+      "safe": "yes",
+      "desc": "File name search tool.",
+      "verified": false
+    },
+    "explorer.exe": {
+      "name": "Windows Explorer",
+      "category": "system",
+      "publisher": "Microsoft Corporation",
+      "safe": "caution",
+      "desc": "Taskbar, Start menu and File Explorer. Closing it hides the taskbar until it restarts.",
+      "verified": false
+    },
+    "faceit.exe": {
+      "name": "FACEIT client",
+      "category": "anticheat",
+      "publisher": "FACEIT Limited",
+      "safe": "no",
+      "desc": "FACEIT client with anti-cheat. Never touched.",
+      "verified": false
+    },
+    "faceitservice.exe": {
+      "name": "FACEIT",
+      "category": "anticheat",
+      "publisher": "FACEIT Limited",
+      "safe": "no",
+      "desc": "Anti-cheat. Never touched.",
+      "verified": false
+    },
+    "fc25.exe": {
+      "name": "EA SPORTS FC",
+      "category": "game",
+      "publisher": "Electronic Arts",
+      "safe": "caution",
+      "desc": "Game.",
+      "verified": false
+    },
+    "firefox.exe": {
+      "name": "Firefox",
+      "category": "browser",
+      "publisher": "Mozilla Corporation",
+      "safe": "yes",
+      "desc": "Web browser.",
+      "verified": false
+    },
+    "fontdrvhost.exe": {
+      "name": "Font Driver Host",
+      "category": "system",
+      "publisher": "Microsoft Corporation",
+      "safe": "no",
+      "desc": "Renders fonts in a sandbox. Protected.",
+      "verified": false
+    },
+    "fortniteclient-win64-shipping.exe": {
+      "name": "Fortnite",
+      "category": "game",
+      "publisher": "Epic Games, Inc.",
+      "safe": "caution",
+      "desc": "Game.",
+      "verified": false
+    },
+    "galaxyclient.exe": {
+      "name": "GOG GALAXY",
+      "category": "launcher",
+      "publisher": "GOG sp. z o.o.",
+      "safe": "yes",
+      "desc": "GOG launcher. Safe to close when no GOG game runs.",
+      "verified": false
+    },
+    "galaxyclientservice.exe": {
+      "name": "GOG GALAXY service",
+      "category": "launcher",
+      "publisher": "GOG sp. z o.o.",
+      "safe": "caution",
+      "desc": "GOG background service.",
+      "verified": false
+    },
+    "gamebar.exe": {
+      "name": "Xbox Game Bar",
+      "category": "streaming",
+      "publisher": "Microsoft Corporation",
+      "safe": "caution",
+      "desc": "Game Bar overlay and capture. Used for clips and screenshots.",
+      "verified": false
+    },
+    "gamebarftserver.exe": {
+      "name": "Game Bar helper",
+      "category": "streaming",
+      "publisher": "Microsoft Corporation",
+      "safe": "caution",
+      "desc": "Helper process of Xbox Game Bar.",
+      "verified": false
+    },
+    "gameguard.exe": {
+      "name": "nProtect GameGuard",
+      "category": "anticheat",
+      "publisher": "INCA Internet Co., Ltd.",
+      "safe": "no",
+      "desc": "Anti-cheat. OTX.GNG never touches it.",
+      "verified": false
+    },
+    "gamemon.des": {
+      "name": "nProtect GameGuard",
+      "category": "anticheat",
+      "publisher": "INCA Internet",
+      "safe": "no",
+      "desc": "Anti-cheat. OTX.GNG never touches it.",
+      "verified": false
+    },
+    "gamingservices.exe": {
+      "name": "Gaming Services",
+      "category": "system",
+      "publisher": "Microsoft Corporation",
+      "safe": "no",
+      "desc": "Needed by Xbox and Microsoft Store games.",
+      "verified": false
+    },
+    "gamingservicesnet.exe": {
+      "name": "Gaming Services (network)",
+      "category": "system",
+      "publisher": "Microsoft Corporation",
+      "safe": "no",
+      "desc": "Network part of Xbox Gaming Services, used by Game Pass games.",
+      "verified": false
+    },
+    "googledrivefs.exe": {
+      "name": "Google Drive",
+      "category": "background",
+      "publisher": "Google LLC",
+      "safe": "yes",
+      "desc": "Cloud file sync.",
+      "verified": false
+    },
+    "googleupdate.exe": {
+      "name": "Google Update",
+      "category": "updater",
+      "publisher": "Google LLC",
+      "safe": "yes",
+      "desc": "Updates Google software. Runs briefly, then exits.",
+      "verified": false
+    },
+    "gta5.exe": {
+      "name": "Grand Theft Auto V",
+      "category": "game",
+      "publisher": "Rockstar Games, Inc.",
+      "safe": "caution",
+      "desc": "Game.",
+      "verified": false
+    },
+    "gta5_enhanced.exe": {
+      "name": "Grand Theft Auto V Enhanced",
+      "category": "game",
+      "publisher": "Rockstar Games, Inc.",
+      "safe": "caution",
+      "desc": "Game.",
+      "verified": false
+    },
+    "guilded.exe": {
+      "name": "Guilded",
+      "category": "voice",
+      "publisher": "Guilded",
+      "safe": "no",
+      "desc": "Voice and text chat for gaming communities.",
+      "verified": false
+    },
+    "helldivers2.exe": {
+      "name": "HELLDIVERS 2",
+      "category": "game",
+      "publisher": "Arrowhead Game Studios",
+      "safe": "caution",
+      "desc": "Game.",
+      "verified": false
+    },
+    "heroic.exe": {
+      "name": "Heroic Games Launcher",
+      "category": "launcher",
+      "publisher": "Heroic Games Launcher",
+      "safe": "yes",
+      "desc": "Open-source launcher for Epic, GOG and Amazon games.",
+      "verified": false
+    },
+    "hpsupportassistant.exe": {
+      "name": "HP Support Assistant",
+      "category": "background",
+      "publisher": "HP Inc.",
+      "safe": "caution",
+      "desc": "HP support and updates.",
+      "verified": false
+    },
+    "hwinfo64.exe": {
+      "name": "HWiNFO64",
+      "category": "background",
+      "publisher": "REALiX",
+      "safe": "yes",
+      "desc": "Hardware sensor monitor.",
+      "verified": false
+    },
+    "icloudservices.exe": {
+      "name": "iCloud",
+      "category": "background",
+      "publisher": "Apple Inc.",
+      "safe": "yes",
+      "desc": "Apple iCloud sync.",
+      "verified": false
+    },
+    "icue.exe": {
+      "name": "Corsair iCUE",
+      "category": "peripheral",
+      "publisher": "Corsair Memory, Inc.",
+      "safe": "no",
+      "desc": "Corsair device and lighting settings.",
+      "verified": false
+    },
+    "idman.exe": {
+      "name": "Internet Download Manager",
+      "category": "background",
+      "publisher": "Tonec Inc.",
+      "safe": "yes",
+      "desc": "Download manager.",
+      "verified": false
+    },
+    "igcc.exe": {
+      "name": "Intel Graphics Command Center",
+      "category": "background",
+      "publisher": "Intel Corporation",
+      "safe": "yes",
+      "desc": "Intel graphics settings app.",
+      "verified": false
+    },
+    "igfxcuiservice.exe": {
+      "name": "Intel Graphics",
+      "category": "system",
+      "publisher": "Intel Corporation",
+      "safe": "no",
+      "desc": "Intel graphics driver service. Protected.",
+      "verified": false
+    },
+    "itch.exe": {
+      "name": "itch",
+      "category": "launcher",
+      "publisher": "itch corp",
+      "safe": "yes",
+      "desc": "itch.io app.",
+      "verified": false
+    },
+    "javaw.exe": {
+      "name": "Java (Minecraft Java Edition)",
+      "category": "background",
+      "publisher": "Oracle / Microsoft",
+      "safe": "caution",
+      "desc": "Runs Java apps, including Minecraft Java Edition.",
+      "verified": false
+    },
+    "jfw.exe": {
+      "name": "JAWS",
+      "category": "accessibility",
+      "publisher": "Freedom Scientific",
+      "safe": "no",
+      "desc": "Screen reader. Never touched.",
+      "verified": false
+    },
+    "jusched.exe": {
+      "name": "Java Update Scheduler",
+      "category": "updater",
+      "publisher": "Oracle America, Inc.",
+      "safe": "yes",
+      "desc": "Checks for Java updates.",
+      "verified": false
+    },
+    "launcher.exe": {
+      "name": "Rockstar Games Launcher",
+      "category": "launcher",
+      "publisher": "Rockstar Games, Inc.",
+      "safe": "caution",
+      "desc": "Needed while a Rockstar game runs.",
+      "verified": false
+    },
+    "league of legends.exe": {
+      "name": "League of Legends",
+      "category": "game",
+      "publisher": "Riot Games, Inc.",
+      "safe": "caution",
+      "desc": "Game.",
+      "verified": false
+    },
+    "lenovovantageservice.exe": {
+      "name": "Lenovo Vantage service",
+      "category": "background",
+      "publisher": "Lenovo",
+      "safe": "caution",
+      "desc": "Lenovo device settings and updates.",
+      "verified": false
+    },
+    "lghub.exe": {
+      "name": "Logitech G HUB",
+      "category": "peripheral",
+      "publisher": "Logitech",
+      "safe": "no",
+      "desc": "Logitech device settings.",
+      "verified": false
+    },
+    "lghub_agent.exe": {
+      "name": "Logitech G HUB agent",
+      "category": "peripheral",
+      "publisher": "Logitech",
+      "safe": "no",
+      "desc": "Applies Logitech device profiles.",
+      "verified": false
+    },
+    "lghub_updater.exe": {
+      "name": "Logitech G HUB updater",
+      "category": "peripheral",
+      "publisher": "Logitech",
+      "safe": "caution",
+      "desc": "Updates Logitech G HUB.",
+      "verified": false
+    },
+    "lockapp.exe": {
+      "name": "Lock screen",
+      "category": "system",
+      "publisher": "Microsoft Corporation",
+      "safe": "no",
+      "desc": "The Windows lock screen.",
+      "verified": false
+    },
+    "lsaiso.exe": {
+      "name": "Credential Guard",
+      "category": "system",
+      "publisher": "Microsoft Corporation",
+      "safe": "no",
+      "desc": "Isolated credential storage. Protected.",
+      "verified": false
+    },
+    "lsass.exe": {
+      "name": "Local Security Authority",
+      "category": "system",
+      "publisher": "Microsoft Corporation",
+      "safe": "no",
+      "desc": "Handles sign-in and security policy. Protected.",
+      "verified": false
+    },
+    "lsm.exe": {
+      "name": "Local Session Manager",
+      "category": "system",
+      "publisher": "Microsoft Corporation",
+      "safe": "no",
+      "desc": "Manages sign-in sessions. Part of Windows.",
+      "verified": false
+    },
+    "magnify.exe": {
+      "name": "Magnifier",
+      "category": "accessibility",
+      "publisher": "Microsoft Corporation",
+      "safe": "no",
+      "desc": "Windows screen magnifier. Never touched.",
+      "verified": false
+    },
+    "marvel-win64-shipping.exe": {
+      "name": "Marvel Rivals",
+      "category": "game",
+      "publisher": "NetEase Games",
+      "safe": "caution",
+      "desc": "Game.",
+      "verified": false
+    },
+    "mbamservice.exe": {
+      "name": "Malwarebytes service",
+      "category": "security",
+      "publisher": "Malwarebytes Inc",
+      "safe": "no",
+      "desc": "Anti-malware. Never touched.",
+      "verified": false
+    },
+    "mcshield.exe": {
+      "name": "McAfee",
+      "category": "security",
+      "publisher": "McAfee, LLC",
+      "safe": "no",
+      "desc": "Antivirus. Never touched.",
+      "verified": false
+    },
+    "medal.exe": {
+      "name": "Medal",
+      "category": "streaming",
+      "publisher": "Medal B.V.",
+      "safe": "caution",
+      "desc": "Clip recording app.",
+      "verified": false
+    },
+    "memory compression": {
+      "name": "Memory Compression",
+      "category": "system",
+      "publisher": "Microsoft Corporation",
+      "safe": "no",
+      "desc": "Compressed memory store that lets Windows keep more in RAM. Protected.",
+      "verified": false
+    },
+    "microsoftedgeupdate.exe": {
+      "name": "Microsoft Edge Update",
+      "category": "updater",
+      "publisher": "Microsoft Corporation",
+      "safe": "yes",
+      "desc": "Updates Microsoft Edge.",
+      "verified": false
+    },
+    "minecraft.windows.exe": {
+      "name": "Minecraft (Bedrock)",
+      "category": "game",
+      "publisher": "Microsoft Corporation",
+      "safe": "caution",
+      "desc": "Game.",
+      "verified": false
+    },
+    "moonlight.exe": {
+      "name": "Moonlight",
+      "category": "streaming",
+      "publisher": "Moonlight Game Streaming",
+      "safe": "caution",
+      "desc": "Game streaming client.",
+      "verified": false
+    },
+    "mousocoreworker.exe": {
+      "name": "Windows Update worker",
+      "category": "system",
+      "publisher": "Microsoft Corporation",
+      "safe": "caution",
+      "desc": "Checks for and installs Windows updates. Can be paused during game sessions.",
+      "verified": false
+    },
+    "mpdefendercoreservice.exe": {
+      "name": "Defender Core Service",
+      "category": "security",
+      "publisher": "Microsoft Corporation",
+      "safe": "no",
+      "desc": "Part of Microsoft Defender Antivirus.",
+      "verified": false
+    },
+    "ms-teams.exe": {
+      "name": "Microsoft Teams",
+      "category": "background",
+      "publisher": "Microsoft Corporation",
+      "safe": "yes",
+      "desc": "Work chat and meetings. Can be closed while you play.",
+      "verified": false
+    },
+    "msedge.exe": {
+      "name": "Microsoft Edge",
+      "category": "browser",
+      "publisher": "Microsoft Corporation",
+      "safe": "yes",
+      "desc": "Web browser. Open tabs, especially video, use CPU, GPU and memory.",
+      "verified": false
+    },
+    "msedgewebview2.exe": {
+      "name": "WebView2",
+      "category": "background",
+      "publisher": "Microsoft Corporation",
+      "safe": "caution",
+      "desc": "Draws the window of apps built with web technology (including OTX.GNG). Closing it closes those windows.",
+      "verified": false
+    },
+    "msi.centralserver.exe": {
+      "name": "MSI Center",
+      "category": "peripheral",
+      "publisher": "Micro-Star International",
+      "safe": "caution",
+      "desc": "MSI device and fan control.",
+      "verified": false
+    },
+    "msiexec.exe": {
+      "name": "Windows Installer",
+      "category": "system",
+      "publisher": "Microsoft Corporation",
+      "safe": "caution",
+      "desc": "Installs or removes programs. Ending it can break an install in progress.",
+      "verified": false
+    },
+    "msmpeng.exe": {
+      "name": "Microsoft Defender Antivirus",
+      "category": "security",
+      "publisher": "Microsoft Corporation",
+      "safe": "no",
+      "desc": "Antivirus engine. OTX.GNG never touches it.",
+      "verified": false
+    },
+    "mssense.exe": {
+      "name": "Microsoft Defender for Endpoint",
+      "category": "security",
+      "publisher": "Microsoft Corporation",
+      "safe": "no",
+      "desc": "Endpoint protection sensor used by organisations.",
+      "verified": false
+    },
+    "mumble.exe": {
+      "name": "Mumble",
+      "category": "voice",
+      "publisher": "Mumble",
+      "safe": "no",
+      "desc": "Voice chat. Never touched while it runs.",
+      "verified": false
+    },
+    "nahimicsvc64.exe": {
+      "name": "Nahimic service",
+      "category": "audio",
+      "publisher": "A-Volute",
+      "safe": "no",
+      "desc": "Audio effects service shipped with many gaming PCs.",
+      "verified": false
+    },
+    "narrator.exe": {
+      "name": "Narrator",
+      "category": "accessibility",
+      "publisher": "Microsoft Corporation",
+      "safe": "no",
+      "desc": "Windows screen reader. Never touched.",
+      "verified": false
+    },
+    "nissrv.exe": {
+      "name": "Defender Network Inspection",
+      "category": "security",
+      "publisher": "Microsoft Corporation",
+      "safe": "no",
+      "desc": "Part of Microsoft Defender.",
+      "verified": false
+    },
+    "ns.exe": {
+      "name": "Norton",
+      "category": "security",
+      "publisher": "Gen Digital Inc.",
+      "safe": "no",
+      "desc": "Antivirus. Never touched.",
+      "verified": false
+    },
+    "nvbroadcast.exe": {
+      "name": "NVIDIA Broadcast",
+      "category": "audio",
+      "publisher": "NVIDIA Corporation",
+      "safe": "caution",
+      "desc": "Noise removal and camera effects for calls and streams.",
+      "verified": false
+    },
+    "nvcontainer.exe": {
+      "name": "NVIDIA Container",
+      "category": "background",
+      "publisher": "NVIDIA Corporation",
+      "safe": "caution",
+      "desc": "NVIDIA app and overlay services.",
+      "verified": false
+    },
+    "nvda.exe": {
+      "name": "NVDA",
+      "category": "accessibility",
+      "publisher": "NV Access",
+      "safe": "no",
+      "desc": "Screen reader. Never touched.",
+      "verified": false
+    },
+    "nvdisplay.container.exe": {
+      "name": "NVIDIA Display Container",
+      "category": "system",
+      "publisher": "NVIDIA Corporation",
+      "safe": "no",
+      "desc": "NVIDIA driver service. Protected.",
+      "verified": false
+    },
+    "nvidia app.exe": {
+      "name": "NVIDIA App",
+      "category": "streaming",
+      "publisher": "NVIDIA Corporation",
+      "safe": "caution",
+      "desc": "NVIDIA's driver and capture app (ShadowPlay).",
+      "verified": false
+    },
+    "nvidia overlay.exe": {
+      "name": "NVIDIA Overlay",
+      "category": "streaming",
+      "publisher": "NVIDIA Corporation",
+      "safe": "caution",
+      "desc": "NVIDIA in-game overlay and instant replay.",
+      "verified": false
+    },
+    "nvsphelper64.exe": {
+      "name": "NVIDIA ShadowPlay helper",
+      "category": "streaming",
+      "publisher": "NVIDIA Corporation",
+      "safe": "caution",
+      "desc": "Captures video for NVIDIA instant replay.",
+      "verified": false
+    },
+    "obs32.exe": {
+      "name": "OBS Studio (32-bit)",
+      "category": "streaming",
+      "publisher": "OBS Project",
+      "safe": "no",
+      "desc": "Streaming and recording software. Never touched while it runs.",
+      "verified": false
+    },
+    "obs64.exe": {
+      "name": "OBS Studio",
+      "category": "streaming",
+      "publisher": "OBS Project",
+      "safe": "no",
+      "desc": "Recording and streaming. Never touched while it runs.",
+      "verified": false
+    },
+    "onedrive.exe": {
+      "name": "OneDrive",
+      "category": "background",
+      "publisher": "Microsoft Corporation",
+      "safe": "yes",
+      "desc": "Cloud file sync. Big uploads can raise ping; it can be paused during games.",
+      "verified": false
+    },
+    "onedrivestandaloneupdater.exe": {
+      "name": "OneDrive updater",
+      "category": "updater",
+      "publisher": "Microsoft Corporation",
+      "safe": "yes",
+      "desc": "Updates OneDrive.",
+      "verified": false
+    },
+    "opera.exe": {
+      "name": "Opera",
+      "category": "browser",
+      "publisher": "Opera Norway AS",
+      "safe": "yes",
+      "desc": "Web browser.",
+      "verified": false
+    },
+    "opera_gx.exe": {
+      "name": "Opera GX",
+      "category": "browser",
+      "publisher": "Opera Norway AS",
+      "safe": "yes",
+      "desc": "Web browser.",
+      "verified": false
+    },
+    "osk.exe": {
+      "name": "On-Screen Keyboard",
+      "category": "accessibility",
+      "publisher": "Microsoft Corporation",
+      "safe": "no",
+      "desc": "Windows on-screen keyboard. Never touched.",
+      "verified": false
+    },
+    "otx-core.exe": {
+      "name": "OTX.GNG Core",
+      "category": "system",
+      "publisher": "Thinuda (OTX.GNG)",
+      "safe": "no",
+      "desc": "The OTX.GNG service. Stop it from Settings, not here.",
+      "verified": false
+    },
+    "otx-gng.exe": {
+      "name": "OTX.GNG",
+      "category": "background",
+      "publisher": "Thinuda (OTX.GNG)",
+      "safe": "caution",
+      "desc": "This app. Its window pauses while a game is in the foreground.",
+      "verified": false
+    },
+    "otx.gng.exe": {
+      "name": "OTX.GNG",
+      "category": "background",
+      "publisher": "Thinuda (OTX.GNG)",
+      "safe": "caution",
+      "desc": "This app. Its window pauses while a game is in the foreground.",
+      "verified": false
+    },
+    "outplayed.exe": {
+      "name": "Outplayed",
+      "category": "streaming",
+      "publisher": "Overwolf",
+      "safe": "caution",
+      "desc": "Clip recording app built on Overwolf.",
+      "verified": false
+    },
+    "overwatch.exe": {
+      "name": "Overwatch 2",
+      "category": "game",
+      "publisher": "Blizzard Entertainment",
+      "safe": "caution",
+      "desc": "Game.",
+      "verified": false
+    },
+    "overwolf.exe": {
+      "name": "Overwolf",
+      "category": "streaming",
+      "publisher": "Overwolf",
+      "safe": "caution",
+      "desc": "Platform for in-game overlay apps.",
+      "verified": false
+    },
+    "palworld-win64-shipping.exe": {
+      "name": "Palworld",
+      "category": "game",
+      "publisher": "Pocketpair, Inc.",
+      "safe": "caution",
+      "desc": "Game.",
+      "verified": false
+    },
+    "parsecd.exe": {
+      "name": "Parsec",
+      "category": "streaming",
+      "publisher": "Parsec Cloud, Inc.",
+      "safe": "caution",
+      "desc": "Remote desktop and game streaming.",
+      "verified": false
+    },
+    "phoneexperiencehost.exe": {
+      "name": "Phone Link",
+      "category": "background",
+      "publisher": "Microsoft Corporation",
+      "safe": "yes",
+      "desc": "Phone Link background component. Safe to close if you do not use Phone Link.",
+      "verified": false
+    },
+    "playnite.desktopapp.exe": {
+      "name": "Playnite",
+      "category": "launcher",
+      "publisher": "Playnite",
+      "safe": "yes",
+      "desc": "Game library manager.",
+      "verified": false
+    },
+    "pnkbstra.exe": {
+      "name": "PunkBuster",
+      "category": "anticheat",
+      "publisher": "Even Balance, Inc.",
+      "safe": "no",
+      "desc": "Anti-cheat. Never touched.",
+      "verified": false
+    },
+    "pnkbstrb.exe": {
+      "name": "PunkBuster",
+      "category": "anticheat",
+      "publisher": "Even Balance, Inc.",
+      "safe": "no",
+      "desc": "Anti-cheat. Never touched.",
+      "verified": false
+    },
+    "powertoys.exe": {
+      "name": "PowerToys",
+      "category": "background",
+      "publisher": "Microsoft Corporation",
+      "safe": "yes",
+      "desc": "Windows power-user utilities.",
+      "verified": false
+    },
+    "pubg-win64-shipping.exe": {
+      "name": "PUBG: Battlegrounds",
+      "category": "game",
+      "publisher": "KRAFTON, Inc.",
+      "safe": "caution",
+      "desc": "Game.",
+      "verified": false
+    },
+    "qbittorrent.exe": {
+      "name": "qBittorrent",
+      "category": "background",
+      "publisher": "qBittorrent project",
+      "safe": "yes",
+      "desc": "Torrent client. Uses upload bandwidth; pausing it while you play can lower ping.",
+      "verified": false
+    },
+    "r5apex.exe": {
+      "name": "Apex Legends",
+      "category": "game",
+      "publisher": "Electronic Arts",
+      "safe": "caution",
+      "desc": "Game.",
+      "verified": false
+    },
+    "r5apex_dx12.exe": {
+      "name": "Apex Legends",
+      "category": "game",
+      "publisher": "Electronic Arts",
+      "safe": "caution",
+      "desc": "Game.",
+      "verified": false
+    },
+    "radeonsoftware.exe": {
+      "name": "AMD Software",
+      "category": "background",
+      "publisher": "Advanced Micro Devices, Inc.",
+      "safe": "yes",
+      "desc": "AMD Adrenalin app. Can be closed while gaming; the driver keeps working.",
+      "verified": false
+    },
+    "rainbowsix.exe": {
+      "name": "Rainbow Six Siege",
+      "category": "game",
+      "publisher": "Ubisoft Entertainment",
+      "safe": "caution",
+      "desc": "Game.",
+      "verified": false
+    },
+    "rainmeter.exe": {
+      "name": "Rainmeter",
+      "category": "background",
+      "publisher": "Rainmeter",
+      "safe": "yes",
+      "desc": "Desktop widgets.",
+      "verified": false
+    },
+    "razer synapse 3.exe": {
+      "name": "Razer Synapse",
+      "category": "peripheral",
+      "publisher": "Razer Inc.",
+      "safe": "no",
+      "desc": "Razer device settings. Never touched: your mouse and keyboard settings depend on it.",
+      "verified": false
+    },
+    "razer synapse service.exe": {
+      "name": "Razer Synapse Service",
+      "category": "peripheral",
+      "publisher": "Razer Inc.",
+      "safe": "no",
+      "desc": "Background service for Razer devices.",
+      "verified": false
+    },
+    "razercentralservice.exe": {
+      "name": "Razer Central",
+      "category": "peripheral",
+      "publisher": "Razer Inc.",
+      "safe": "no",
+      "desc": "Razer account and device service.",
+      "verified": false
+    },
+    "registry": {
+      "name": "Registry",
+      "category": "system",
+      "publisher": "Microsoft Corporation",
+      "safe": "no",
+      "desc": "Holds the Windows registry in memory. Protected.",
+      "verified": false
+    },
+    "riotclientservices.exe": {
+      "name": "Riot Client",
+      "category": "launcher",
+      "publisher": "Riot Games, Inc.",
+      "safe": "no",
+      "desc": "Riot launcher. Needed by Valorant and League of Legends.",
+      "verified": false
+    },
+    "riotclientux.exe": {
+      "name": "Riot Client UI",
+      "category": "launcher",
+      "publisher": "Riot Games, Inc.",
+      "safe": "caution",
+      "desc": "Riot launcher window.",
+      "verified": false
+    },
+    "robloxplayerbeta.exe": {
+      "name": "Roblox",
+      "category": "game",
+      "publisher": "Roblox Corporation",
+      "safe": "caution",
+      "desc": "Game.",
+      "verified": false
+    },
+    "robloxplayerlauncher.exe": {
+      "name": "Roblox launcher",
+      "category": "launcher",
+      "publisher": "Roblox Corporation",
+      "safe": "caution",
+      "desc": "Roblox launcher.",
+      "verified": false
+    },
+    "rocketleague.exe": {
+      "name": "Rocket League",
+      "category": "game",
+      "publisher": "Psyonix LLC",
+      "safe": "caution",
+      "desc": "Game.",
+      "verified": false
+    },
+    "rockstarservice.exe": {
+      "name": "Rockstar Games Launcher service",
+      "category": "launcher",
+      "publisher": "Rockstar Games, Inc.",
+      "safe": "caution",
+      "desc": "Needed while a Rockstar game runs.",
+      "verified": false
+    },
+    "rtkauduservice64.exe": {
+      "name": "Realtek Audio Universal Service",
+      "category": "audio",
+      "publisher": "Realtek Semiconductor",
+      "safe": "no",
+      "desc": "Realtek audio driver service.",
+      "verified": false
+    },
+    "rtss.exe": {
+      "name": "RivaTuner Statistics Server",
+      "category": "peripheral",
+      "publisher": "Unwinder",
+      "safe": "caution",
+      "desc": "Frame limiter and on-screen display.",
+      "verified": false
+    },
+    "runtimebroker.exe": {
+      "name": "Runtime Broker",
+      "category": "system",
+      "publisher": "Microsoft Corporation",
+      "safe": "caution",
+      "desc": "Manages permissions for Store apps.",
+      "verified": false
+    },
+    "searchfilterhost.exe": {
+      "name": "Search Filter Host",
+      "category": "background",
+      "publisher": "Microsoft Corporation",
+      "safe": "caution",
+      "desc": "Helper of the search indexer that extracts text from files.",
+      "verified": false
+    },
+    "searchhost.exe": {
+      "name": "Search",
+      "category": "system",
+      "publisher": "Microsoft Corporation",
+      "safe": "caution",
+      "desc": "Start menu search interface.",
+      "verified": false
+    },
+    "searchindexer.exe": {
+      "name": "Windows Search",
+      "category": "system",
+      "publisher": "Microsoft Corporation",
+      "safe": "no",
+      "desc": "Indexes files for Start menu search. Can cause disk activity after large file changes.",
+      "verified": false
+    },
+    "searchprotocolhost.exe": {
+      "name": "Search Protocol Host",
+      "category": "background",
+      "publisher": "Microsoft Corporation",
+      "safe": "caution",
+      "desc": "Helper of the search indexer that reads files to index.",
+      "verified": false
+    },
+    "securityhealthservice.exe": {
+      "name": "Windows Security",
+      "category": "security",
+      "publisher": "Microsoft Corporation",
+      "safe": "no",
+      "desc": "Windows Security health service.",
+      "verified": false
+    },
+    "securityhealthsystray.exe": {
+      "name": "Windows Security notification icon",
+      "category": "security",
+      "publisher": "Microsoft Corporation",
+      "safe": "caution",
+      "desc": "Shows the Windows Security icon in the notification area.",
+      "verified": false
+    },
+    "sentinelagent.exe": {
+      "name": "SentinelOne",
+      "category": "security",
+      "publisher": "SentinelOne",
+      "safe": "no",
+      "desc": "Endpoint protection. Never touched.",
+      "verified": false
+    },
+    "services.exe": {
+      "name": "Services and Controller",
+      "category": "system",
+      "publisher": "Microsoft Corporation",
+      "safe": "no",
+      "desc": "Starts and stops Windows services. Protected.",
+      "verified": false
+    },
+    "sgrmbroker.exe": {
+      "name": "System Guard Runtime Monitor",
+      "category": "security",
+      "publisher": "Microsoft Corporation",
+      "safe": "no",
+      "desc": "Checks that Windows' protected code has not been tampered with.",
+      "verified": false
+    },
+    "sguard64.exe": {
+      "name": "Tencent ACE",
+      "category": "anticheat",
+      "publisher": "Tencent",
+      "safe": "no",
+      "desc": "Anti-cheat. OTX.GNG never touches it.",
+      "verified": false
+    },
+    "sguardsvc64.exe": {
+      "name": "Tencent ACE service",
+      "category": "anticheat",
+      "publisher": "Tencent",
+      "safe": "no",
+      "desc": "Anti-cheat service. OTX.GNG never touches it.",
+      "verified": false
+    },
+    "shellexperiencehost.exe": {
+      "name": "Windows Shell Experience Host",
+      "category": "system",
+      "publisher": "Microsoft Corporation",
+      "safe": "caution",
+      "desc": "Draws parts of the taskbar, clock and notification flyouts.",
+      "verified": false
+    },
+    "sihost.exe": {
+      "name": "Shell Infrastructure Host",
+      "category": "system",
+      "publisher": "Microsoft Corporation",
+      "safe": "no",
+      "desc": "Part of the Windows shell.",
+      "verified": false
+    },
+    "skype.exe": {
+      "name": "Skype",
+      "category": "voice",
+      "publisher": "Microsoft Corporation",
+      "safe": "no",
+      "desc": "Calls and chat.",
+      "verified": false
+    },
+    "slack.exe": {
+      "name": "Slack",
+      "category": "background",
+      "publisher": "Slack Technologies",
+      "safe": "yes",
+      "desc": "Work chat. Can be closed while you play.",
+      "verified": false
+    },
+    "smartscreen.exe": {
+      "name": "Windows SmartScreen",
+      "category": "security",
+      "publisher": "Microsoft Corporation",
+      "safe": "no",
+      "desc": "Checks downloads and apps against Microsoft's reputation service.",
+      "verified": false
+    },
+    "smss.exe": {
+      "name": "Session Manager",
+      "category": "system",
+      "publisher": "Microsoft Corporation",
+      "safe": "no",
+      "desc": "Starts Windows sessions. Protected.",
+      "verified": false
+    },
+    "sonicstudio3.exe": {
+      "name": "Sonic Studio",
+      "category": "audio",
+      "publisher": "ASUSTeK Computer Inc.",
+      "safe": "caution",
+      "desc": "ASUS audio effects.",
+      "verified": false
+    },
+    "spoolsv.exe": {
+      "name": "Print Spooler",
+      "category": "system",
+      "publisher": "Microsoft Corporation",
+      "safe": "caution",
+      "desc": "Printing service.",
+      "verified": false
+    },
+    "spotify.exe": {
+      "name": "Spotify",
+      "category": "background",
+      "publisher": "Spotify AB",
+      "safe": "yes",
+      "desc": "Music streaming.",
+      "verified": false
+    },
+    "sppsvc.exe": {
+      "name": "Software Protection",
+      "category": "system",
+      "publisher": "Microsoft Corporation",
+      "safe": "no",
+      "desc": "Windows licensing service.",
+      "verified": false
+    },
+    "startmenuexperiencehost.exe": {
+      "name": "Start",
+      "category": "system",
+      "publisher": "Microsoft Corporation",
+      "safe": "caution",
+      "desc": "The Start menu.",
+      "verified": false
+    },
+    "steam.exe": {
+      "name": "Steam",
+      "category": "launcher",
+      "publisher": "Valve Corp.",
+      "safe": "caution",
+      "desc": "Game launcher. Needed to start Steam games; downloads can use most of your bandwidth.",
+      "verified": false
+    },
+    "steamservice.exe": {
+      "name": "Steam Client Service",
+      "category": "launcher",
+      "publisher": "Valve Corp.",
+      "safe": "caution",
+      "desc": "Steam's background service.",
+      "verified": false
+    },
+    "steamwebhelper.exe": {
+      "name": "Steam web helper",
+      "category": "launcher",
+      "publisher": "Valve Corp.",
+      "safe": "caution",
+      "desc": "Draws the Steam window.",
+      "verified": false
+    },
+    "steelseriesengine.exe": {
+      "name": "SteelSeries Engine",
+      "category": "peripheral",
+      "publisher": "SteelSeries ApS",
+      "safe": "no",
+      "desc": "SteelSeries device engine.",
+      "verified": false
+    },
+    "steelseriesgg.exe": {
+      "name": "SteelSeries GG",
+      "category": "peripheral",
+      "publisher": "SteelSeries ApS",
+      "safe": "no",
+      "desc": "SteelSeries device settings.",
+      "verified": false
+    },
+    "streamlabs obs.exe": {
+      "name": "Streamlabs Desktop",
+      "category": "streaming",
+      "publisher": "General Workings Inc.",
+      "safe": "no",
+      "desc": "Streaming and recording software. Never touched while it runs.",
+      "verified": false
+    },
+    "sunshine.exe": {
+      "name": "Sunshine",
+      "category": "streaming",
+      "publisher": "LizardByte",
+      "safe": "caution",
+      "desc": "Game streaming host.",
+      "verified": false
+    },
+    "svchost.exe": {
+      "name": "Service Host",
+      "category": "system",
+      "publisher": "Microsoft Corporation",
+      "safe": "no",
+      "desc": "Hosts Windows services (updates, networking, audio and more). Never ended as a whole.",
+      "verified": false
+    },
+    "system": {
+      "name": "System",
+      "category": "system",
+      "publisher": "Microsoft Corporation",
+      "safe": "no",
+      "desc": "The Windows kernel. Protected.",
+      "verified": false
+    },
+    "systemsettings.exe": {
+      "name": "Settings",
+      "category": "system",
+      "publisher": "Microsoft Corporation",
+      "safe": "yes",
+      "desc": "The Windows Settings app. Safe to close.",
+      "verified": false
+    },
+    "taskhostw.exe": {
+      "name": "Task Host",
+      "category": "system",
+      "publisher": "Microsoft Corporation",
+      "safe": "caution",
+      "desc": "Runs scheduled tasks.",
+      "verified": false
+    },
+    "teamspeak.exe": {
+      "name": "TeamSpeak",
+      "category": "voice",
+      "publisher": "TeamSpeak Systems GmbH",
+      "safe": "caution",
+      "desc": "Voice chat.",
+      "verified": false
+    },
+    "telegram.exe": {
+      "name": "Telegram",
+      "category": "background",
+      "publisher": "Telegram FZ-LLC",
+      "safe": "yes",
+      "desc": "Messaging app.",
+      "verified": false
+    },
+    "textinputhost.exe": {
+      "name": "Text Input Host",
+      "category": "system",
+      "publisher": "Microsoft Corporation",
+      "safe": "caution",
+      "desc": "Touch keyboard, emoji panel and input method windows.",
+      "verified": false
+    },
+    "thefinals.exe": {
+      "name": "THE FINALS",
+      "category": "game",
+      "publisher": "Embark Studios",
+      "safe": "caution",
+      "desc": "Game.",
+      "verified": false
+    },
+    "tiworker.exe": {
+      "name": "Windows Modules Installer",
+      "category": "system",
+      "publisher": "Microsoft Corporation",
+      "safe": "no",
+      "desc": "Installs Windows updates. Interrupting it can damage an update.",
+      "verified": false
+    },
+    "trustedinstaller.exe": {
+      "name": "Windows Modules Installer",
+      "category": "system",
+      "publisher": "Microsoft Corporation",
+      "safe": "no",
+      "desc": "Installs Windows updates and features.",
+      "verified": false
+    },
+    "ts3client_win64.exe": {
+      "name": "TeamSpeak 3",
+      "category": "voice",
+      "publisher": "TeamSpeak Systems GmbH",
+      "safe": "no",
+      "desc": "Voice chat. Never touched while it runs.",
+      "verified": false
+    },
+    "tslgame.exe": {
+      "name": "PUBG: Battlegrounds",
+      "category": "game",
+      "publisher": "KRAFTON, Inc.",
+      "safe": "caution",
+      "desc": "Game.",
+      "verified": false
+    },
+    "ubisoftconnect.exe": {
+      "name": "Ubisoft Connect",
+      "category": "launcher",
+      "publisher": "Ubisoft Entertainment",
+      "safe": "caution",
+      "desc": "Ubisoft launcher. Needed while a Ubisoft game runs.",
+      "verified": false
+    },
+    "upc.exe": {
+      "name": "Ubisoft Connect",
+      "category": "launcher",
+      "publisher": "Ubisoft Entertainment",
+      "safe": "caution",
+      "desc": "Ubisoft game launcher.",
+      "verified": false
+    },
+    "usocoreworker.exe": {
+      "name": "Update Session Orchestrator",
+      "category": "system",
+      "publisher": "Microsoft Corporation",
+      "safe": "no",
+      "desc": "Coordinates Windows Update scans and installs.",
+      "verified": false
+    },
+    "utorrent.exe": {
+      "name": "uTorrent",
+      "category": "background",
+      "publisher": "Rainberry, Inc.",
+      "safe": "yes",
+      "desc": "Torrent client.",
+      "verified": false
+    },
+    "valorant-win64-shipping.exe": {
+      "name": "Valorant",
+      "category": "game",
+      "publisher": "Riot Games, Inc.",
+      "safe": "caution",
+      "desc": "Game. OTX.GNG only changes its priority through Windows; it never reads or writes game memory.",
+      "verified": false
+    },
+    "valorant.exe": {
+      "name": "VALORANT launcher stub",
+      "category": "game",
+      "publisher": "Riot Games, Inc.",
+      "safe": "caution",
+      "desc": "Starts VALORANT.",
+      "verified": false
+    },
+    "ventrilo.exe": {
+      "name": "Ventrilo",
+      "category": "voice",
+      "publisher": "Flagship Industries",
+      "safe": "no",
+      "desc": "Voice chat.",
+      "verified": false
+    },
+    "vgc.exe": {
+      "name": "Riot Vanguard",
+      "category": "anticheat",
+      "publisher": "Riot Games, Inc.",
+      "safe": "no",
+      "desc": "Anti-cheat service. OTX.GNG never touches anti-cheat software.",
+      "verified": false
+    },
+    "vgtray.exe": {
+      "name": "Riot Vanguard tray",
+      "category": "anticheat",
+      "publisher": "Riot Games, Inc.",
+      "safe": "no",
+      "desc": "Anti-cheat tray icon. Never touched.",
+      "verified": false
+    },
+    "vivaldi.exe": {
+      "name": "Vivaldi",
+      "category": "browser",
+      "publisher": "Vivaldi Technologies",
+      "safe": "yes",
+      "desc": "Web browser.",
+      "verified": false
+    },
+    "voicemeeter.exe": {
+      "name": "Voicemeeter",
+      "category": "audio",
+      "publisher": "VB-Audio Software",
+      "safe": "no",
+      "desc": "Virtual audio mixer. Never touched: your audio routing depends on it.",
+      "verified": false
+    },
+    "voicemeeter8x64.exe": {
+      "name": "Voicemeeter Potato",
+      "category": "audio",
+      "publisher": "VB-Audio Software",
+      "safe": "no",
+      "desc": "Virtual audio mixer.",
+      "verified": false
+    },
+    "voicemeeterpro.exe": {
+      "name": "Voicemeeter Banana",
+      "category": "audio",
+      "publisher": "VB-Audio Software",
+      "safe": "no",
+      "desc": "Virtual audio mixer.",
+      "verified": false
+    },
+    "vsserv.exe": {
+      "name": "Bitdefender service",
+      "category": "security",
+      "publisher": "Bitdefender SRL",
+      "safe": "no",
+      "desc": "Antivirus. Never touched.",
+      "verified": false
+    },
+    "wallpaper64.exe": {
+      "name": "Wallpaper Engine",
+      "category": "background",
+      "publisher": "Wallpaper Engine Team",
+      "safe": "yes",
+      "desc": "Animated wallpapers. Pauses itself in full-screen games by default.",
+      "verified": false
+    },
+    "warframe.x64.exe": {
+      "name": "Warframe",
+      "category": "game",
+      "publisher": "Digital Extremes",
+      "safe": "caution",
+      "desc": "Game.",
+      "verified": false
+    },
+    "whatsapp.exe": {
+      "name": "WhatsApp",
+      "category": "voice",
+      "publisher": "WhatsApp LLC",
+      "safe": "caution",
+      "desc": "Messaging and calls.",
+      "verified": false
+    },
+    "widgets.exe": {
+      "name": "Widgets",
+      "category": "background",
+      "publisher": "Microsoft Corporation",
+      "safe": "yes",
+      "desc": "The Windows Widgets board. Safe to close; it restarts when you open Widgets.",
+      "verified": false
+    },
+    "widgetservice.exe": {
+      "name": "Widget Service",
+      "category": "background",
+      "publisher": "Microsoft Corporation",
+      "safe": "yes",
+      "desc": "Supplies content to the Widgets board.",
+      "verified": false
+    },
+    "wininit.exe": {
+      "name": "Windows Start-Up",
+      "category": "system",
+      "publisher": "Microsoft Corporation",
+      "safe": "no",
+      "desc": "Starts core services at boot. Protected.",
+      "verified": false
+    },
+    "winlogon.exe": {
+      "name": "Windows Logon",
+      "category": "system",
+      "publisher": "Microsoft Corporation",
+      "safe": "no",
+      "desc": "Handles sign-in and the lock screen. Protected.",
+      "verified": false
+    },
+    "wmiprvse.exe": {
+      "name": "WMI Provider Host",
+      "category": "system",
+      "publisher": "Microsoft Corporation",
+      "safe": "caution",
+      "desc": "Answers system-information queries from other apps. High CPU usually means another app is querying a lot.",
+      "verified": false
+    },
+    "wootility.exe": {
+      "name": "Wootility",
+      "category": "peripheral",
+      "publisher": "Wooting",
+      "safe": "no",
+      "desc": "Wooting keyboard settings.",
+      "verified": false
+    },
+    "wuauclt.exe": {
+      "name": "Windows Update",
+      "category": "system",
+      "publisher": "Microsoft Corporation",
+      "safe": "no",
+      "desc": "Windows Update client.",
+      "verified": false
+    },
+    "wudfhost.exe": {
+      "name": "Driver Framework host",
+      "category": "system",
+      "publisher": "Microsoft Corporation",
+      "safe": "no",
+      "desc": "Runs user-mode drivers (for example sensors and some USB devices).",
+      "verified": false
+    },
+    "x360ce.exe": {
+      "name": "x360ce",
+      "category": "peripheral",
+      "publisher": "x360ce",
+      "safe": "no",
+      "desc": "Controller emulation tool.",
+      "verified": false
+    },
+    "xboxappservices.exe": {
+      "name": "Xbox app services",
+      "category": "launcher",
+      "publisher": "Microsoft Corporation",
+      "safe": "caution",
+      "desc": "Background services of the Xbox app.",
+      "verified": false
+    },
+    "xboxpcapp.exe": {
+      "name": "Xbox app",
+      "category": "launcher",
+      "publisher": "Microsoft Corporation",
+      "safe": "caution",
+      "desc": "Xbox / Microsoft Store game launcher.",
+      "verified": false
+    },
+    "xigncode.exe": {
+      "name": "XIGNCODE3",
+      "category": "anticheat",
+      "publisher": "Wellbia.com Co., Ltd.",
+      "safe": "no",
+      "desc": "Anti-cheat. OTX.GNG never touches it.",
+      "verified": false
+    },
+    "xsplit.core.exe": {
+      "name": "XSplit Broadcaster",
+      "category": "streaming",
+      "publisher": "SplitmediaLabs",
+      "safe": "no",
+      "desc": "Streaming and recording software.",
+      "verified": false
+    },
+    "zoom.exe": {
+      "name": "Zoom",
+      "category": "voice",
+      "publisher": "Zoom Video Communications, Inc.",
+      "safe": "no",
+      "desc": "Video calls.",
+      "verified": false
+    }
+  }
+}

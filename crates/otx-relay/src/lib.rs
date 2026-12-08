@@ -7,16 +7,24 @@
 //! `tag` = first 16 bytes of HMAC-SHA256(token, everything before the tag + payload).
 //! Relay → client: "OTXR" | seq-less | src ip (4) | src port (2) | payload (no tag: the client
 //! only accepts replies from the relay address it is talking to).
-//! Ping: "OTXP" | 8 bytes nonce → echoed back unchanged (rate-limited, no auth needed).
+//! Control frames (ping, health/version, ICMP probe): see `control` — authenticated like data.
 //!
 //! Safety properties (all unit/integration tested):
-//! * unknown client ids or bad tags are dropped;
+//! * every endpoint needs the client's token: unknown client ids or bad tags are dropped silently
+//!   (no reply, so the relay can't be used to reflect traffic);
 //! * destinations outside the allow-list are dropped (never an open proxy);
 //! * per-client token-bucket rate limits;
 //! * duplicate `seq` within a window is dropped (dual-path: first copy wins);
-//! * payloads are never logged or stored.
+//! * payloads are never logged or stored;
+//! * the probe sends ICMP echo only, at most 10 per request and 1 request a second per token, never
+//!   to private or reserved addresses.
 
+pub mod control;
+pub mod icmp;
 pub mod server;
+
+/// The relay's version, reported by the health endpoint.
+pub const VERSION: &str = env!("CARGO_PKG_VERSION");
 
 use hmac::{Hmac, Mac};
 use sha2::Sha256;
@@ -24,7 +32,6 @@ use std::net::{Ipv4Addr, SocketAddrV4};
 
 pub const DATA: &[u8; 4] = b"OTX1";
 pub const REPLY: &[u8; 4] = b"OTXR";
-pub const PING: &[u8; 4] = b"OTXP";
 pub const HEADER: usize = 4 + 8 + 4 + 4 + 2 + 16;
 pub const MAX_PAYLOAD: usize = 1400;
 
@@ -85,7 +92,10 @@ pub fn decode_data(token: &[u8], buf: &[u8]) -> Option<DataFrame> {
     Some(DataFrame {
         client_id: u64::from_be_bytes(buf[4..12].try_into().ok()?),
         seq: u32::from_be_bytes(buf[12..16].try_into().ok()?),
-        dest: SocketAddrV4::new(Ipv4Addr::new(buf[16], buf[17], buf[18], buf[19]), u16::from_be_bytes([buf[20], buf[21]])),
+        dest: SocketAddrV4::new(
+            Ipv4Addr::new(buf[16], buf[17], buf[18], buf[19]),
+            u16::from_be_bytes([buf[20], buf[21]]),
+        ),
         payload: payload.to_vec(),
     })
 }
@@ -103,7 +113,10 @@ pub fn decode_reply(buf: &[u8]) -> Option<(SocketAddrV4, &[u8])> {
     if buf.len() < 10 || &buf[..4] != REPLY {
         return None;
     }
-    Some((SocketAddrV4::new(Ipv4Addr::new(buf[4], buf[5], buf[6], buf[7]), u16::from_be_bytes([buf[8], buf[9]])), &buf[10..]))
+    Some((
+        SocketAddrV4::new(Ipv4Addr::new(buf[4], buf[5], buf[6], buf[7]), u16::from_be_bytes([buf[8], buf[9]])),
+        &buf[10..],
+    ))
 }
 
 /// An IPv4 CIDR range ("162.249.72.0/21").
@@ -119,7 +132,10 @@ impl Cidr {
         let ip: Ipv4Addr = ip.parse().ok()?;
         let len: u32 = len.parse().ok().filter(|l| *l <= 32)?;
         let mask = if len == 0 { 0 } else { u32::MAX << (32 - len) };
-        Some(Self { net: u32::from(ip) & mask, mask })
+        Some(Self {
+            net: u32::from(ip) & mask,
+            mask,
+        })
     }
     pub fn contains(&self, ip: Ipv4Addr) -> bool {
         u32::from(ip) & self.mask == self.net
@@ -176,7 +192,12 @@ pub struct Bucket {
 
 impl Bucket {
     pub fn new(rate_per_s: f64, burst: f64) -> Self {
-        Self { rate: rate_per_s, burst, level: burst, last: std::time::Instant::now() }
+        Self {
+            rate: rate_per_s,
+            burst,
+            level: burst,
+            last: std::time::Instant::now(),
+        }
     }
     pub fn take(&mut self, n: f64) -> bool {
         let now = std::time::Instant::now();
@@ -197,7 +218,12 @@ mod tests {
 
     #[test]
     fn frames_round_trip_and_reject_tampering() {
-        let f = DataFrame { client_id: 42, seq: 7, dest: "203.0.113.5:7086".parse().unwrap(), payload: b"hello game".to_vec() };
+        let f = DataFrame {
+            client_id: 42,
+            seq: 7,
+            dest: "203.0.113.5:7086".parse().unwrap(),
+            payload: b"hello game".to_vec(),
+        };
         let mut bytes = encode_data(b"secret-token", &f);
         assert_eq!(peek_client(&bytes), Some(42));
         assert_eq!(decode_data(b"secret-token", &bytes), Some(f.clone()));

@@ -7,17 +7,24 @@ members = [
   "crates/otx-tweaks",
   "crates/otx-net",
   "crates/otx-games",
+  "crates/otx-sessions",
+  "crates/otx-checkup",
+  "crates/otx-startup",
+  "crates/otx-hud",
+  "crates/otx-lists",
+  "tools/testgame",
+  "tools/sign-list",
   "crates/otx-relay",
   "crates/otx-core",
   "apps/desktop/src-tauri",
 ]
 
 [workspace.package]
-version = "0.2.0"
+version = "0.3.0"
 edition = "2021"
 license = "GPL-3.0-or-later"
 authors = ["Thinuda"]
-rust-version = "1.80"
+rust-version = "1.89"
 
 [profile.release]
 codegen-units = 1

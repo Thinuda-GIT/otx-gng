@@ -1,0 +1,16 @@
+[
+  { "Key": "1207658924_is1", "DisplayName": "Example Quest", "Publisher": "GOG.com", "InstallLocation": "D:\\GOG Games\\Example Quest\\", "UninstallString": "\"D:\\GOG Games\\Example Quest\\unins000.exe\"", "EstimatedSize": 2097152 },
+  { "Key": "1999999999_is1", "DisplayName": "GOGPACK Example Bundle", "Publisher": "GOG.com", "InstallLocation": "D:\\GOG Games\\Bundle", "UninstallString": "x" },
+  { "Key": "Battle.net", "DisplayName": "Battle.net", "Publisher": "Blizzard Entertainment", "InstallLocation": "C:\\Program Files (x86)\\Battle.net", "UninstallString": "\"C:\\Program Files (x86)\\Battle.net\\Battle.net Uninstaller.exe\" --lang=enUS --uid=battle.net" },
+  { "Key": "Overwatch", "DisplayName": "Overwatch", "Publisher": "Blizzard Entertainment", "InstallLocation": "C:\\Program Files (x86)\\Overwatch", "UninstallString": "\"C:\\ProgramData\\Battle.net\\Agent\\Blizzard Uninstaller.exe\" --lang=enUS --uid=prometheus --displayname=\"Overwatch\"" },
+  { "Key": "Example Blizzard Game", "DisplayName": "Example Blizzard Game", "Publisher": "Blizzard Entertainment", "InstallLocation": "C:\\Games\\Example Blizzard Game", "UninstallString": "\"C:\\ProgramData\\Battle.net\\Agent\\Blizzard Uninstaller.exe\" --lang=enUS --uid=unknownprod --displayname=\"Example\"" },
+  { "Key": "Some Beta", "DisplayName": "Some Beta", "Publisher": "Blizzard Entertainment", "InstallLocation": "C:\\Games\\Beta", "UninstallString": "\"C:\\ProgramData\\Battle.net\\Agent\\Blizzard Uninstaller.exe\" --uid=somebeta_beta --lang=enUS" },
+  { "Key": "Rockstar Games Launcher", "DisplayName": "Rockstar Games Launcher", "Publisher": "Rockstar Games", "InstallLocation": "\"C:\\Program Files\\Rockstar Games\\Launcher\"", "UninstallString": "\"C:\\Program Files\\Rockstar Games\\Launcher\\uninstall.exe\"" },
+  { "Key": "Rockstar Games Red Dead Redemption 2", "DisplayName": "Red Dead Redemption 2", "Publisher": "Rockstar Games", "InstallLocation": "D:\\Rockstar\\Red Dead Redemption 2", "UninstallString": "\"C:\\Program Files\\Rockstar Games\\Launcher\\Launcher.exe\" -enableFullMode -uninstall=rdr2" },
+  { "Key": "{AAAAAAAA-0000-0000-0000-000000000000}", "DisplayName": "EA app", "Publisher": "Electronic Arts", "InstallLocation": "C:\\Program Files\\Electronic Arts\\EA Desktop", "UninstallString": "x" },
+  { "Key": "{11111111-2222-3333-4444-555555555555}", "DisplayName": "Example Football 27", "Publisher": "Electronic Arts", "InstallLocation": "D:\\EA Games\\Example Football 27", "UninstallString": "x" },
+  { "Key": "Uplay", "DisplayName": "Ubisoft Connect", "Publisher": "Ubisoft", "InstallLocation": "C:\\Program Files (x86)\\Ubisoft\\Ubisoft Game Launcher", "UninstallString": "x" },
+  { "Key": "Uplay Install 5595", "DisplayName": "Example Creed", "Publisher": "Ubisoft", "InstallLocation": "D:\\Ubisoft\\Example Creed", "UninstallString": "\"C:\\Program Files (x86)\\Ubisoft\\Ubisoft Game Launcher\\Uplay.exe\" uplay://uninstall/5595" },
+  { "Key": "Notepad++", "DisplayName": "Notepad++ (64-bit x64)", "Publisher": "Notepad++ Team", "InstallLocation": "C:\\Program Files\\Notepad++", "UninstallString": "x" },
+  { "Key": "NoLocation", "DisplayName": "Example Game Without Folder", "Publisher": "Electronic Arts", "InstallLocation": "", "UninstallString": "x" }
+]

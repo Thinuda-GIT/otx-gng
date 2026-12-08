@@ -1,0 +1,26 @@
+name: Feature request
+description: Suggest something OTX.GNG could do.
+labels: [enhancement]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What problem would it solve?
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: Your idea
+  - type: textarea
+    id: measure
+    attributes:
+      label: How could we tell it works?
+      description: OTX.GNG only ships what can be measured (FPS lows, stutters, ping, CPU time …).
+  - type: checkboxes
+    id: rules
+    attributes:
+      label: Ground rules
+      options:
+        - label: It doesn't need injection, game-memory access, kernel drivers or turning off Windows security.
+          required: true

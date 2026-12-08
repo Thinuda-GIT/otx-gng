@@ -5,22 +5,46 @@ import type { ProcessRef } from "./generated/ProcessRef";
 import type { SessionProfile } from "./generated/SessionProfile";
 import type { SessionReport } from "./generated/SessionReport";
 import { useSettings } from "../store/settings";
+import type { CloseRule } from "../lib/background";
 
 export interface RunningGame {
   gameId: string;
   exe: string;
   process: ProcessRef;
+  /** Why it counts as a game, e.g. "in your game library". */
+  reason?: string;
 }
 
 /** Profile → what the Core needs. Priority is never above High (Realtime does not exist). */
 export function sessionProfileFrom(p: GameProfile): SessionProfile {
+  const s = useSettings.getState();
   return {
     gamePriority: p.cpuPriority === "high" ? "high" : p.cpuPriority === "above" ? "aboveNormal" : "normal",
-    background: p.backgroundApps.filter((x) => /^[\w .()-]+\.exe$/i.test(x)),
+    background: p.backgroundApps.filter((x) => /^[\w .()-]+\.exe$/i.test(x) && !s.keepUntouched.some((k) => k.toLowerCase() === x.toLowerCase())),
     cleanMemory: p.ramCleanOnLaunch,
-    allow: useSettings.getState().ramAllowList,
-    highPerformancePower: p.tweakPreset === "high",
+    cleanMemoryAlways: p.ramCleanOnLaunch && p.ramCleanWhen === "always",
+    allow: s.ramAllowList,
+    highPerformancePower: p.powerMode === "performance" || (p.powerMode === "auto" && p.tweakPreset === "high"),
+    powerOnBattery: s.boostPowerOnBattery,
+    pauseServices: p.pauseServices === "off" ? [] : s.pauseServices,
+    keep: s.keepUntouched,
+    wifiGameMode: p.wifiGameMode,
+    pauseNetwork:
+      p.networkProfile === "none"
+        ? []
+        : s.pauseNetwork.filter(
+            (x) =>
+              /^[\w .()-]+\.exe$/i.test(x) &&
+              !s.keepUntouched.some((k) => k.toLowerCase() === x.toLowerCase()),
+          ),
   };
+}
+
+/** Apps to close for this profile: its own list plus PC Boost → Background's, minus kept apps. */
+export function closeListFor(p: GameProfile): CloseRule[] {
+  const s = useSettings.getState();
+  const all = [...p.closeApps, ...s.closeDuringPlay.filter((c) => !p.closeApps.some((x) => x.exe.toLowerCase() === c.exe.toLowerCase()))];
+  return all.filter((c) => !s.keepUntouched.some((k) => k.toLowerCase() === c.exe.toLowerCase()));
 }
 
 export function stepsFrom(r: SessionReport): BoostStep[] {

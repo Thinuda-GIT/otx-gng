@@ -15,10 +15,21 @@
   --accent: var(--accent-green);
   --rgb-accent: var(--rgb-green);
 
-  /* Text. --text-3 (40%) is for disabled/decorative text only: it is under 4.5:1 on glass. */
-  --text-1: rgb(255 255 255 / 0.92);
-  --text-2: rgb(255 255 255 / 0.64);
-  --text-3: rgb(255 255 255 / 0.4);
+  /* Semantic colours (status, risk, evidence). Same hues as the accents so the identity stays. */
+  --success: var(--accent-green); --rgb-success: var(--rgb-green);
+  --warning: var(--accent-amber); --rgb-warning: var(--rgb-amber);
+  --danger: #ff5c74;              --rgb-danger: 255 92 116;
+  --info: var(--accent-cyan);     --rgb-info: var(--rgb-cyan);
+
+  /* Background layers: window canvas, raised surface, opaque overlay. */
+  --bg-2: #121621;
+  --bg-3: #191e2b;
+
+  /* Text levels. All meet WCAG AA 4.5:1 on the lightest panel fill (checked in tokens.test.ts).
+     --text-3 is for disabled or decorative text only. */
+  --text-1: rgb(255 255 255 / 0.94);
+  --text-2: rgb(255 255 255 / 0.7);
+  --text-3: rgb(255 255 255 / 0.42);
 
   /* Concentric radii and spacing (8px grid) */
   --r-window: 28px;
@@ -26,9 +37,14 @@
   --r-control: 14px;
   --r-pill: 999px;
   --space: 8px;
+  /* 4/8 px spacing scale */
+  --space-1: 4px; --space-2: 8px; --space-3: 12px; --space-4: 16px;
+  --space-5: 24px; --space-6: 32px; --space-7: 48px; --space-8: 64px;
 
   /* Type (SIL OFL fonts, bundled locally via @fontsource) */
-  --font-head: "Rajdhani", "Segoe UI", system-ui, sans-serif;
+  /* Orbitron for display headings and big HUD numbers only; everything else is Inter. */
+  --font-display: "Orbitron", "Segoe UI", system-ui, sans-serif;
+  --font-head: "Inter", "Segoe UI", system-ui, sans-serif;
   --font-body: "Inter", "Segoe UI", system-ui, sans-serif;
   --font-mono: "JetBrains Mono", "Cascadia Mono", Consolas, monospace;
 
@@ -47,8 +63,27 @@
   /* Data-reactive backdrop: 0 = idle (cool/green), 1 = heavy load (warm/red). Set from JS. */
   --load: 0;
 
+  /* Glass levels. Only level 2 (app shell) and level 3 (dialogs, popovers) sample the backdrop;
+     level 1 (panels, cards) is a translucent fill. Every blurred layer is an extra GPU surface that
+     re-filters when anything behind it changes (Step 2 measurement, DECISIONS D-v3-07). */
+  --glass-1-fill: rgb(20 24 35 / 0.62);
+  --glass-2-fill: rgb(14 17 26 / 0.55);
+  --glass-3-fill: rgb(18 22 32 / 0.9);
+
+  /* Glows */
+  --glow-sm: 0 0 10px rgb(var(--rgb-accent) / 0.55);
+  --glow-md: 0 0 24px -6px rgb(var(--rgb-accent) / 0.7);
+
   /* Motion */
+  --dur-fast: 120ms;
+  --dur-base: 200ms;
+  --dur-slow: 320ms;
   --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --ease-in-out: cubic-bezier(0.4, 0, 0.2, 1);
+
+  /* z-index scale */
+  --z-base: 0; --z-raised: 10; --z-shell: 50; --z-drawer: 70; --z-popover: 80;
+  --z-modal: 90; --z-toast: 95; --z-splash: 100;
 }
 
 html[data-accent="cyan"]   { --accent: var(--accent-cyan);   --rgb-accent: var(--rgb-cyan); }
@@ -60,9 +95,23 @@ html[data-accent="amber"]  { --accent: var(--accent-amber);  --rgb-accent: var(-
 html[data-glass="lite"] {
   --glass-blur: 12px;
   --glass-sat: 140%;
+  --glass-2-fill: rgb(14 17 26 / 0.78);
 }
 html[data-glass="off"],
 html[data-transparency="reduced"] {
   --glass-fill-top: #171b27;
   --glass-fill-bottom: #121520;
+  --glass-1-fill: #151925;
+  --glass-2-fill: #10131c;
+  --glass-3-fill: #171b27;
+}
+
+/* More contrast (Windows "contrast themes" off but the user asked for more contrast) */
+@media (prefers-contrast: more) {
+  :root {
+    --text-2: rgb(255 255 255 / 0.85);
+    --text-3: rgb(255 255 255 / 0.62);
+    --glass-1-fill: #121621;
+    --glass-2-fill: #0e111a;
+  }
 }

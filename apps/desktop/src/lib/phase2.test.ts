@@ -37,7 +37,7 @@ describe("first-run recommendation", () => {
   it("warns about HDDs and integrated graphics", () => {
     const r = recommend(withInfo((i) => {
       i.disk = { model: "x", kind: "hdd", systemDrive: "C:" };
-      i.gpus = [{ name: "Intel UHD", vendor: "intel", dedicatedVramMb: 128, integrated: true }];
+      i.gpus = [{ name: "Intel UHD", vendor: "intel", dedicatedVramMb: 128, integrated: true, driverVersion: null }];
     }));
     expect(r.cautions.some((x) => x.includes("hard disk"))).toBe(true);
     expect(r.cautions.some((x) => x.includes("Integrated graphics"))).toBe(true);
@@ -63,6 +63,7 @@ describe("Core badge", () => {
     expect(coreLabel(null).text).toBe("Checking…");
     expect(coreLabel({ link: "notRunning", message: null, status: null }).tone).toBe("neutral");
     expect(coreLabel({ link: "untrusted", message: "x", status: null }).tone).toBe("danger");
+    expect(coreLabel({ link: "needsRepair", message: "x", status: null }).text).toBe("OTX needs to be repaired or restarted");
     const st = { coreVersion: "0.2.0", protocol: 1, mode: "service" as const, elevated: true, safeMode: false, dryRun: false, recoveredChanges: 0, uptimeSecs: 1 };
     expect(coreLabel({ link: "connected", message: null, status: st })).toEqual({ text: "Connected", tone: "ok" });
     expect(coreLabel({ link: "connected", message: null, status: { ...st, safeMode: true } }).tone).toBe("warn");
@@ -70,12 +71,23 @@ describe("Core badge", () => {
 });
 
 describe("RAM status rule and routine", async () => {
-  const { ramStatusFrom } = await import("../backend/tauri");
+  const { ramStatusFrom } = await import("./ramPolicy");
   const { shouldClean } = await import("./useRamRoutine");
-  it("flags low available memory and high commit", () => {
-    expect(ramStatusFrom(16000, 900, 20000, 36000, 800).status).toBe("needs-cleaning");
-    expect(ramStatusFrom(16000, 9000, 33000, 36000, 800).status).toBe("needs-cleaning");
-    expect(ramStatusFrom(16000, 9000, 10000, 36000, 800).status).toBe("healthy");
+  it("Critical, Under pressure, Healthy from available memory and commit (8.2)", () => {
+    expect(ramStatusFrom(16000, 700, 20000, 36000, 800).status).toBe("critical"); // 4.4% available
+    expect(ramStatusFrom(16000, 9000, 34200, 36000, 800).status).toBe("critical"); // commit 95%
+    expect(ramStatusFrom(16000, 1500, 20000, 36000, 800).status).toBe("pressure"); // 9.4% available
+    expect(ramStatusFrom(16000, 9000, 32400, 36000, 800).status).toBe("pressure"); // commit 90%
+    expect(ramStatusFrom(16000, 3000, 20000, 36000, 800).status).toBe("healthy"); // 19%: Windows' cache at work
+  });
+  it("Smart mode never acts on healthy memory and purges standby only when Critical", async () => {
+    const { smartMethods, manualSmartMethods } = await import("./ramPolicy");
+    expect(smartMethods("healthy")).toEqual([]);
+    expect(smartMethods("pressure")).not.toContain("purgeStandby");
+    expect(smartMethods("pressure")).not.toContain("purgeLowPriorityStandby");
+    const c = smartMethods("critical");
+    expect(c.indexOf("purgeLowPriorityStandby")).toBeLessThan(c.indexOf("purgeStandby"));
+    expect(manualSmartMethods("healthy").length).toBeGreaterThan(0);
   });
   it("routine respects the switches and the 10-minute gap", () => {
     const base = { enabled: true, onStatus: true, scheduleOn: false, everyHours: 12, needsCleaning: true, now: 10_000_000, lastClean: 0 };
@@ -134,5 +146,59 @@ describe("Failover decision", async () => {
     expect(failoverTarget(list, 2)).toBeNull();
     expect(failoverTarget(list, 3)?.id).toBe("wifi");
     expect(failoverTarget([list[0]!, a("wifi", { kind: "wifi", lossPct: 100 })], 5)).toBeNull();
+  });
+});
+
+import { chartSummary } from "../design-system/LiveChart";
+import { elapsed } from "../shell/TopBar";
+
+describe("Step 3 helpers", () => {
+  it("summarises charts for screen readers", () => {
+    expect(chartSummary("CPU", [{ values: [10, 52.4, 31], color: "1 1 1", label: "CPU %" }])).toBe("CPU. CPU %: now 31, low 10, high 52.");
+    expect(chartSummary("Ping", [])).toBe("Ping. No data yet.");
+  });
+  it("formats the Boost timer", () => {
+    expect(elapsed(0)).toBe("0:00");
+    expect(elapsed(65_000)).toBe("1:05");
+    expect(elapsed(3_725_000)).toBe("1:02:05");
+  });
+});
+
+import { nextPhase, stepState, topFindings, type BoostEvent, type BoostPhase } from "./boostFlow";
+
+describe("Boost hero states (Step 4)", () => {
+  const run = (evs: BoostEvent[], from: BoostPhase = "ready") => evs.reduce(nextPhase, from);
+  it("walks Ready → Boosting → Active → Reverting → Ready", () => {
+    expect(run(["start"])).toBe("boosting");
+    expect(run(["start", "applied"])).toBe("active");
+    expect(run(["start", "applied", "end"])).toBe("reverting");
+    expect(run(["start", "applied", "end", "reverted"])).toBe("ready");
+  });
+  it("dry run never becomes active", () => {
+    expect(run(["start", "appliedDry"])).toBe("dry");
+    expect(run(["start", "appliedDry", "end"])).toBe("ready");
+    expect(run(["start", "appliedDry", "start"])).toBe("boosting");
+  });
+  it("ignores clicks while busy and recovers from failures", () => {
+    expect(run(["start", "start"])).toBe("boosting");
+    expect(run(["start", "applied", "start"])).toBe("active");
+    expect(run(["start", "failed"])).toBe("ready");
+  });
+  it("returns to Ready when the game closes or everything is reverted", () => {
+    expect(run(["start", "applied", "gameClosed"])).toBe("ready");
+    expect(run(["start", "applied", "revertedAll"])).toBe("ready");
+    expect(run(["gameClosed"])).toBe("ready");
+  });
+  it("maps step statuses for the Stepper", () => {
+    expect(stepState("running")).toBe("active");
+    expect(stepState("pending")).toBe("todo");
+  });
+  it("lists the three weakest factors below 75 with a fix", () => {
+    const f = (id: string, score: number) => ({ id, label: id, value: "x", score, weight: 10, explain: "" });
+    const h = { score: 60, factors: [f("memory", 40), f("power", 90), f("disk", 70), f("network", 20), f("startup", 50), f("bgcpu", 74)] };
+    const t = topFindings(h as never);
+    expect(t.map((x) => x.id)).toEqual(["network", "memory", "startup"]);
+    expect(t[0]!.go.page).toBe("network");
+    expect(topFindings(null)).toEqual([]);
   });
 });

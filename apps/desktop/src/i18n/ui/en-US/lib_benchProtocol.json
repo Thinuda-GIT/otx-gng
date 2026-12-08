@@ -1,0 +1,23 @@
+{
+  "thisCardIsHeldBack": "This card is held back, so there is nothing to switch.",
+  "thisChangeIsPartOf": "This change is part of the Boost session: test it with Baseline vs Boosted.",
+  "thisIsAPerGame": "This is a per-game profile setting: change it in Library → the game → Profile, then compare two Sessions.",
+  "itsEffectDoesnTShow": "Its effect doesn't show in game runs. Check it with the card's own test plan below.",
+  "windowsOrTheGpuDriver": "Windows or the GPU driver changed since the test on {{at}}.",
+  "trTdTdTdTd": "<tr><td>{{metric}}</td><td>{{mean}} ± {{sd}}</td><td>{{mean2}} ± {{sd2}}</td><td>{{deltaPct1}}</td><td>{{p3}}</td><td>{{verdict}}</td></tr>",
+  "sameGraphicsSettingsAndResolution": "Same graphics settings and resolution for every run",
+  "sameSceneEveryTimeA": "Same scene every time: a built-in benchmark, a replay, a practice range or a fixed route",
+  "sameFpsCapAndV": "Same FPS cap and V-Sync setting",
+  "laptopPluggedInAndStays": "Laptop plugged in (and stays plugged in)",
+  "otherAppsClosedBrowsersLaunchers": "Other apps closed (browsers, launchers' downloads, recording)",
+  "practiceRange": "Practice range",
+  "fixedRoute": "Fixed route",
+  "itOnlyChangesTcpGame": "It only changes TCP game traffic, and Benchmark Lab measures ping with ICMP, which it doesn't affect. Check it with the card's own test plan below.",
+  "itsEffectIsSpikesAfter": "Its effect is spikes after the adapter has been idle, and the test's own pings keep the adapter awake. Check it with the card's own test plan below.",
+  "itOnlyShowsWhenBackground": "It only shows when background apps keep the CPU busy, and the test flags every such run as unfair. Check it with the card's own test plan below.",
+  "restartTheGameGoBack": "Restart the game, go back to the same scene, then continue.",
+  "restartOtxGngOpenBenchmark": "Restart OTX.GNG, open Benchmark Lab again (the test continues where it stopped), then continue.",
+  "restartThePcAfterIt": "Restart the PC. After it starts, open the game and Benchmark Lab again: the test continues where it stopped.",
+  "builtInBenchmark": "Built-in benchmark",
+  "previewDataGeneratedNotMeasured": "PREVIEW DATA (generated, not measured)"
+}

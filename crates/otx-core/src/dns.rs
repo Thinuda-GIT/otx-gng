@@ -37,7 +37,11 @@ fn guid(adapter: &str) -> Result<GUID, String> {
 
 /// Current static name servers ("" means automatic/DHCP) for IPv4 or IPv6.
 pub fn get(adapter: &str, ipv6: bool) -> Result<String, String> {
-    let mut s = DNS_INTERFACE_SETTINGS { Version: DNS_INTERFACE_SETTINGS_VERSION1, Flags: (DNS_SETTING_NAMESERVER | if ipv6 { DNS_SETTING_IPV6 } else { 0 }) as u64, ..Default::default() };
+    let mut s = DNS_INTERFACE_SETTINGS {
+        Version: DNS_INTERFACE_SETTINGS_VERSION1,
+        Flags: (DNS_SETTING_NAMESERVER | if ipv6 { DNS_SETTING_IPV6 } else { 0 }) as u64,
+        ..Default::default()
+    };
     let r = unsafe { GetInterfaceDnsSettings(guid(adapter)?, &mut s) };
     if r != ERROR_SUCCESS {
         return Err(format!("could not read DNS settings ({})", r.0));
@@ -68,7 +72,11 @@ pub fn set(adapter: &str, ipv6: bool, servers: &str) -> Result<(), String> {
 }
 
 fn normalize(s: &str) -> String {
-    s.split([',', ' ']).filter(|x| !x.is_empty()).collect::<Vec<_>>().join(",").to_ascii_lowercase()
+    s.split([',', ' '])
+        .filter(|x| !x.is_empty())
+        .collect::<Vec<_>>()
+        .join(",")
+        .to_ascii_lowercase()
 }
 
 pub fn flush_cache() -> bool {

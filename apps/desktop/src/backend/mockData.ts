@@ -1,5 +1,6 @@
 /** Static seed data for the MockBackend. Realistic, but every value here is FAKE preview data.
  *  The UI shows a "Preview data" chip while the mock backend is active. */
+import { DEFAULT_PROFILE } from "../store/profiles";
 import type {
   Adapter,
   ChangeRecord,
@@ -22,8 +23,8 @@ export const MOCK_SYSTEM: SystemSnapshot = {
     os: { name: "Windows 11", build: 26100, ubr: 2314, displayVersion: "24H2", edition: "Core", supported: true },
     cpu: { model: "Intel Core i7-12700H", cores: 14, threads: 20, hybrid: true, performanceCores: 6, efficiencyCores: 8 },
     gpus: [
-      { name: "NVIDIA GeForce RTX 3060 Laptop GPU", vendor: "nvidia", dedicatedVramMb: 6144, integrated: false },
-      { name: "Intel Iris Xe Graphics", vendor: "intel", dedicatedVramMb: 128, integrated: true },
+      { name: "NVIDIA GeForce RTX 3060 Laptop GPU", vendor: "nvidia", dedicatedVramMb: 6144, integrated: false, driverVersion: "32.0.15.6614" },
+      { name: "Intel Iris Xe Graphics", vendor: "intel", dedicatedVramMb: 128, integrated: true, driverVersion: "31.0.101.5592" },
     ],
     ramMb: 15_872,
     disk: { model: "NVMe SSD 1 TB", kind: "nvme", systemDrive: "C:" },
@@ -39,6 +40,7 @@ export const MOCK_SYSTEM: SystemSnapshot = {
 };
 
 const defaultProfile = (over: Partial<GameProfile> = {}): GameProfile => ({
+  ...DEFAULT_PROFILE,
   tweakPreset: "high",
   ramCleanOnLaunch: true,
   cpuPriority: "high",
@@ -55,15 +57,16 @@ const DAY = 86_400_000;
 const now = Date.now();
 
 export const MOCK_GAMES: Game[] = [
-  { id: "valorant", name: "Valorant", launcher: "riot", exe: "VALORANT-Win64-Shipping.exe", installPath: "C:\\Riot Games\\VALORANT", sizeGB: 38.2, lastPlayed: now - 0.2 * DAY, tint: "255 70 85", antiCheat: "Riot Vanguard", engine: "unreal", profile: defaultProfile() },
-  { id: "fortnite", name: "Fortnite", launcher: "epic", exe: "FortniteClient-Win64-Shipping.exe", installPath: "C:\\Program Files\\Epic Games\\Fortnite", sizeGB: 92.6, lastPlayed: now - 1.5 * DAY, tint: "140 108 255", antiCheat: "Easy Anti-Cheat", engine: "unreal", profile: defaultProfile({ disableFullscreenOptimizations: true }) },
-  { id: "cod", name: "Call of Duty", launcher: "battlenet", exe: "cod.exe", installPath: "D:\\Games\\Call of Duty", sizeGB: 148.4, lastPlayed: now - 4 * DAY, tint: "170 210 90", antiCheat: "Ricochet", engine: "other", profile: defaultProfile() },
-  { id: "cs2", name: "Counter-Strike 2", launcher: "steam", exe: "cs2.exe", installPath: "C:\\Program Files (x86)\\Steam\\steamapps\\common\\Counter-Strike Global Offensive", sizeGB: 33.1, lastPlayed: now - 2 * DAY, tint: "255 176 32", antiCheat: "VAC", engine: "source", profile: defaultProfile() },
-  { id: "apex", name: "Apex Legends", launcher: "steam", exe: "r5apex.exe", installPath: "C:\\Program Files (x86)\\Steam\\steamapps\\common\\Apex Legends", sizeGB: 71.0, lastPlayed: null, tint: "255 90 60", antiCheat: "Easy Anti-Cheat", engine: "source", profile: defaultProfile() },
-  { id: "lol", name: "League of Legends", launcher: "riot", exe: "League of Legends.exe", installPath: "C:\\Riot Games\\League of Legends", sizeGB: 21.4, lastPlayed: now - 7 * DAY, tint: "45 226 255", antiCheat: "Riot Vanguard", engine: "other", profile: defaultProfile({ cpuPriority: "above" }) },
-  { id: "gtav", name: "Grand Theft Auto V", launcher: "steam", exe: "GTA5.exe", installPath: "C:\\Program Files (x86)\\Steam\\steamapps\\common\\Grand Theft Auto V", sizeGB: 105.3, lastPlayed: now - 12 * DAY, tint: "90 200 120", antiCheat: "BattlEye", engine: "other", profile: defaultProfile() },
-  { id: "minecraft", name: "Minecraft", launcher: "xbox", exe: "javaw.exe", installPath: "C:\\XboxGames\\Minecraft Launcher", sizeGB: 1.2, lastPlayed: now - 3 * DAY, tint: "110 200 90", antiCheat: null, engine: "other", profile: defaultProfile({ networkProfile: "none" }) },
-  { id: "roblox", name: "Roblox", launcher: "manual", exe: "RobloxPlayerBeta.exe", installPath: "C:\\Users\\Player\\AppData\\Local\\Roblox", sizeGB: 0.9, lastPlayed: now - 5 * DAY, tint: "235 235 245", antiCheat: "Hyperion", engine: "other", profile: defaultProfile({ cpuPriority: "above" }) },
+  { id: "valorant", name: "Valorant", launcher: "riot", exe: "VALORANT-Win64-Shipping.exe", installPath: "C:\\Riot Games\\VALORANT", sizeGB: 38.2, lastPlayed: now - 0.2 * DAY, tint: "255 70 85", antiCheat: "Riot Vanguard", engine: "unreal", canPlay: true, launchNote: null, hasArt: false, profile: defaultProfile() },
+  { id: "fortnite", name: "Fortnite", launcher: "epic", exe: "FortniteClient-Win64-Shipping.exe", installPath: "C:\\Program Files\\Epic Games\\Fortnite", sizeGB: 92.6, lastPlayed: now - 1.5 * DAY, tint: "140 108 255", antiCheat: "Easy Anti-Cheat", engine: "unreal", canPlay: true, launchNote: null, hasArt: false, profile: defaultProfile({ disableFullscreenOptimizations: true }) },
+  { id: "cod", name: "Call of Duty", launcher: "battlenet", exe: "cod.exe", installPath: "D:\\Games\\Call of Duty", sizeGB: 148.4, lastPlayed: now - 4 * DAY, tint: "170 210 90", antiCheat: "Ricochet", engine: "other", canPlay: true, launchNote: null, hasArt: false, profile: defaultProfile() },
+  { id: "cs2", name: "Counter-Strike 2", launcher: "steam", exe: "cs2.exe", installPath: "C:\\Program Files (x86)\\Steam\\steamapps\\common\\Counter-Strike Global Offensive", sizeGB: 33.1, lastPlayed: now - 2 * DAY, tint: "255 176 32", antiCheat: "VAC", engine: "source", canPlay: true, launchNote: null, hasArt: false, profile: defaultProfile() },
+  { id: "apex", name: "Apex Legends", launcher: "steam", exe: "r5apex.exe", installPath: "C:\\Program Files (x86)\\Steam\\steamapps\\common\\Apex Legends", sizeGB: 71.0, lastPlayed: null, tint: "255 90 60", antiCheat: "Easy Anti-Cheat", engine: "source", canPlay: true, launchNote: null, hasArt: false, profile: defaultProfile() },
+  { id: "lol", name: "League of Legends", launcher: "riot", exe: "League of Legends.exe", installPath: "C:\\Riot Games\\League of Legends", sizeGB: 21.4, lastPlayed: now - 7 * DAY, tint: "45 226 255", antiCheat: "Riot Vanguard", engine: "other", canPlay: true, launchNote: null, hasArt: false, profile: defaultProfile({ cpuPriority: "above" }) },
+  { id: "gtav", name: "Grand Theft Auto V", launcher: "steam", exe: "GTA5.exe", installPath: "C:\\Program Files (x86)\\Steam\\steamapps\\common\\Grand Theft Auto V", sizeGB: 105.3, lastPlayed: now - 12 * DAY, tint: "90 200 120", antiCheat: "BattlEye", engine: "other", canPlay: true, launchNote: null, hasArt: false, profile: defaultProfile() },
+  { id: "minecraft", name: "Minecraft", launcher: "xbox", exe: "javaw.exe", installPath: "C:\\XboxGames\\Minecraft Launcher", sizeGB: 1.2, lastPlayed: now - 3 * DAY, tint: "110 200 90", antiCheat: null, engine: "other", canPlay: true, launchNote: null, hasArt: false, profile: defaultProfile({ networkProfile: "none" }) },
+  { id: "fc26", name: "EA SPORTS FC 26", launcher: "ea", exe: "FC26.exe", installPath: "D:\\EA Games\\EA SPORTS FC 26", sizeGB: 52.0, lastPlayed: null, tint: "60 200 140", antiCheat: "EA Javelin Anti-Cheat", engine: "other", canPlay: false, launchNote: "Start it from the EA app: it has no documented launch command.", hasArt: false, profile: defaultProfile() },
+  { id: "roblox", name: "Roblox", launcher: "manual", exe: "RobloxPlayerBeta.exe", installPath: "C:\\Users\\Player\\AppData\\Local\\Roblox", sizeGB: 0.9, lastPlayed: now - 5 * DAY, tint: "235 235 245", antiCheat: "Hyperion", engine: "other", canPlay: true, launchNote: null, hasArt: false, profile: defaultProfile({ cpuPriority: "above" }) },
 ];
 
 /** Mock-only process record; converted to the protocol ProcessGroup by MockBackend. */
@@ -152,28 +155,11 @@ export const MOCK_GAME_PROCESS = (g: Game): Proc =>
     priority: "high",
   });
 
-export const MOCK_TWEAKS: Omit<Tweak, "enabled" | "notRecommendedIf">[] = [
-  { id: "ue-config", group: "game", icon: "FileCog", title: "Unreal Engine config tuner", description: "Applies performance-neutral settings to UE4/UE5 games you have launched at least once. Shows a diff and backs up first.", risk: "moderate", evidence: "experimental", beta: true, requiresReboot: false, appliesTo: ["win10", "win11"], inHighPerformance: false, supported: true },
-  { id: "gpu-pref", group: "game", icon: "Cpu", title: "High-performance GPU for games", description: "Sets the Windows per-app graphics preference so detected games use the discrete GPU.", risk: "safe", evidence: "documented", beta: true, requiresReboot: false, appliesTo: ["win10", "win11"], inHighPerformance: true, supported: true },
-  { id: "hags", group: "input", icon: "MousePointerClick", title: "Hardware-accelerated GPU scheduling", description: "Lets the GPU manage its own memory queue. Can lower latency slightly with recent drivers.", risk: "moderate", evidence: "community", beta: false, requiresReboot: true, appliesTo: ["win10", "win11"], inHighPerformance: false, supported: true },
-  { id: "key-repeat", group: "input", icon: "Keyboard", title: "Faster key repeat", description: "Shortest repeat delay and fastest repeat rate for held keys. Changes how typing feels, not FPS.", risk: "safe", evidence: "documented", beta: false, requiresReboot: false, appliesTo: ["win10", "win11"], inHighPerformance: false, supported: true },
-  { id: "perf-counters", group: "system", icon: "Gauge", title: "Turn off third-party performance counters", description: "Disables extensible counter providers from other apps. Windows and OTX.GNG counters stay on. Gains are rarely measurable.", risk: "advanced", evidence: "experimental", beta: false, requiresReboot: false, appliesTo: ["win10", "win11"], inHighPerformance: false, supported: true, conflictNote: "Built-in CPU, memory, disk and GPU counters are excluded so Task Manager and the Usage Monitor keep working. If GPU counters ever stop responding, the GPU columns turn off and say why." },
-  { id: "fg-boost", group: "system", icon: "Rocket", title: "Foreground priority boost", description: "Gives the app in focus (your game) longer CPU time slices than background apps.", risk: "safe", evidence: "community", beta: false, requiresReboot: false, appliesTo: ["win10", "win11"], inHighPerformance: true, supported: true },
-  { id: "bg-priority", group: "system", icon: "ArrowDownWideNarrow", title: "Lower priority for background apps", description: "During game sessions, background apps run at Below Normal priority in efficiency mode. Undone when the game closes.", risk: "safe", evidence: "documented", beta: false, requiresReboot: false, appliesTo: ["win10", "win11"], inHighPerformance: true, supported: true },
-  { id: "nic-power", group: "network", icon: "Wifi", title: "Network adapter power saving off", description: "Stops Windows from putting the network adapter to sleep, which can cause brief lag spikes.", risk: "safe", evidence: "documented", beta: false, requiresReboot: false, appliesTo: ["win10", "win11"], inHighPerformance: true, supported: true },
-  { id: "game-dvr", group: "game", icon: "Video", title: "Background game capture off", description: "Turns off Game Bar background recording, which encodes video while you play.", risk: "safe", evidence: "documented", beta: false, requiresReboot: false, appliesTo: ["win10", "win11"], inHighPerformance: true, supported: true },
-  { id: "core-unpark", group: "power", icon: "Layers", title: "Keep all CPU cores awake", description: "Stops the power plan from parking cores, so they respond instantly. Uses more power.", risk: "moderate", evidence: "community", beta: false, requiresReboot: false, appliesTo: ["win10", "win11"], inHighPerformance: true, supported: true },
-  { id: "ntfs-lastaccess", group: "system", icon: "HardDrive", title: "Skip file last-access updates", description: "Stops NTFS writing a timestamp every time a file is read. Many systems already have this off.", risk: "safe", evidence: "documented", beta: false, requiresReboot: true, appliesTo: ["win10", "win11"], inHighPerformance: true, supported: true },
-  { id: "sysmain", group: "system", icon: "MemoryStick", title: "SysMain (prefetch service) off", description: "Stops Windows preloading apps into memory. Can reduce background disk use on fast SSDs.", risk: "moderate", evidence: "community", beta: false, requiresReboot: false, appliesTo: ["win10", "win11"], inHighPerformance: false, supported: true },
-  { id: "search-index", group: "system", icon: "Search", title: "Search indexing off", description: "Stops background file indexing. Start menu and file search become slower.", risk: "moderate", evidence: "documented", beta: false, requiresReboot: false, appliesTo: ["win10", "win11"], inHighPerformance: false, supported: true },
-  { id: "ultimate-plan", group: "power", icon: "Zap", title: "Ultimate Performance power plan", description: "Adds and activates the Ultimate Performance plan, or High performance where it is unavailable.", risk: "moderate", evidence: "documented", beta: false, requiresReboot: false, appliesTo: ["win10", "win11"], inHighPerformance: true, supported: true },
-  { id: "game-mode", group: "game", icon: "Gamepad2", title: "Windows Game Mode", description: "Windows' own game prioritisation. On by default in Windows; keep it on unless a specific game misbehaves.", risk: "safe", evidence: "documented", beta: false, requiresReboot: false, appliesTo: ["win10", "win11"], inHighPerformance: true, supported: true },
-  { id: "mouse-accel", group: "input", icon: "Mouse", title: "Mouse acceleration off", description: "Turns off Enhance pointer precision, so the same hand movement always moves the cursor the same distance.", risk: "safe", evidence: "documented", beta: false, requiresReboot: false, appliesTo: ["win10", "win11"], inHighPerformance: true, supported: true },
-  { id: "net-throttle", group: "network", icon: "Gauge", title: "Network throttling index off", description: "Stops Windows limiting non-multimedia network processing while media plays.", risk: "moderate", evidence: "community", beta: false, requiresReboot: true, appliesTo: ["win10", "win11"], inHighPerformance: false, supported: true },
-  { id: "nagle", group: "network", icon: "Network", title: "Faster TCP acknowledgements", description: "Turns off Nagle batching and delayed ACKs on the active adapter. Only helps TCP games; most shooters use UDP.", risk: "moderate", evidence: "experimental", beta: false, requiresReboot: true, appliesTo: ["win10", "win11"], inHighPerformance: false, supported: true },
-  { id: "mmcss-games", group: "game", icon: "SlidersHorizontal", title: "Multimedia scheduler Games profile", description: "Raises the Games profile in the multimedia scheduler. Only affects games that register with it, and few do.", risk: "moderate", evidence: "experimental", beta: false, requiresReboot: false, appliesTo: ["win10", "win11"], inHighPerformance: false, supported: true },
-  { id: "timer-res", group: "system", icon: "Timer", title: "Timer resolution", description: "Requests a finer system timer. Windows 10 2004+ and Windows 11 changed how this works.", risk: "advanced", evidence: "experimental", beta: false, requiresReboot: false, appliesTo: ["win10", "win11"], inHighPerformance: false, supported: false, unsupportedReason: "Hidden until a Benchmark Lab run on this PC shows a measurable gain. On Windows 11 the request has no effect on other apps unless an extra system setting is changed." },
-];
+/** PC Boost entries come from the Tweak Cards (crates/otx-tweaks/data/cards.json). */
+/** The tweak list from the Tweak Cards, loaded on first use (cards.json stays out of the entry bundle). */
+export async function mockTweaks(): Promise<Omit<Tweak, "enabled" | "notRecommendedIf">[]> {
+  return (await import("./cards")).tweaksFromCards();
+}
 
 /** Rules are evaluated against MOCK_SYSTEM by the mock. */
 export const MOCK_NOT_RECOMMENDED: Record<string, { label: string; when: (s: SystemInfo) => boolean }[]> = {
@@ -273,8 +259,9 @@ export const MOCK_TUNE: TuneFinding[] = [
 ];
 
 export const MOCK_COMMUNITY: CommunityEntry[] = [
-  { id: "dns-list-main", kind: "dns", name: "OTX community DNS list", address: "github.com/otx-gng/community-data (dns.json)", region: "Global", pingMs: null, favorite: true, signatureOk: true, source: "Signed JSON (example)" },
-  { id: "relay-fra", kind: "relay", name: "Example relay: Frankfurt", address: "relay-fra.example.org:51820", region: "EU West", pingMs: null, favorite: false, signatureOk: true, source: "Community list (example)" },
-  { id: "relay-sgp", kind: "relay", name: "Example relay: Singapore", address: "relay-sgp.example.org:51820", region: "Asia", pingMs: null, favorite: false, signatureOk: true, source: "Community list (example)" },
-  { id: "relay-bad", kind: "relay", name: "Unverified relay list", address: "raw.example.net/relays.json", region: "Unknown", pingMs: null, favorite: false, signatureOk: false, source: "Signature check failed: rejected" },
+  { id: "dns-cloudflare", kind: "dns", name: "Cloudflare 1.1.1.1", address: "1.1.1.1, 1.0.0.1", region: "Cloudflare, Inc.", pingMs: null, favorite: true, signatureOk: true, source: "Bundled list v1", origin: "bundled", testable: false },
+  { id: "dns-google", kind: "dns", name: "Google Public DNS", address: "8.8.8.8, 8.8.4.4", region: "Google LLC", pingMs: null, favorite: false, signatureOk: true, source: "Bundled list v1", origin: "bundled", testable: false },
+  { id: "dns-quad9", kind: "dns", name: "Quad9", address: "9.9.9.9, 149.112.112.112", region: "Quad9 Foundation", pingMs: null, favorite: false, signatureOk: true, source: "Bundled list v1", origin: "bundled", testable: false },
+  { id: "relay-fra", kind: "relay", name: "Example relay: Frankfurt", address: "relay-fra.example.org:51888", region: "EU West", pingMs: null, favorite: false, signatureOk: true, source: "Your relay (example)", origin: "yours", testable: true },
+  { id: "relay-sgp", kind: "relay", name: "Example relay: Singapore", address: "relay-sgp.example.org:51888", region: "Asia", pingMs: null, favorite: false, signatureOk: true, source: "Your relay (example)", origin: "yours", testable: true },
 ];

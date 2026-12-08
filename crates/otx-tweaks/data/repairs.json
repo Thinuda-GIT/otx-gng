@@ -1,0 +1,22 @@
+[
+  {
+    "id": "repair-trim", "scope": "machine", "title": "Re-enable SSD TRIM",
+    "ops": [{ "kind": "reg", "root": "hklm", "key": "SYSTEM\\CurrentControlSet\\Control\\FileSystem", "name": "DisableDeleteNotification", "value": { "type": "dword", "data": 0 } }]
+  },
+  {
+    "id": "repair-pagefile", "scope": "machine", "title": "System-managed page file", "requiresReboot": true,
+    "ops": [{ "kind": "reg", "root": "hklm", "key": "SYSTEM\\CurrentControlSet\\Control\\Session Manager\\Memory Management", "name": "PagingFiles", "value": { "type": "multiSz", "data": ["?:\\pagefile.sys"] } }]
+  },
+  {
+    "id": "repair-wuauserv", "scope": "machine", "title": "Windows Update service back to its default start type",
+    "ops": [{ "kind": "service", "name": "wuauserv", "start": "manual" }]
+  },
+  {
+    "id": "repair-power-saver", "scope": "machine", "title": "Leave the Power saver plan",
+    "ops": [{ "kind": "scheme", "guid": "381b4222-f694-41f0-9685-ff5bb260df2e" }]
+  },
+  {
+    "id": "repair-game-mode", "scope": "user", "title": "Turn on Game Mode",
+    "ops": [{ "kind": "reg", "root": "hkcu", "key": "Software\\Microsoft\\GameBar", "name": "AutoGameModeEnabled", "value": { "type": "dword", "data": 1 } }]
+  }
+]

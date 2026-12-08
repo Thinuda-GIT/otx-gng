@@ -1,0 +1,16 @@
+{
+  "ipGeolocationByDbIp": "IP Geolocation by DB-IP",
+  "networkNames": "Network names",
+  "countryAndNetworkAsnNames": "Country and network (ASN) names for addresses in Connections and Route Lab, looked up on this PC from DB-IP's free databases.",
+  "installed": "Installed",
+  "notDownloaded": "Not downloaded",
+  "aNewerMonthIsProbably": "A newer month is probably out",
+  "usesMbOnDiskAddresses": "Uses {{v}} MB on disk. Addresses are looked up on this PC; nothing is sent anywhere.",
+  "downloadsTwoFilesFromDownload": "Downloads two files from download.db-ip.com ({{mb}} in total) only when you press the button. After that, addresses are looked up on this PC; nothing is sent anywhere. Without them, Connections and Route Lab show addresses only.",
+  "dbIpUpdatesTheData": "DB-IP updates the data monthly. OTX.GNG never updates it by itself: when it's over a month old, press Update here.",
+  "update": "Update ({{mb}})",
+  "download": "Download ({{mb}})",
+  "remove": "Remove",
+  "licensedUnder": ". Licensed under ",
+  "ccBy40": "CC BY 4.0"
+}

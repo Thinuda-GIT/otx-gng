@@ -24,6 +24,16 @@ pub struct CoreState {
     sysinfo_cache: Mutex<Option<(Instant, SystemInfo)>>,
     /// The running Game Mode session, if any.
     pub session: Mutex<Option<crate::session::Active>>,
+    /// The system layer: real Windows, or a fake in tests.
+    pub platform: std::sync::Arc<dyn crate::platform::Platform>,
+    /// The user's "keep untouched" list (lower-case exe names, 3.3).
+    pub keep: Mutex<Vec<String>>,
+    /// Focus mode rules as last applied (re-applied when a game starts or ends).
+    pub shaper_rules: Mutex<Vec<otx_protocol::ShaperRuleSpec>>,
+    /// The game the app last reported with the Focus rules (held back like the session's game).
+    pub focus_game: Mutex<Option<String>>,
+    /// One shaper change at a time (apply, re-apply, restore).
+    pub shaper_lock: Mutex<()>,
 }
 
 const SYSINFO_TTL: Duration = Duration::from_secs(30);
@@ -41,6 +51,8 @@ impl CoreState {
         recovered_changes: u32,
         journal: Journal,
     ) -> Self {
+        let keep = Mutex::new(crate::keep::load(&data_dir));
+        let shaper_rules = Mutex::new(crate::shaper::load_rules(&data_dir));
         Self {
             mode,
             dev,
@@ -54,6 +66,26 @@ impl CoreState {
             journal: Mutex::new(journal),
             sysinfo_cache: Mutex::new(None),
             session: Mutex::new(None),
+            platform: std::sync::Arc::new(crate::platform::Windows),
+            keep,
+            shaper_rules,
+            focus_game: Mutex::new(None),
+            shaper_lock: Mutex::new(()),
+        }
+    }
+
+    /// Tests: run against a fake system layer.
+    #[cfg(test)]
+    pub fn with_platform(mut self, p: std::sync::Arc<dyn crate::platform::Platform>) -> Self {
+        self.platform = p;
+        self
+    }
+
+    /// Undo operations run on this state's platform, honouring dry run.
+    pub fn reverter(&self) -> crate::platform::PlatformReverter<'_> {
+        crate::platform::PlatformReverter {
+            platform: self.platform.as_ref(),
+            dry_run: self.dry_run,
         }
     }
 

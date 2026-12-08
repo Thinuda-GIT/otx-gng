@@ -16,12 +16,18 @@ crate-type = ["rlib"]
 tauri-build = { version = "2", features = [] }
 
 [dependencies]
-otx-games = { version = "0.2.0", path = "../../../crates/otx-games" }
-otx-monitor = { version = "0.2.0", path = "../../../crates/otx-monitor" }
-otx-net = { version = "0.2.0", path = "../../../crates/otx-net" }
-otx-protocol = { version = "0.2.0", path = "../../../crates/otx-protocol" }
-otx-sysinfo = { version = "0.2.0", path = "../../../crates/otx-sysinfo" }
-otx-tweaks = { version = "0.2.0", path = "../../../crates/otx-tweaks" }
+otx-checkup = { version = "0.3.0", path = "../../../crates/otx-checkup" }
+otx-startup = { version = "0.3.0", path = "../../../crates/otx-startup" }
+otx-games = { version = "0.3.0", path = "../../../crates/otx-games" }
+otx-hud = { version = "0.3.0", path = "../../../crates/otx-hud" }
+otx-monitor = { version = "0.3.0", path = "../../../crates/otx-monitor" }
+otx-net = { version = "0.3.0", path = "../../../crates/otx-net" }
+otx-relay = { version = "0.3.0", path = "../../../crates/otx-relay" }
+otx-lists = { version = "0.3.0", path = "../../../crates/otx-lists" }
+otx-protocol = { version = "0.3.0", path = "../../../crates/otx-protocol" }
+otx-sessions = { version = "0.3.0", path = "../../../crates/otx-sessions" }
+otx-sysinfo = { version = "0.3.0", path = "../../../crates/otx-sysinfo" }
+otx-tweaks = { version = "0.3.0", path = "../../../crates/otx-tweaks" }
 serde = { version = "1.0.229", features = ["derive"] }
 serde_json = "1.0.154"
 tauri = { version = "2", features = ["tray-icon"] }
@@ -30,7 +36,21 @@ tauri-plugin-global-shortcut = "2"
 tauri-plugin-single-instance = "2"
 tokio = { version = "1.53.3", features = ["net", "io-util", "sync", "time"] }
 tracing = "0.1.44"
+# Same versions Tauri (wry) uses, for the WebView2 memory target (Step 2).
+webview2-com = "0.39.1"
+windows-core-wv2 = { package = "windows-core", version = "0.62.2" }
+tauri-plugin-updater = "2"
 
 [dependencies.windows]
 version = "0.61.3"
-features = ["Win32_Foundation", "Win32_System_Pipes", "Win32_System_Threading"]
+features = [
+  "Win32_Foundation",
+  "Win32_Graphics_Gdi",
+  "Win32_NetworkManagement_WiFi",
+  "Win32_System_Pipes",
+  "Win32_System_Threading",
+  "Win32_UI_Shell",
+  "Win32_UI_WindowsAndMessaging",
+  "Data_Xml_Dom",
+  "UI_Notifications",
+]

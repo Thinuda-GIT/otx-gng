@@ -2,7 +2,10 @@
 
 pub mod conn;
 pub mod dns;
+pub mod geo;
+pub mod http;
 pub mod probe;
+pub mod wlan;
 
 use std::net::IpAddr;
 use windows::Win32::Foundation::{ERROR_BUFFER_OVERFLOW, ERROR_SUCCESS};
@@ -16,7 +19,15 @@ pub fn current_dns_servers() -> Vec<IpAddr> {
     let mut buf: Vec<u8>;
     for _ in 0..4 {
         buf = vec![0u8; size as usize];
-        let r = unsafe { GetAdaptersAddresses(AF_UNSPEC.0 as u32, GAA_FLAG_INCLUDE_GATEWAYS, None, Some(buf.as_mut_ptr() as *mut IP_ADAPTER_ADDRESSES_LH), &mut size) };
+        let r = unsafe {
+            GetAdaptersAddresses(
+                AF_UNSPEC.0 as u32,
+                GAA_FLAG_INCLUDE_GATEWAYS,
+                None,
+                Some(buf.as_mut_ptr() as *mut IP_ADAPTER_ADDRESSES_LH),
+                &mut size,
+            )
+        };
         if r == ERROR_BUFFER_OVERFLOW.0 {
             continue;
         }
@@ -88,7 +99,13 @@ pub fn adapters() -> Vec<AdapterRow> {
     for _ in 0..4 {
         let mut buf = vec![0u8; size as usize];
         let r = unsafe {
-            GetAdaptersAddresses(AF_UNSPEC.0 as u32, GAA_FLAG_INCLUDE_GATEWAYS | GAA_FLAG_INCLUDE_ALL_INTERFACES, None, Some(buf.as_mut_ptr() as *mut IP_ADAPTER_ADDRESSES_LH), &mut size)
+            GetAdaptersAddresses(
+                AF_UNSPEC.0 as u32,
+                GAA_FLAG_INCLUDE_GATEWAYS | GAA_FLAG_INCLUDE_ALL_INTERFACES,
+                None,
+                Some(buf.as_mut_ptr() as *mut IP_ADAPTER_ADDRESSES_LH),
+                &mut size,
+            )
         };
         if r == ERROR_BUFFER_OVERFLOW.0 {
             continue;
@@ -112,7 +129,14 @@ pub fn adapters() -> Vec<AdapterRow> {
             let description = unsafe { a.Description.to_string() }.unwrap_or_default();
             let n = name.to_ascii_lowercase();
             let d = description.to_ascii_lowercase();
-            let kind = if ["warp", "openvpn", "tap-windows", "wireguard", "wintun", "vpn"].iter().any(|v| n.contains(v) || d.contains(v)) { "vpn" } else { kind };
+            let kind = if ["warp", "openvpn", "tap-windows", "wireguard", "wintun", "vpn"]
+                .iter()
+                .any(|v| n.contains(v) || d.contains(v))
+            {
+                "vpn"
+            } else {
+                kind
+            };
             // Windows' filter layers, Wi-Fi Direct virtual adapters and debug NICs are not connections.
             let skip = a.IfType == 24
                 || a.IfType == 131
@@ -175,7 +199,10 @@ mod tests {
     fn lists_adapters() {
         let a = super::adapters();
         for r in &a {
-            println!("{:<24} {:<9} up={} gw={} metric={} ip={:?}", r.name, r.kind, r.up, r.has_gateway, r.metric, r.ipv4);
+            println!(
+                "{:<24} {:<9} up={} gw={} metric={} ip={:?}",
+                r.name, r.kind, r.up, r.has_gateway, r.metric, r.ipv4
+            );
         }
         assert!(a.iter().all(|r| !r.luid.is_empty()));
     }

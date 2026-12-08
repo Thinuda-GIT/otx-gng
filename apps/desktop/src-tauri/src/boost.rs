@@ -24,7 +24,10 @@ struct Ledger {
 }
 
 fn load() -> Ledger {
-    ledger_path().and_then(|p| std::fs::read(p).ok()).and_then(|b| serde_json::from_slice(&b).ok()).unwrap_or_default()
+    ledger_path()
+        .and_then(|p| std::fs::read(p).ok())
+        .and_then(|b| serde_json::from_slice(&b).ok())
+        .unwrap_or_default()
 }
 
 fn save(l: &Ledger) -> Result<(), String> {
@@ -35,7 +38,10 @@ fn save(l: &Ledger) -> Result<(), String> {
 }
 
 fn now() -> u64 {
-    std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0)
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_secs())
+        .unwrap_or(0)
 }
 
 fn map_state(s: State) -> TweakState {
@@ -63,7 +69,12 @@ pub async fn tweaks_status(state: tauri::State<'_, AppState>) -> Result<Vec<Twea
             .filter(|m| m.scope == Scope::User)
             .map(|m| {
                 let st = otx_tweaks::check(&m, &sys);
-                TweakStatus { by_otx: ledger.applied.contains_key(&m.id), id: m.id, state: map_state(st.state), reason: st.reason }
+                TweakStatus {
+                    by_otx: ledger.applied.contains_key(&m.id),
+                    id: m.id,
+                    state: map_state(st.state),
+                    reason: st.reason,
+                }
             })
             .collect::<Vec<_>>()
     })
@@ -72,12 +83,17 @@ pub async fn tweaks_status(state: tauri::State<'_, AppState>) -> Result<Vec<Twea
     let mut out = user;
     match machine {
         Some(m) => out.extend(m),
-        None => out.extend(otx_tweaks::manifests().into_iter().filter(|m| m.scope == Scope::Machine).map(|m| TweakStatus {
-            id: m.id,
-            state: TweakState::Unsupported,
-            reason: Some(m.unsupported.unwrap_or_else(|| CORE_DOWN.into())),
-            by_otx: false,
-        })),
+        None => out.extend(
+            otx_tweaks::manifests()
+                .into_iter()
+                .filter(|m| m.scope == Scope::Machine)
+                .map(|m| TweakStatus {
+                    id: m.id,
+                    state: TweakState::Unsupported,
+                    reason: Some(m.unsupported.unwrap_or_else(|| CORE_DOWN.into())),
+                    by_otx: false,
+                }),
+        ),
     }
     Ok(out)
 }
@@ -103,7 +119,11 @@ pub async fn tweak_set(state: tauri::State<'_, AppState>, id: String, on: bool, 
                 ledger.applied.entry(m.id.clone()).or_insert((now(), a.prev));
                 save(&ledger)?;
             }
-            Ok(ActionResult { dry_run, changes: a.changes, change_id: Some(format!("user:{}", m.id)) })
+            Ok(ActionResult {
+                dry_run,
+                changes: a.changes,
+                change_id: Some(format!("user:{}", m.id)),
+            })
         } else {
             let Some((_, prev)) = ledger.applied.get(&m.id).cloned() else {
                 return Err("OTX.GNG did not make this change, so there is no snapshot to restore.".to_string());
@@ -113,7 +133,11 @@ pub async fn tweak_set(state: tauri::State<'_, AppState>, id: String, on: bool, 
                 ledger.applied.remove(&m.id);
                 save(&ledger)?;
             }
-            Ok(ActionResult { dry_run, changes: vec![format!("Reverted: {}", m.title)], change_id: None })
+            Ok(ActionResult {
+                dry_run,
+                changes: vec![format!("Reverted: {}", m.title)],
+                change_id: None,
+            })
         }
     })
     .await
@@ -128,13 +152,25 @@ pub fn user_changes() -> Vec<ChangeEntry> {
     l.applied
         .into_iter()
         .map(|(id, (t, _))| ChangeEntry {
-            title: otx_tweaks::find(&id).map(|m| m.title).or_else(|| titles.get(&id).cloned()).unwrap_or_else(|| id.clone()),
+            title: otx_tweaks::find(&id)
+                .map(|m| m.title)
+                .or_else(|| titles.get(&id).cloned())
+                .unwrap_or_else(|| id.clone()),
             id: format!("user:{id}"),
             created_unix: t,
-            detail: "Your Windows account setting".into(),
+            detail: if kept_by_default(&id) {
+                "Your choice: kept until you undo it".into()
+            } else {
+                "Your Windows account setting".into()
+            },
             temporary: false,
         })
         .collect()
+}
+
+/// Repairs (PC Checkup) and startup choices are kept unless undone one by one.
+fn kept_by_default(id: &str) -> bool {
+    id.starts_with("repair-") || id.starts_with("startup:")
 }
 
 /// Reverts per-user tweaks (one by id, or all when id is None).
@@ -143,7 +179,17 @@ pub async fn user_revert(id: Option<String>) -> Result<u32, String> {
     tokio::task::spawn_blocking(move || {
         let sys = WinSys { scope: Scope::User };
         let mut ledger = load();
-        let ids: Vec<String> = ledger.applied.keys().filter(|k| id.as_ref().is_none_or(|i| *i == **k)).cloned().collect();
+        let ids: Vec<String> = ledger
+            .applied
+            .keys()
+            // "Revert everything" (no id) keeps repairs and startup choices (change classes,
+            // Step 1.4); they are undone one by one.
+            .filter(|k| match &id {
+                Some(i) => *i == **k,
+                None => !kept_by_default(k),
+            })
+            .cloned()
+            .collect();
         let mut n = 0;
         for k in ids {
             if let Some((_, prev)) = ledger.applied.get(&k).cloned() {
@@ -161,8 +207,23 @@ pub async fn user_revert(id: Option<String>) -> Result<u32, String> {
 }
 
 #[tauri::command]
-pub async fn ram_clean(state: tauri::State<'_, AppState>, methods: Vec<RamMethod>, allow: Vec<String>, skip: Vec<String>, dry_run: bool) -> Result<RamCleanReport, String> {
-    match state.core.call(Request::CleanMemory { methods, allow, skip, dry_run }).await {
+pub async fn ram_clean(
+    state: tauri::State<'_, AppState>,
+    methods: Vec<RamMethod>,
+    allow: Vec<String>,
+    skip: Vec<String>,
+    dry_run: bool,
+) -> Result<RamCleanReport, String> {
+    match state
+        .core
+        .call(Request::CleanMemory {
+            methods,
+            allow,
+            skip,
+            dry_run,
+        })
+        .await
+    {
         Ok(Response::RamClean(r)) => Ok(r),
         Ok(_) => Err("unexpected reply from the Core".into()),
         Err(e) if e.link != otx_protocol::CoreLink::Connected => Err(CORE_DOWN.into()),
@@ -191,7 +252,13 @@ pub async fn dns_benchmark(servers: Vec<(String, String)>, samples: u32) -> Resu
         .map(|(id, ip)| {
             tokio::task::spawn_blocking(move || {
                 let b = otx_net::dns::benchmark(ip, samples, std::time::Duration::from_millis(1500));
-                DnsBenchResult { server_id: id, median_ms: b.median(), jitter_ms: b.jitter(), failures: b.failures, samples }
+                DnsBenchResult {
+                    server_id: id,
+                    median_ms: b.median(),
+                    jitter_ms: b.jitter(),
+                    failures: b.failures,
+                    samples,
+                }
             })
         })
         .collect();
@@ -204,7 +271,9 @@ pub async fn dns_benchmark(servers: Vec<(String, String)>, samples: u32) -> Resu
 
 #[tauri::command]
 pub async fn dns_current() -> Result<Vec<String>, String> {
-    tokio::task::spawn_blocking(|| otx_net::current_dns_servers().into_iter().map(|i| i.to_string()).collect()).await.map_err(|e| e.to_string())
+    tokio::task::spawn_blocking(|| otx_net::current_dns_servers().into_iter().map(|i| i.to_string()).collect())
+        .await
+        .map_err(|e| e.to_string())
 }
 
 #[tauri::command]
@@ -230,7 +299,15 @@ pub fn set_user_ops(ledger_id: &str, title: &str, ops: Vec<otx_tweaks::model::Op
     }
     ledger.titles.remove(ledger_id);
     if !ops.is_empty() {
-        let m = otx_tweaks::Manifest { id: ledger_id.into(), scope: Scope::User, title: title.into(), requires_reboot: false, in_high_performance: false, unsupported: None, ops };
+        let m = otx_tweaks::Manifest {
+            id: ledger_id.into(),
+            scope: Scope::User,
+            title: title.into(),
+            requires_reboot: false,
+            in_high_performance: false,
+            unsupported: None,
+            ops,
+        };
         let a = otx_tweaks::apply(&m, &sys, false)?;
         changes.extend(a.changes);
         ledger.applied.insert(ledger_id.into(), (now(), a.prev));

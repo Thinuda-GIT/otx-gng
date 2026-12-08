@@ -1,0 +1,55 @@
+{
+  "$schema": "./schemas/updaters.schema.json",
+  "version": 1,
+  "note": "Background updaters. Step 11 uses this list to show and optionally pause their downloads while you play; they are never deleted or disabled.",
+  "updaters": [
+    {
+      "exe": "googleupdate.exe",
+      "name": "Google Update",
+      "publisher": "Google LLC",
+      "verified": false
+    },
+    {
+      "exe": "microsoftedgeupdate.exe",
+      "name": "Microsoft Edge Update",
+      "publisher": "Microsoft Corporation",
+      "verified": false
+    },
+    {
+      "exe": "onedrivestandaloneupdater.exe",
+      "name": "OneDrive updater",
+      "publisher": "Microsoft Corporation",
+      "verified": false
+    },
+    {
+      "exe": "adobearm.exe",
+      "name": "Adobe updater",
+      "publisher": "Adobe Inc.",
+      "verified": false
+    },
+    {
+      "exe": "jusched.exe",
+      "name": "Java Update Scheduler",
+      "publisher": "Oracle America, Inc.",
+      "verified": false
+    },
+    {
+      "exe": "lghub_updater.exe",
+      "name": "Logitech G HUB updater",
+      "publisher": "Logitech",
+      "verified": false
+    },
+    {
+      "exe": "update.exe",
+      "name": "Squirrel updater (Discord, Teams classic and others)",
+      "publisher": "Various",
+      "verified": false
+    },
+    {
+      "exe": "steamerrorreporter.exe",
+      "name": "Steam error reporter",
+      "publisher": "Valve Corp.",
+      "verified": false
+    }
+  ]
+}

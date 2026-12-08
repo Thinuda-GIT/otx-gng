@@ -1,0 +1,1488 @@
+[
+  {
+    "id": "ue-config",
+    "name": "Unreal Engine config tuner",
+    "description": "Would edit a game's Engine.ini. Held back: OTX.GNG never modifies game files.",
+    "category": "game",
+    "icon": "FileCog",
+    "problem": "Unreal Engine games ship conservative streaming settings.",
+    "mechanism": {
+      "summary": "Would edit the game's Engine.ini in the user profile.",
+      "changes": [
+        "%LOCALAPPDATA%\\<Game>\\Saved\\Config\\Windows\\Engine.ini"
+      ],
+      "docsUrl": "https://dev.epicgames.com/documentation/en-us/unreal-engine/configuration-files-in-unreal-engine"
+    },
+    "helpsWhen": [
+      "Unreal Engine games with streaming stutter"
+    ],
+    "doesNotHelpWhen": [
+      "Games whose rules forbid config edits; most anti-cheat games"
+    ],
+    "risk": "advanced",
+    "sideEffects": [
+      "Can break a game or violate its rules"
+    ],
+    "evidence": "experimental",
+    "sources": [
+      "https://dev.epicgames.com/documentation/en-us/unreal-engine/configuration-files-in-unreal-engine"
+    ],
+    "successMetric": {
+      "kind": "fps",
+      "measure": "1% low FPS",
+      "testPlan": "Benchmark Lab A/B: 5 runs off vs 5 runs on, same scene; compare 1% low FPS and frame-time variance (Mann-Whitney U)."
+    },
+    "scope": "persistent",
+    "restart": "none",
+    "preconditions": [
+      "Windows 10 22H2 or Windows 11"
+    ],
+    "appliesTo": [
+      "win10",
+      "win11"
+    ],
+    "appliedFrom": "gameProfile",
+    "status": "heldBack",
+    "statusReason": "Held back: OTX.GNG never modifies game files or game config files (safety rule 3.1.2).",
+    "inHighPerformance": false
+  },
+  {
+    "id": "gpu-pref",
+    "name": "High-performance GPU for games",
+    "description": "Runs a game on the discrete GPU on laptops with two GPUs.",
+    "category": "game",
+    "icon": "Cpu",
+    "problem": "A game runs on the integrated GPU.",
+    "mechanism": {
+      "summary": "Sets the per-app GPU preference Windows uses for that game.",
+      "changes": [
+        "HKCU\\Software\\Microsoft\\DirectX\\UserGpuPreferences\\<game exe> = GpuPreference=2;"
+      ],
+      "docsUrl": "https://learn.microsoft.com/en-us/windows/win32/api/dxgi1_6/ne-dxgi1_6-dxgi_gpu_preference"
+    },
+    "helpsWhen": [
+      "Laptops with an integrated and a discrete GPU"
+    ],
+    "doesNotHelpWhen": [
+      "PCs with one GPU"
+    ],
+    "risk": "safe",
+    "sideEffects": [
+      "More power use on laptops"
+    ],
+    "evidence": "documented",
+    "sources": [
+      "https://learn.microsoft.com/en-us/windows/win32/api/dxgi1_6/ne-dxgi1_6-dxgi_gpu_preference"
+    ],
+    "successMetric": {
+      "kind": "fps",
+      "measure": "Average FPS",
+      "testPlan": "Benchmark Lab A/B: 5 runs off vs 5 runs on, same scene; compare 1% low FPS and frame-time variance (Mann-Whitney U)."
+    },
+    "scope": "persistent",
+    "restart": "none",
+    "preconditions": [
+      "Windows 10 22H2 or Windows 11"
+    ],
+    "appliesTo": [
+      "win10",
+      "win11"
+    ],
+    "appliedFrom": "gameProfile",
+    "status": "works",
+    "statusReason": "Applied per game: set it in each game's profile in the Library.",
+    "inHighPerformance": true
+  },
+  {
+    "id": "hags",
+    "name": "Hardware-accelerated GPU scheduling",
+    "description": "Lets the GPU manage its own memory queue. Can lower latency slightly with recent drivers.",
+    "category": "input",
+    "icon": "MousePointerClick",
+    "problem": "Input feels slightly delayed in GPU-heavy games.",
+    "mechanism": {
+      "summary": "Moves GPU work scheduling from the CPU-side driver queue to a scheduler on the GPU.",
+      "changes": [
+        "HKLM\\SYSTEM\\CurrentControlSet\\Control\\GraphicsDrivers\\HwSchMode = 2 (DWORD)"
+      ],
+      "docsUrl": "https://devblogs.microsoft.com/directx/hardware-accelerated-gpu-scheduling/"
+    },
+    "helpsWhen": [
+      "GPU and driver support it (WDDM 2.7+, NVIDIA 10-series / AMD RX 5000 or newer)",
+      "GPU-limited games"
+    ],
+    "doesNotHelpWhen": [
+      "The GPU or driver does not support it (Windows ignores the value)",
+      "CPU-limited games"
+    ],
+    "risk": "moderate",
+    "sideEffects": [
+      "Some older games or capture tools have shown stutter with it on",
+      "DLSS Frame Generation needs it on"
+    ],
+    "evidence": "community",
+    "sources": [
+      "https://devblogs.microsoft.com/directx/hardware-accelerated-gpu-scheduling/"
+    ],
+    "successMetric": {
+      "kind": "fps",
+      "measure": "1% low FPS and frame-time variance",
+      "testPlan": "Benchmark Lab A/B: 5 runs off vs 5 runs on, same scene; compare 1% low FPS and frame-time variance (Mann-Whitney U)."
+    },
+    "scope": "persistent",
+    "restart": "reboot",
+    "preconditions": [
+      "Windows 10 2004 or newer",
+      "A GPU and driver with WDDM 2.7 or newer"
+    ],
+    "appliesTo": [
+      "win10",
+      "win11"
+    ],
+    "appliedFrom": "pcBoost",
+    "status": "works",
+    "statusReason": null,
+    "inHighPerformance": false
+  },
+  {
+    "id": "key-repeat",
+    "name": "Faster key repeat",
+    "description": "Shortest repeat delay and fastest repeat rate for held keys. Changes how typing feels, not FPS.",
+    "category": "input",
+    "icon": "Keyboard",
+    "problem": "Held keys take long to start repeating.",
+    "mechanism": {
+      "summary": "Sets the keyboard repeat delay and rate for your user account.",
+      "changes": [
+        "SystemParametersInfo SPI_SETKEYBOARDDELAY = 0",
+        "SystemParametersInfo SPI_SETKEYBOARDSPEED = 31"
+      ],
+      "docsUrl": "https://learn.microsoft.com/en-us/windows/win32/api/winuser/nf-winuser-systemparametersinfow"
+    },
+    "helpsWhen": [
+      "You hold keys to repeat actions"
+    ],
+    "doesNotHelpWhen": [
+      "Games that read raw keyboard input ignore this setting"
+    ],
+    "risk": "safe",
+    "sideEffects": [
+      "Typing may feel too fast at first"
+    ],
+    "evidence": "documented",
+    "sources": [
+      "https://learn.microsoft.com/en-us/windows/win32/api/winuser/nf-winuser-systemparametersinfow"
+    ],
+    "successMetric": {
+      "kind": "input",
+      "measure": "The setting reads back as delay 0, speed 31",
+      "testPlan": "Verify the setting reads back; the feel is personal, so there is no A/B FPS test."
+    },
+    "scope": "persistent",
+    "restart": "none",
+    "preconditions": [
+      "Windows 10 22H2 or Windows 11"
+    ],
+    "appliesTo": [
+      "win10",
+      "win11"
+    ],
+    "appliedFrom": "pcBoost",
+    "status": "works",
+    "statusReason": null,
+    "inHighPerformance": false
+  },
+  {
+    "id": "perf-counters",
+    "name": "Turn off third-party performance counters",
+    "description": "Disables extensible counter providers from other apps. Windows and OTX.GNG counters stay on. Gains are rarely measurable.",
+    "category": "system",
+    "icon": "Gauge",
+    "problem": "Stutter every few seconds caused by a misbehaving monitoring provider.",
+    "mechanism": {
+      "summary": "Marks third-party Perflib providers as disabled so performance-counter queries skip them.",
+      "changes": [
+        "HKLM\\SYSTEM\\CurrentControlSet\\Services\\<provider>\\Performance\\Disable Performance Counters = 1"
+      ],
+      "docsUrl": "https://learn.microsoft.com/en-us/windows/win32/perfctrs/disabling-performance-counters"
+    },
+    "helpsWhen": [
+      "A specific third-party counter provider is known to stall"
+    ],
+    "doesNotHelpWhen": [
+      "Almost every PC: providers are idle unless something queries them"
+    ],
+    "risk": "advanced",
+    "sideEffects": [
+      "Monitoring tools from other vendors may stop showing data"
+    ],
+    "evidence": "experimental",
+    "sources": [
+      "https://learn.microsoft.com/en-us/windows/win32/perfctrs/disabling-performance-counters"
+    ],
+    "successMetric": {
+      "kind": "fps",
+      "measure": "Frame-time spikes at a regular interval",
+      "testPlan": "Benchmark Lab A/B: 5 runs off vs 5 runs on, same scene; compare 1% low FPS and frame-time variance (Mann-Whitney U)."
+    },
+    "scope": "persistent",
+    "restart": "none",
+    "preconditions": [
+      "Windows 10 22H2 or Windows 11"
+    ],
+    "appliesTo": [
+      "win10",
+      "win11"
+    ],
+    "appliedFrom": "pcBoost",
+    "status": "heldBack",
+    "statusReason": "Held back in this version: each counter provider must be reviewed individually so Task Manager and the Usage Monitor keep working. Gains are rarely measurable.",
+    "inHighPerformance": false,
+    "note": "Built-in CPU, memory, disk and GPU counters would be excluded so Task Manager and the Usage Monitor keep working."
+  },
+  {
+    "id": "fg-boost",
+    "name": "Foreground priority boost",
+    "description": "Gives the app in focus (your game) longer CPU time slices than background apps.",
+    "category": "system",
+    "icon": "Rocket",
+    "problem": "Background apps take CPU time from the game you are playing.",
+    "mechanism": {
+      "summary": "Sets the quantum length and foreground boost used by the Windows scheduler.",
+      "changes": [
+        "HKLM\\SYSTEM\\CurrentControlSet\\Control\\PriorityControl\\Win32PrioritySeparation = 0x26 (DWORD)"
+      ],
+      "docsUrl": "https://learn.microsoft.com/en-us/windows/win32/procthread/priority-boosts"
+    },
+    "helpsWhen": [
+      "CPU-limited games with busy background apps"
+    ],
+    "doesNotHelpWhen": [
+      "GPU-limited games",
+      "PCs with many idle cores"
+    ],
+    "risk": "safe",
+    "sideEffects": [
+      "Background apps get slightly less CPU time while you play"
+    ],
+    "evidence": "community",
+    "sources": [
+      "https://learn.microsoft.com/en-us/windows/win32/procthread/priority-boosts"
+    ],
+    "successMetric": {
+      "kind": "fps",
+      "measure": "1% low FPS while background apps are busy",
+      "testPlan": "Benchmark Lab A/B: 5 runs off vs 5 runs on, same scene; compare 1% low FPS and frame-time variance (Mann-Whitney U)."
+    },
+    "scope": "persistent",
+    "restart": "none",
+    "preconditions": [
+      "Windows 10 22H2 or Windows 11"
+    ],
+    "appliesTo": [
+      "win10",
+      "win11"
+    ],
+    "appliedFrom": "pcBoost",
+    "status": "works",
+    "statusReason": null,
+    "inHighPerformance": true
+  },
+  {
+    "id": "bg-priority",
+    "name": "Lower priority for background apps",
+    "description": "During game sessions, background apps run at Below Normal priority in efficiency mode. Undone when the game closes.",
+    "category": "system",
+    "icon": "ArrowDownWideNarrow",
+    "problem": "Background apps compete with the game for CPU time.",
+    "mechanism": {
+      "summary": "Sets Below Normal priority and EcoQoS on background apps for the length of a game session.",
+      "changes": [
+        "SetPriorityClass(BELOW_NORMAL) and EcoQoS power throttling on non-protected background apps (session only)"
+      ],
+      "docsUrl": "https://learn.microsoft.com/en-us/windows/win32/api/processthreadsapi/nf-processthreadsapi-setpriorityclass"
+    },
+    "helpsWhen": [
+      "CPU-limited games with busy background apps"
+    ],
+    "doesNotHelpWhen": [
+      "GPU-limited games"
+    ],
+    "risk": "safe",
+    "sideEffects": [
+      "Background downloads and encodes run slower during play"
+    ],
+    "evidence": "documented",
+    "sources": [
+      "https://learn.microsoft.com/en-us/windows/win32/api/processthreadsapi/nf-processthreadsapi-setpriorityclass"
+    ],
+    "successMetric": {
+      "kind": "fps",
+      "measure": "1% low FPS while background apps are busy",
+      "testPlan": "Benchmark Lab A/B: 5 runs off vs 5 runs on, same scene; compare 1% low FPS and frame-time variance (Mann-Whitney U)."
+    },
+    "scope": "session",
+    "restart": "none",
+    "preconditions": [
+      "Windows 10 22H2 or Windows 11"
+    ],
+    "appliesTo": [
+      "win10",
+      "win11"
+    ],
+    "appliedFrom": "gameSession",
+    "status": "works",
+    "statusReason": "Part of Game Mode: applied while a game runs and undone when it closes. Turn it on in a game's profile.",
+    "inHighPerformance": true
+  },
+  {
+    "id": "nic-power",
+    "name": "Network adapter power saving off",
+    "description": "Stops Windows from putting the network adapter to sleep, which can cause brief lag spikes.",
+    "category": "network",
+    "icon": "Wifi",
+    "problem": "Brief lag spikes after the connection has been idle.",
+    "mechanism": {
+      "summary": "Turns off the adapter's power-management keywords so Windows does not power it down.",
+      "changes": [
+        "HKLM\\SYSTEM\\CurrentControlSet\\Control\\Class\\{4d36e972-...}\\<adapter>\\PnPCapabilities = 24 (DWORD)"
+      ],
+      "docsUrl": "https://learn.microsoft.com/en-us/windows-hardware/drivers/network/standardized-inf-keywords-for-power-management"
+    },
+    "helpsWhen": [
+      "Laptops and Wi-Fi adapters that sleep aggressively"
+    ],
+    "doesNotHelpWhen": [
+      "Desktop Ethernet adapters that never sleep"
+    ],
+    "risk": "safe",
+    "sideEffects": [
+      "Slightly higher power use on laptops"
+    ],
+    "evidence": "documented",
+    "sources": [
+      "https://learn.microsoft.com/en-us/windows-hardware/drivers/network/standardized-inf-keywords-for-power-management"
+    ],
+    "successMetric": {
+      "kind": "network",
+      "measure": "Ping spikes after idle periods",
+      "testPlan": "Network quality test before and after, 3 runs each, after 2 minutes idle; compare ping spikes and jitter."
+    },
+    "scope": "persistent",
+    "restart": "reboot",
+    "preconditions": [
+      "Windows 10 22H2 or Windows 11"
+    ],
+    "appliesTo": [
+      "win10",
+      "win11"
+    ],
+    "appliedFrom": "pcBoost",
+    "status": "works",
+    "statusReason": null,
+    "inHighPerformance": true
+  },
+  {
+    "id": "game-dvr",
+    "name": "Background game capture off",
+    "description": "Turns off Game Bar background recording, which encodes video while you play.",
+    "category": "game",
+    "icon": "Video",
+    "problem": "The GPU spends time encoding a background recording you never use.",
+    "mechanism": {
+      "summary": "Turns off Game DVR background capture for your user account.",
+      "changes": [
+        "HKCU\\System\\GameConfigStore\\GameDVR_Enabled = 0",
+        "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\GameDVR\\AppCaptureEnabled = 0"
+      ],
+      "docsUrl": "https://learn.microsoft.com/en-us/windows/client-management/mdm/policy-csp-applicationmanagement"
+    },
+    "helpsWhen": [
+      "Background recording is on and you never save clips"
+    ],
+    "doesNotHelpWhen": [
+      "Background recording is already off"
+    ],
+    "risk": "safe",
+    "sideEffects": [
+      "Game Bar can no longer save the last minutes of gameplay"
+    ],
+    "evidence": "documented",
+    "sources": [
+      "https://learn.microsoft.com/en-us/windows/client-management/mdm/policy-csp-applicationmanagement"
+    ],
+    "successMetric": {
+      "kind": "fps",
+      "measure": "Average and 1% low FPS",
+      "testPlan": "Benchmark Lab A/B: 5 runs off vs 5 runs on, same scene; compare 1% low FPS and frame-time variance (Mann-Whitney U)."
+    },
+    "scope": "persistent",
+    "restart": "none",
+    "preconditions": [
+      "Windows 10 22H2 or Windows 11"
+    ],
+    "appliesTo": [
+      "win10",
+      "win11"
+    ],
+    "appliedFrom": "pcBoost",
+    "status": "works",
+    "statusReason": null,
+    "inHighPerformance": true
+  },
+  {
+    "id": "core-unpark",
+    "name": "Keep all CPU cores awake",
+    "description": "Stops the power plan from parking cores, so they respond instantly. Uses more power.",
+    "category": "power",
+    "icon": "Layers",
+    "problem": "Short stutters when parked cores have to wake up.",
+    "mechanism": {
+      "summary": "Sets the active power plan's minimum unparked cores (on AC power) to 100%.",
+      "changes": [
+        "Active power plan > Processor power management > Core parking min cores (AC) = 100%"
+      ],
+      "docsUrl": "https://learn.microsoft.com/en-us/windows-hardware/customize/power-settings/configure-processor-power-management-options"
+    },
+    "helpsWhen": [
+      "CPU-limited games on power plans that park cores"
+    ],
+    "doesNotHelpWhen": [
+      "Plans that already keep cores unparked (High and Ultimate Performance)"
+    ],
+    "risk": "moderate",
+    "sideEffects": [
+      "More heat and power use",
+      "Laptop battery life drops"
+    ],
+    "evidence": "community",
+    "sources": [
+      "https://learn.microsoft.com/en-us/windows-hardware/customize/power-settings/configure-processor-power-management-options"
+    ],
+    "successMetric": {
+      "kind": "fps",
+      "measure": "1% low FPS and frame-time variance",
+      "testPlan": "Benchmark Lab A/B: 5 runs off vs 5 runs on, same scene; compare 1% low FPS and frame-time variance (Mann-Whitney U)."
+    },
+    "scope": "persistent",
+    "restart": "none",
+    "preconditions": [
+      "Windows 10 22H2 or Windows 11"
+    ],
+    "appliesTo": [
+      "win10",
+      "win11"
+    ],
+    "appliedFrom": "pcBoost",
+    "status": "works",
+    "statusReason": null,
+    "inHighPerformance": true
+  },
+  {
+    "id": "ntfs-lastaccess",
+    "name": "Skip file last-access updates",
+    "description": "Stops NTFS writing a timestamp every time a file is read. Many systems already have this off.",
+    "category": "system",
+    "icon": "HardDrive",
+    "problem": "Extra disk writes when games read many files.",
+    "mechanism": {
+      "summary": "Turns off NTFS last-access time updates.",
+      "changes": [
+        "HKLM\\SYSTEM\\CurrentControlSet\\Control\\FileSystem\\NtfsDisableLastAccessUpdate = 0x80000001 (DWORD)"
+      ],
+      "docsUrl": "https://learn.microsoft.com/en-us/windows-server/administration/windows-commands/fsutil-behavior"
+    },
+    "helpsWhen": [
+      "Hard disks and older SSDs"
+    ],
+    "doesNotHelpWhen": [
+      "Systems where Windows already manages this (the default on most large volumes)"
+    ],
+    "risk": "safe",
+    "sideEffects": [
+      "Backup or cleanup tools that rely on last-access times lose that information"
+    ],
+    "evidence": "documented",
+    "sources": [
+      "https://learn.microsoft.com/en-us/windows-server/administration/windows-commands/fsutil-behavior"
+    ],
+    "successMetric": {
+      "kind": "storage",
+      "measure": "Disk writes per second while loading",
+      "testPlan": "Benchmark Lab load-time test, 5 runs each; compare load time and disk writes."
+    },
+    "scope": "persistent",
+    "restart": "reboot",
+    "preconditions": [
+      "Windows 10 22H2 or Windows 11"
+    ],
+    "appliesTo": [
+      "win10",
+      "win11"
+    ],
+    "appliedFrom": "pcBoost",
+    "status": "works",
+    "statusReason": null,
+    "inHighPerformance": true
+  },
+  {
+    "id": "sysmain",
+    "name": "SysMain (prefetch service) off",
+    "description": "Stops Windows preloading apps into memory. Can reduce background disk use on fast SSDs.",
+    "category": "system",
+    "icon": "MemoryStick",
+    "problem": "Background disk activity from preloading apps.",
+    "mechanism": {
+      "summary": "Sets the SysMain service start type to Disabled.",
+      "changes": [
+        "Service SysMain: start type Disabled"
+      ],
+      "docsUrl": "https://learn.microsoft.com/en-us/windows/win32/services/services"
+    },
+    "helpsWhen": [
+      "Fast NVMe SSDs with background disk activity"
+    ],
+    "doesNotHelpWhen": [
+      "Hard disks (preloading helps them)",
+      "PCs with little RAM"
+    ],
+    "risk": "moderate",
+    "sideEffects": [
+      "Apps may start a little slower"
+    ],
+    "evidence": "community",
+    "sources": [
+      "https://learn.microsoft.com/en-us/windows/win32/services/services"
+    ],
+    "successMetric": {
+      "kind": "storage",
+      "measure": "Background disk activity and app start time",
+      "testPlan": "Measure app start time and idle disk activity, 5 runs each, before and after a restart."
+    },
+    "scope": "persistent",
+    "restart": "none",
+    "preconditions": [
+      "Windows 10 22H2 or Windows 11"
+    ],
+    "appliesTo": [
+      "win10",
+      "win11"
+    ],
+    "appliedFrom": "pcBoost",
+    "status": "works",
+    "statusReason": null,
+    "inHighPerformance": false
+  },
+  {
+    "id": "search-index",
+    "name": "Search indexing off",
+    "description": "Stops background file indexing. Start menu and file search become slower.",
+    "category": "system",
+    "icon": "Search",
+    "problem": "Background disk and CPU use from the search indexer.",
+    "mechanism": {
+      "summary": "Sets the Windows Search service start type to Disabled.",
+      "changes": [
+        "Service WSearch: start type Disabled"
+      ],
+      "docsUrl": "https://learn.microsoft.com/en-us/windows/win32/search/-search-indexing-process-overview"
+    },
+    "helpsWhen": [
+      "Indexer activity during play"
+    ],
+    "doesNotHelpWhen": [
+      "You rely on Start menu, Outlook or file search"
+    ],
+    "risk": "moderate",
+    "sideEffects": [
+      "Start menu, Outlook and file search become slower"
+    ],
+    "evidence": "documented",
+    "sources": [
+      "https://learn.microsoft.com/en-us/windows/win32/search/-search-indexing-process-overview"
+    ],
+    "successMetric": {
+      "kind": "storage",
+      "measure": "Background disk and CPU activity",
+      "testPlan": "Measure idle disk and CPU activity over 10 minutes before and after."
+    },
+    "scope": "persistent",
+    "restart": "none",
+    "preconditions": [
+      "Windows 10 22H2 or Windows 11"
+    ],
+    "appliesTo": [
+      "win10",
+      "win11"
+    ],
+    "appliedFrom": "pcBoost",
+    "status": "works",
+    "statusReason": null,
+    "inHighPerformance": false
+  },
+  {
+    "id": "ultimate-plan",
+    "name": "Ultimate Performance power plan",
+    "description": "Adds and activates the Ultimate Performance plan, or High performance where it is unavailable.",
+    "category": "power",
+    "icon": "Zap",
+    "problem": "Clock speeds drop between bursts of work.",
+    "mechanism": {
+      "summary": "Activates a high-performance power scheme (Ultimate Performance if it can be created).",
+      "changes": [
+        "powercfg: duplicate and activate e9a42b02-d5df-448d-aa00-03f14749eb61 (or High performance)"
+      ],
+      "docsUrl": "https://learn.microsoft.com/en-us/windows-hardware/design/device-experiences/powercfg-command-line-options"
+    },
+    "helpsWhen": [
+      "Desktops on the Balanced plan"
+    ],
+    "doesNotHelpWhen": [
+      "Laptops on battery",
+      "Plans already tuned by the PC maker"
+    ],
+    "risk": "moderate",
+    "sideEffects": [
+      "More heat and power use",
+      "Laptop battery life drops"
+    ],
+    "evidence": "documented",
+    "sources": [
+      "https://learn.microsoft.com/en-us/windows-hardware/design/device-experiences/powercfg-command-line-options"
+    ],
+    "successMetric": {
+      "kind": "fps",
+      "measure": "1% low FPS and frame-time variance",
+      "testPlan": "Benchmark Lab A/B: 5 runs off vs 5 runs on, same scene; compare 1% low FPS and frame-time variance (Mann-Whitney U)."
+    },
+    "scope": "persistent",
+    "restart": "none",
+    "preconditions": [
+      "Windows 10 22H2 or Windows 11"
+    ],
+    "appliesTo": [
+      "win10",
+      "win11"
+    ],
+    "appliedFrom": "pcBoost",
+    "status": "works",
+    "statusReason": null,
+    "inHighPerformance": true
+  },
+  {
+    "id": "game-mode",
+    "name": "Windows Game Mode",
+    "description": "Windows' own game prioritisation. On by default in Windows; keep it on unless a specific game misbehaves.",
+    "category": "game",
+    "icon": "Gamepad2",
+    "problem": "Windows Update and background work interrupt play.",
+    "mechanism": {
+      "summary": "Turns on Windows Game Mode for your user account.",
+      "changes": [
+        "HKCU\\Software\\Microsoft\\GameBar\\AutoGameModeEnabled = 1"
+      ],
+      "docsUrl": "https://support.microsoft.com/windows/use-game-mode-while-gaming-on-your-windows-device"
+    },
+    "helpsWhen": [
+      "Game Mode was turned off"
+    ],
+    "doesNotHelpWhen": [
+      "Game Mode is already on (the Windows default)"
+    ],
+    "risk": "safe",
+    "sideEffects": [
+      "Rarely, a specific game misbehaves with it on"
+    ],
+    "evidence": "documented",
+    "sources": [
+      "https://support.microsoft.com/windows/use-game-mode-while-gaming-on-your-windows-device"
+    ],
+    "successMetric": {
+      "kind": "fps",
+      "measure": "1% low FPS",
+      "testPlan": "Benchmark Lab A/B: 5 runs off vs 5 runs on, same scene; compare 1% low FPS and frame-time variance (Mann-Whitney U)."
+    },
+    "scope": "persistent",
+    "restart": "none",
+    "preconditions": [
+      "Windows 10 22H2 or Windows 11"
+    ],
+    "appliesTo": [
+      "win10",
+      "win11"
+    ],
+    "appliedFrom": "pcBoost",
+    "status": "works",
+    "statusReason": null,
+    "inHighPerformance": true
+  },
+  {
+    "id": "mouse-accel",
+    "name": "Mouse acceleration off",
+    "description": "Turns off Enhance pointer precision, so the same hand movement always moves the cursor the same distance.",
+    "category": "input",
+    "icon": "Mouse",
+    "problem": "Aim is inconsistent because cursor distance depends on hand speed.",
+    "mechanism": {
+      "summary": "Turns off pointer acceleration for your user account.",
+      "changes": [
+        "SystemParametersInfo SPI_SETMOUSE = [0, 0, 0]"
+      ],
+      "docsUrl": "https://learn.microsoft.com/en-us/windows/win32/api/winuser/nf-winuser-systemparametersinfow"
+    },
+    "helpsWhen": [
+      "Games and menus that use the Windows cursor"
+    ],
+    "doesNotHelpWhen": [
+      "Games that read raw mouse input (most shooters already do)"
+    ],
+    "risk": "safe",
+    "sideEffects": [
+      "The desktop cursor may feel slower until you adjust sensitivity"
+    ],
+    "evidence": "documented",
+    "sources": [
+      "https://learn.microsoft.com/en-us/windows/win32/api/winuser/nf-winuser-systemparametersinfow"
+    ],
+    "successMetric": {
+      "kind": "input",
+      "measure": "The setting reads back as [0, 0, 0]",
+      "testPlan": "Verify the setting reads back; the feel is personal, so there is no A/B FPS test."
+    },
+    "scope": "persistent",
+    "restart": "none",
+    "preconditions": [
+      "Windows 10 22H2 or Windows 11"
+    ],
+    "appliesTo": [
+      "win10",
+      "win11"
+    ],
+    "appliedFrom": "pcBoost",
+    "status": "works",
+    "statusReason": null,
+    "inHighPerformance": true
+  },
+  {
+    "id": "net-throttle",
+    "name": "Network throttling index off",
+    "description": "Stops Windows limiting non-multimedia network processing while media plays.",
+    "category": "network",
+    "icon": "Gauge",
+    "problem": "Network processing is limited while audio or video plays.",
+    "mechanism": {
+      "summary": "Turns off the multimedia scheduler's network throttling.",
+      "changes": [
+        "HKLM\\SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion\\Multimedia\\SystemProfile\\NetworkThrottlingIndex = 0xFFFFFFFF"
+      ],
+      "docsUrl": "https://learn.microsoft.com/en-us/windows/win32/procthread/multimedia-class-scheduler-service"
+    },
+    "helpsWhen": [
+      "Fast connections while media plays"
+    ],
+    "doesNotHelpWhen": [
+      "Most games: their traffic is far below the throttle limit"
+    ],
+    "risk": "moderate",
+    "sideEffects": [
+      "Slightly higher CPU use for network processing"
+    ],
+    "evidence": "community",
+    "sources": [
+      "https://learn.microsoft.com/en-us/windows/win32/procthread/multimedia-class-scheduler-service"
+    ],
+    "successMetric": {
+      "kind": "network",
+      "measure": "Throughput and ping while media plays",
+      "testPlan": "Network quality test with music playing, 3 runs each; compare throughput and ping."
+    },
+    "scope": "persistent",
+    "restart": "reboot",
+    "preconditions": [
+      "Windows 10 22H2 or Windows 11"
+    ],
+    "appliesTo": [
+      "win10",
+      "win11"
+    ],
+    "appliedFrom": "pcBoost",
+    "status": "works",
+    "statusReason": null,
+    "inHighPerformance": false
+  },
+  {
+    "id": "nagle",
+    "name": "Faster TCP acknowledgements",
+    "description": "Turns off Nagle batching and delayed ACKs on the active adapter. Only helps TCP games; most shooters use UDP.",
+    "category": "network",
+    "icon": "Network",
+    "problem": "Small TCP messages wait to be batched.",
+    "mechanism": {
+      "summary": "Sets TCP acknowledgement options on the active adapter's interface.",
+      "changes": [
+        "HKLM\\SYSTEM\\CurrentControlSet\\Services\\Tcpip\\Parameters\\Interfaces\\<adapter>\\TcpAckFrequency = 1",
+        "...\\TCPNoDelay = 1"
+      ],
+      "docsUrl": "https://learn.microsoft.com/en-us/windows/win32/winsock/ipproto-tcp-socket-options"
+    },
+    "helpsWhen": [
+      "Games that use TCP for gameplay (some MMOs)"
+    ],
+    "doesNotHelpWhen": [
+      "Games that use UDP, which most online games do"
+    ],
+    "risk": "moderate",
+    "sideEffects": [
+      "Slightly more network packets"
+    ],
+    "evidence": "experimental",
+    "sources": [
+      "https://learn.microsoft.com/en-us/windows/win32/winsock/ipproto-tcp-socket-options"
+    ],
+    "successMetric": {
+      "kind": "latency",
+      "measure": "Round-trip time of TCP game traffic",
+      "testPlan": "Network quality test with a TCP target, 5 runs each; compare round-trip time."
+    },
+    "scope": "persistent",
+    "restart": "reboot",
+    "preconditions": [
+      "Windows 10 22H2 or Windows 11"
+    ],
+    "appliesTo": [
+      "win10",
+      "win11"
+    ],
+    "appliedFrom": "pcBoost",
+    "status": "works",
+    "statusReason": null,
+    "inHighPerformance": false,
+    "note": "Nagle's algorithm only affects TCP. Most online games use UDP, so this usually changes nothing."
+  },
+  {
+    "id": "mmcss-games",
+    "name": "Multimedia scheduler Games profile",
+    "description": "Raises the Games profile in the multimedia scheduler. Only affects games that register with it, and few do.",
+    "category": "game",
+    "icon": "SlidersHorizontal",
+    "problem": "Games registered with the multimedia scheduler get the default priority.",
+    "mechanism": {
+      "summary": "Raises the GPU priority, priority and scheduling category of the MMCSS Games task.",
+      "changes": [
+        "...\\Multimedia\\SystemProfile\\Tasks\\Games: GPU Priority = 8, Priority = 6, Scheduling Category = High"
+      ],
+      "docsUrl": "https://learn.microsoft.com/en-us/windows/win32/procthread/multimedia-class-scheduler-service"
+    },
+    "helpsWhen": [
+      "Games that register with MMCSS"
+    ],
+    "doesNotHelpWhen": [
+      "The many games that never register with MMCSS"
+    ],
+    "risk": "moderate",
+    "sideEffects": [
+      "None known for games that do not register"
+    ],
+    "evidence": "experimental",
+    "sources": [
+      "https://learn.microsoft.com/en-us/windows/win32/procthread/multimedia-class-scheduler-service"
+    ],
+    "successMetric": {
+      "kind": "fps",
+      "measure": "1% low FPS in a game that registers with MMCSS",
+      "testPlan": "Benchmark Lab A/B: 5 runs off vs 5 runs on, same scene; compare 1% low FPS and frame-time variance (Mann-Whitney U)."
+    },
+    "scope": "persistent",
+    "restart": "none",
+    "preconditions": [
+      "Windows 10 22H2 or Windows 11"
+    ],
+    "appliesTo": [
+      "win10",
+      "win11"
+    ],
+    "appliedFrom": "pcBoost",
+    "status": "works",
+    "statusReason": null,
+    "inHighPerformance": false
+  },
+  {
+    "id": "timer-res",
+    "name": "Timer resolution",
+    "description": "Requests a finer system timer. Windows 10 2004+ and Windows 11 changed how this works.",
+    "category": "system",
+    "icon": "Timer",
+    "problem": "Frame pacing is uneven in games that sleep between frames.",
+    "mechanism": {
+      "summary": "Requests a 0.5-1 ms timer through timeBeginPeriod.",
+      "changes": [
+        "timeBeginPeriod(1) while a game runs"
+      ],
+      "docsUrl": "https://learn.microsoft.com/en-us/windows/win32/api/timeapi/nf-timeapi-timebeginperiod"
+    },
+    "helpsWhen": [
+      "Games with a frame limiter that uses Sleep"
+    ],
+    "doesNotHelpWhen": [
+      "Windows 11: a request from another process does not change the game's timer"
+    ],
+    "risk": "advanced",
+    "sideEffects": [
+      "Higher power use"
+    ],
+    "evidence": "experimental",
+    "sources": [
+      "https://learn.microsoft.com/en-us/windows/win32/api/timeapi/nf-timeapi-timebeginperiod"
+    ],
+    "successMetric": {
+      "kind": "fps",
+      "measure": "Frame-time variance with a frame limiter",
+      "testPlan": "Benchmark Lab A/B: 5 runs off vs 5 runs on, same scene; compare 1% low FPS and frame-time variance (Mann-Whitney U)."
+    },
+    "scope": "session",
+    "restart": "none",
+    "preconditions": [
+      "Windows 10 22H2 or Windows 11"
+    ],
+    "appliesTo": [
+      "win10",
+      "win11"
+    ],
+    "appliedFrom": "pcBoost",
+    "status": "heldBack",
+    "statusReason": "Hidden until a Benchmark Lab run on this PC shows a measurable gain. On Windows 11 the request has no effect on other apps unless an extra system setting is changed.",
+    "inHighPerformance": false
+  },
+  {
+    "appliesTo": [
+      "win11"
+    ],
+    "preconditions": [
+      "Windows 11"
+    ],
+    "appliedFrom": "pcBoost",
+    "status": "works",
+    "statusReason": null,
+    "inHighPerformance": false,
+    "scope": "persistent",
+    "restart": "game",
+    "id": "windowed-optimizations",
+    "name": "Optimizations for windowed games",
+    "description": "DirectX 10 and 11 games in windowed or borderless mode use the flip model, like fullscreen games do.",
+    "category": "game",
+    "icon": "Layers",
+    "problem": "Older DirectX games in a window or borderless mode use a slower presentation path with extra latency.",
+    "mechanism": {
+      "summary": "Sets SwapEffectUpgradeEnable=1 inside your DirectX graphics preferences string and keeps its other entries (Settings → Display → Graphics → Default graphics settings).",
+      "changes": [
+        "HKCU\\Software\\Microsoft\\DirectX\\UserGpuPreferences\\DirectXUserGlobalSettings: entry SwapEffectUpgradeEnable=1"
+      ],
+      "docsUrl": "https://support.microsoft.com/en-us/article/3f006843-2c7e-4ed0-9a5e-f9389e535952"
+    },
+    "helpsWhen": [
+      "DirectX 10 or 11 games played windowed or borderless",
+      "You want Auto HDR or variable refresh rate in windowed games"
+    ],
+    "doesNotHelpWhen": [
+      "Exclusive fullscreen games",
+      "DirectX 12 and Vulkan games (they already use the flip model)"
+    ],
+    "risk": "safe",
+    "sideEffects": [
+      "A few older games show overlays or capture tools incorrectly; turn it off for those"
+    ],
+    "evidence": "documented",
+    "sources": [
+      "https://support.microsoft.com/en-us/article/3f006843-2c7e-4ed0-9a5e-f9389e535952"
+    ],
+    "successMetric": {
+      "kind": "latency",
+      "measure": "Frame time and input latency in windowed mode",
+      "testPlan": "Benchmark Lab A/B in borderless mode: 5 runs off vs 5 runs on, same scene; compare P99 frame time and stutters. Restart the game between sides."
+    }
+  },
+  {
+    "appliesTo": [
+      "win10",
+      "win11"
+    ],
+    "preconditions": [
+      "Windows 10 22H2 or Windows 11"
+    ],
+    "appliedFrom": "pcBoost",
+    "status": "works",
+    "statusReason": null,
+    "inHighPerformance": false,
+    "scope": "persistent",
+    "restart": "none",
+    "id": "do-no-peer-upload",
+    "name": "Don't upload updates to other PCs",
+    "description": "Windows Update stops sharing downloaded updates with other PCs, so your upload stays free for games.",
+    "category": "network",
+    "icon": "Network",
+    "problem": "Delivery Optimization can upload update files to other PCs, using your upload bandwidth in the background.",
+    "mechanism": {
+      "summary": "Sets the Delivery Optimization download mode policy to HTTP only (0): updates still download from Microsoft, without peer-to-peer sharing.",
+      "changes": [
+        "HKLM\\SOFTWARE\\Policies\\Microsoft\\Windows\\DeliveryOptimization\\DODownloadMode = 0 (DWORD)"
+      ],
+      "docsUrl": "https://learn.microsoft.com/windows/deployment/do/waas-delivery-optimization-reference"
+    },
+    "helpsWhen": [
+      "Your upload speed is low and other PCs on the internet download updates from you"
+    ],
+    "doesNotHelpWhen": [
+      "Peer sharing is already off (Settings → Windows Update → Advanced options → Delivery Optimization)",
+      "Your organization manages updates"
+    ],
+    "risk": "safe",
+    "sideEffects": [
+      "Settings shows \"Some settings are managed by your organization\" for Delivery Optimization until you undo it",
+      "Several PCs at home each download updates from the internet"
+    ],
+    "evidence": "documented",
+    "sources": [
+      "https://learn.microsoft.com/windows/deployment/do/waas-delivery-optimization-reference"
+    ],
+    "successMetric": {
+      "kind": "network",
+      "measure": "Upload used by Delivery Optimization",
+      "testPlan": "Check Settings → Delivery Optimization → Activity monitor before and after a week; upload to internet PCs should be 0."
+    }
+  },
+  {
+    "appliesTo": [
+      "win10",
+      "win11"
+    ],
+    "preconditions": [
+      "Windows 10 22H2 or Windows 11"
+    ],
+    "appliedFrom": "pcBoost",
+    "status": "works",
+    "statusReason": null,
+    "inHighPerformance": false,
+    "scope": "persistent",
+    "restart": "none",
+    "id": "do-bandwidth-limit",
+    "name": "Limit background update downloads",
+    "description": "Background Windows Update downloads use at most a quarter of your bandwidth.",
+    "category": "network",
+    "icon": "ArrowDownWideNarrow",
+    "problem": "A large background update download can fill the line and raise ping while you play.",
+    "mechanism": {
+      "summary": "Sets the Delivery Optimization policy for background downloads to at most 25% of the measured bandwidth (default 0 = adjusts by itself).",
+      "changes": [
+        "HKLM\\SOFTWARE\\Policies\\Microsoft\\Windows\\DeliveryOptimization\\DOPercentageMaxBackgroundBandwidth = 25 (DWORD)"
+      ],
+      "docsUrl": "https://learn.microsoft.com/windows/deployment/do/waas-delivery-optimization-reference"
+    },
+    "helpsWhen": [
+      "Slow or shared connections where update downloads cause lag spikes"
+    ],
+    "doesNotHelpWhen": [
+      "Fast connections with plenty of headroom",
+      "Lag caused by other apps or devices on the network"
+    ],
+    "risk": "safe",
+    "sideEffects": [
+      "Background updates take longer to download",
+      "Settings shows \"Some settings are managed by your organization\" for Delivery Optimization until you undo it"
+    ],
+    "evidence": "documented",
+    "sources": [
+      "https://learn.microsoft.com/windows/deployment/do/waas-delivery-optimization-reference"
+    ],
+    "successMetric": {
+      "kind": "network",
+      "measure": "Ping and jitter while an update downloads",
+      "testPlan": "Network Analyzer quality test during a large update download, off vs on; compare ping, jitter and loss."
+    }
+  },
+  {
+    "appliesTo": [
+      "win10",
+      "win11"
+    ],
+    "preconditions": [
+      "Windows 10 22H2 or Windows 11"
+    ],
+    "appliedFrom": "pcBoost",
+    "status": "works",
+    "statusReason": null,
+    "inHighPerformance": false,
+    "scope": "persistent",
+    "restart": "none",
+    "id": "wu-active-hours",
+    "name": "Update active hours: 8 AM to 2 AM",
+    "description": "Windows doesn't restart for updates from 8 AM to 2 AM, the longest window it allows. Updates still install.",
+    "category": "system",
+    "icon": "Timer",
+    "problem": "An update restart at the wrong moment ends a game or a match.",
+    "mechanism": {
+      "summary": "Turns on the active hours policy with 8:00 to 2:00 (18 hours, the maximum). Restarts for updates happen outside these hours.",
+      "changes": [
+        "HKLM\\SOFTWARE\\Policies\\Microsoft\\Windows\\WindowsUpdate\\SetActiveHours = 1 (DWORD)",
+        "…\\ActiveHoursStart = 8 (DWORD)",
+        "…\\ActiveHoursEnd = 2 (DWORD)"
+      ],
+      "docsUrl": "https://learn.microsoft.com/windows/deployment/update/waas-restart"
+    },
+    "helpsWhen": [
+      "You play in the evening or at night and updates have restarted the PC"
+    ],
+    "doesNotHelpWhen": [
+      "You already set active hours that cover your gaming time",
+      "Your organization manages updates"
+    ],
+    "risk": "safe",
+    "sideEffects": [
+      "You can't change active hours in Settings while this is on (Settings says it's managed); undo it to change them",
+      "Updates that need a restart wait for the hours from 2 AM to 8 AM, or for you to restart"
+    ],
+    "evidence": "documented",
+    "sources": [
+      "https://learn.microsoft.com/windows/deployment/update/waas-restart"
+    ],
+    "successMetric": {
+      "kind": "input",
+      "measure": "Update restarts during play",
+      "testPlan": "Not a performance tweak: check the update history in Settings for restarts during play over a month."
+    }
+  },
+  {
+    "appliesTo": [
+      "win11"
+    ],
+    "preconditions": [
+      "Windows 11"
+    ],
+    "appliedFrom": "gameSession",
+    "status": "works",
+    "statusReason": "Part of Boost: applied while a game session runs and put back afterwards (Home → Boost).",
+    "inHighPerformance": false,
+    "scope": "session",
+    "restart": "none",
+    "id": "power-mode-best",
+    "name": "Power mode: Best performance",
+    "description": "Boost switches the Windows 11 power mode to Best performance for the game session and puts it back afterwards.",
+    "category": "power",
+    "icon": "Zap",
+    "problem": "Balanced power mode can hold back CPU clocks while a game runs.",
+    "mechanism": {
+      "summary": "Calls PowerSetUserConfiguredACPowerMode during a Boost session; the previous mode is restored when the session ends.",
+      "changes": [
+        "Windows 11 power mode (plugged in): your mode → Best performance, then back"
+      ],
+      "docsUrl": "https://learn.microsoft.com/en-us/windows/win32/api/powrprof/nf-powrprof-powersetuserconfiguredacpowermode"
+    },
+    "helpsWhen": [
+      "CPU-limited games on Windows 11 PCs in Balanced mode"
+    ],
+    "doesNotHelpWhen": [
+      "GPU-limited games",
+      "Windows 10 (no power mode API; Boost uses the power plan there)"
+    ],
+    "risk": "safe",
+    "sideEffects": [
+      "More power use and heat while the session runs"
+    ],
+    "evidence": "documented",
+    "sources": [
+      "https://learn.microsoft.com/en-us/windows/win32/api/powrprof/nf-powrprof-powersetuserconfiguredacpowermode",
+      "https://support.microsoft.com/windows/change-the-power-mode-for-your-windows-pc-c2aff038-22c9-f46d-5ca0-78696fdf2de8"
+    ],
+    "successMetric": {
+      "kind": "fps",
+      "measure": "1% low FPS",
+      "testPlan": "Benchmark Lab Baseline vs Boosted, 5 runs each, same scene."
+    }
+  },
+  {
+    "appliesTo": [
+      "win10",
+      "win11"
+    ],
+    "preconditions": [
+      "Windows 10 22H2 or Windows 11"
+    ],
+    "appliedFrom": "gameSession",
+    "status": "works",
+    "statusReason": "Set up in PC Boost → Background apps & services. Off by default; only a curated list.",
+    "inHighPerformance": false,
+    "scope": "session",
+    "restart": "none",
+    "id": "services-pause",
+    "name": "Pause selected services during play",
+    "description": "Boost pauses services you picked from a curated list (search indexer, known updaters) and restores them after the session.",
+    "category": "system",
+    "icon": "Layers",
+    "problem": "Indexing and updater services can use disk and CPU in the middle of a match.",
+    "mechanism": {
+      "summary": "Stops only the services you chose from services_pausable.json during a session, then restores their exact state and start type.",
+      "changes": [
+        "The chosen services: Running → Stopped during the session, then back"
+      ],
+      "docsUrl": "https://learn.microsoft.com/en-us/windows/win32/services/services"
+    },
+    "helpsWhen": [
+      "Disk or CPU spikes from indexing or updaters during play"
+    ],
+    "doesNotHelpWhen": [
+      "Those services are idle anyway",
+      "Games limited by the GPU"
+    ],
+    "risk": "moderate",
+    "sideEffects": [
+      "Search results and app updates wait until the session ends"
+    ],
+    "evidence": "community",
+    "sources": [
+      "https://learn.microsoft.com/en-us/windows/win32/services/services"
+    ],
+    "successMetric": {
+      "kind": "fps",
+      "measure": "Stutter count",
+      "testPlan": "Sessions: compare stutters and background disk activity with and without the pause."
+    }
+  },
+  {
+    "appliesTo": [
+      "win10",
+      "win11"
+    ],
+    "preconditions": [
+      "Windows 10 22H2 or Windows 11"
+    ],
+    "appliedFrom": "gameSession",
+    "status": "works",
+    "statusReason": "Set up per app in PC Boost → Background apps & services. Off by default.",
+    "inHighPerformance": false,
+    "scope": "session",
+    "restart": "none",
+    "id": "close-on-boost",
+    "name": "Close chosen apps during play",
+    "description": "Boost asks the apps you chose to close when a game starts, and can start them again afterwards.",
+    "category": "system",
+    "icon": "Gamepad2",
+    "problem": "Some heavy apps keep using CPU, memory or network while you play.",
+    "mechanism": {
+      "summary": "Sends a normal close request to the app's windows and waits; it is never killed unless you chose \"force\" for that app.",
+      "changes": [
+        "The chosen apps: closed during the session; optionally started again afterwards"
+      ],
+      "docsUrl": "https://learn.microsoft.com/en-us/windows/win32/winmsg/wm-close"
+    },
+    "helpsWhen": [
+      "A known heavy app runs in the background while you play"
+    ],
+    "doesNotHelpWhen": [
+      "Apps you need during play (voice chat, streaming)"
+    ],
+    "risk": "moderate",
+    "sideEffects": [
+      "Unsaved work in a closed app may prompt or be lost if you chose force"
+    ],
+    "evidence": "community",
+    "sources": [
+      "https://learn.microsoft.com/en-us/windows/win32/winmsg/wm-close"
+    ],
+    "successMetric": {
+      "kind": "fps",
+      "measure": "Background CPU during play",
+      "testPlan": "Sessions: compare background CPU and stutters with and without closing the app."
+    }
+  },
+  {
+    "appliesTo": [
+      "win10",
+      "win11"
+    ],
+    "preconditions": [
+      "Windows 10 22H2 or Windows 11"
+    ],
+    "appliedFrom": "gameSession",
+    "status": "experimental",
+    "statusReason": "Set up per game in Library → the game → Profile → Network. Applied while a game session runs and put back afterwards.",
+    "inHighPerformance": false,
+    "scope": "session",
+    "restart": "none",
+    "id": "wifi-game-mode",
+    "name": "Wi-Fi game mode",
+    "description": "Asks Windows to pause background Wi-Fi scans and use media streaming mode while a game runs.",
+    "category": "network",
+    "icon": "Wifi",
+    "problem": "Background Wi-Fi scans can cause ping spikes every minute or so.",
+    "mechanism": {
+      "summary": "Saves the current values, then sets them for the session with WlanSetInterface and restores them afterwards (also after a crash).",
+      "changes": [
+        "wlan_intf_opcode_background_scan_enabled: on → off during the session",
+        "wlan_intf_opcode_media_streaming_mode: off → on during the session"
+      ],
+      "docsUrl": "https://learn.microsoft.com/en-us/windows/win32/api/wlanapi/nf-wlanapi-wlansetinterface"
+    },
+    "helpsWhen": [
+      "Regular ping spikes on Wi-Fi"
+    ],
+    "doesNotHelpWhen": [
+      "Wired connections"
+    ],
+    "risk": "safe",
+    "sideEffects": [
+      "Wi-Fi doesn't look for better networks during the session"
+    ],
+    "evidence": "experimental",
+    "sources": [
+      "https://learn.microsoft.com/en-us/windows/win32/nativewifi/portal"
+    ],
+    "successMetric": {
+      "kind": "network",
+      "measure": "Ping spikes on Wi-Fi",
+      "testPlan": "Network Analyzer 10-minute test, off vs on."
+    }
+  },
+  {
+    "id": "msi-mode",
+    "name": "MSI mode for the graphics card",
+    "description": "Would switch a device's interrupts to message-signaled (MSI). Held back: device-level, needs a restart, and can stop a device from working.",
+    "category": "system",
+    "icon": "Cpu",
+    "problem": "Some guides claim line-based interrupts add input latency.",
+    "mechanism": {
+      "summary": "Would set MSISupported under the device's Interrupt Management key in the registry, then restart.",
+      "changes": [
+        "HKLM\\SYSTEM\\CurrentControlSet\\Enum\\<device>\\Device Parameters\\Interrupt Management\\MessageSignaledInterruptProperties: MSISupported = 1"
+      ],
+      "docsUrl": "https://learn.microsoft.com/en-us/windows-hardware/drivers/kernel/enabling-message-signaled-interrupts-in-the-registry"
+    },
+    "helpsWhen": [
+      "A specific device whose driver supports MSI but ships with it off"
+    ],
+    "doesNotHelpWhen": [
+      "Most modern GPUs and NVMe drives, which already use MSI"
+    ],
+    "risk": "advanced",
+    "sideEffects": [
+      "A device that doesn't support MSI can stop working until the value is removed (possibly from Safe Mode)"
+    ],
+    "evidence": "experimental",
+    "sources": [
+      "https://learn.microsoft.com/en-us/windows-hardware/drivers/kernel/enabling-message-signaled-interrupts-in-the-registry"
+    ],
+    "successMetric": {
+      "kind": "latency",
+      "measure": "DPC/ISR latency of the device's driver",
+      "testPlan": "PC Checkup's DPC/ISR trace before and after, plus a Benchmark Lab A/B; needs per-device proof."
+    },
+    "scope": "persistent",
+    "restart": "reboot",
+    "preconditions": [
+      "Windows 10 22H2 or Windows 11"
+    ],
+    "appliesTo": [
+      "win10",
+      "win11"
+    ],
+    "appliedFrom": "pcBoost",
+    "status": "heldBack",
+    "statusReason": "Held back: device-level, needs a restart and can stop devices from working; it would need per-device proof first.",
+    "inHighPerformance": false
+  },
+  {
+    "id": "hpet-dynamic-tick",
+    "name": "HPET and dynamic tick boot settings",
+    "description": "Would change the boot configuration's platform clock or dynamic tick. Held back: often harmful; PC Checkup offers to restore the defaults instead.",
+    "category": "system",
+    "icon": "Timer",
+    "problem": "Guides claim forcing or disabling HPET, or turning off dynamic tick, lowers latency.",
+    "mechanism": {
+      "summary": "Would set useplatformclock or disabledynamictick in the boot configuration (BCD).",
+      "changes": [
+        "bcdedit /set useplatformclock …",
+        "bcdedit /set disabledynamictick …"
+      ],
+      "docsUrl": "https://learn.microsoft.com/en-us/windows-hardware/drivers/devtest/bcdedit--set"
+    },
+    "helpsWhen": [
+      "Rare hardware with a broken timer, on a vendor's advice"
+    ],
+    "doesNotHelpWhen": [
+      "Almost every gaming PC: forcing the platform clock usually raises timer overhead"
+    ],
+    "risk": "advanced",
+    "sideEffects": [
+      "Higher timer overhead and lower frame rates on many PCs",
+      "Boot configuration changes need a restart and can trigger BitLocker recovery"
+    ],
+    "evidence": "experimental",
+    "sources": [
+      "https://learn.microsoft.com/en-us/windows-hardware/drivers/devtest/bcdedit--set"
+    ],
+    "successMetric": {
+      "kind": "fps",
+      "measure": "1% low FPS",
+      "testPlan": "Benchmark Lab A/B: 5 runs off vs 5 runs on, same scene; compare 1% low FPS and frame-time variance (Mann-Whitney U)."
+    },
+    "scope": "persistent",
+    "restart": "reboot",
+    "preconditions": [
+      "Windows 10 22H2 or Windows 11"
+    ],
+    "appliesTo": [
+      "win10",
+      "win11"
+    ],
+    "appliedFrom": "pcBoost",
+    "status": "heldBack",
+    "statusReason": "Held back: often harmful. PC Checkup finds these settings and offers to restore Windows' defaults.",
+    "inHighPerformance": false
+  },
+  {
+    "id": "mpo-off",
+    "name": "Turn off multiplane overlay (MPO)",
+    "description": "Would turn off the display driver's multiplane overlays. Held back: a troubleshooting fix for flicker on some setups, not a boost.",
+    "category": "system",
+    "icon": "Layers",
+    "problem": "On some driver and monitor setups, multiplane overlays cause flicker or stutter in windowed games.",
+    "mechanism": {
+      "summary": "Would set the Desktop Window Manager's overlay test value in the registry so overlays aren't used, then restart.",
+      "changes": [
+        "HKLM\\SOFTWARE\\Microsoft\\Windows\\Dwm: OverlayTestMode = 5"
+      ],
+      "docsUrl": "https://learn.microsoft.com/en-us/windows-hardware/drivers/display/multiplane-overlay-support"
+    },
+    "helpsWhen": [
+      "Flicker or black flashes in windowed or borderless games on affected drivers"
+    ],
+    "doesNotHelpWhen": [
+      "PCs without flicker: overlays save GPU work and power"
+    ],
+    "risk": "moderate",
+    "sideEffects": [
+      "More GPU and power use for video and windowed games",
+      "Behaviour depends on the Windows version"
+    ],
+    "evidence": "experimental",
+    "sources": [
+      "https://learn.microsoft.com/en-us/windows-hardware/drivers/display/multiplane-overlay-support"
+    ],
+    "successMetric": {
+      "kind": "fps",
+      "measure": "Frame-time spikes in windowed mode",
+      "testPlan": "Benchmark Lab A/B: 5 runs off vs 5 runs on, same scene; compare 1% low FPS and frame-time variance (Mann-Whitney U)."
+    },
+    "scope": "persistent",
+    "restart": "reboot",
+    "preconditions": [
+      "Windows 10 22H2 or Windows 11"
+    ],
+    "appliesTo": [
+      "win10",
+      "win11"
+    ],
+    "appliedFrom": "pcBoost",
+    "status": "heldBack",
+    "statusReason": "Held back: a troubleshooting fix, not a boost, and its behaviour depends on the Windows version. It may come back as a verified PC Checkup fix.",
+    "inHighPerformance": false
+  }
+]

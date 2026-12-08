@@ -68,7 +68,9 @@ fn op_applied(sys: &dyn Sys, op: &Op) -> Result<bool, String> {
             let s = sys.active_scheme()?.to_ascii_lowercase();
             s != BALANCED && s != SAVER
         }
+        Op::Scheme { guid } => sys.active_scheme()?.eq_ignore_ascii_case(guid),
         Op::Spi { setting, value } => sys.spi_get(*setting)? == *value,
+        Op::DxPref { entry, value } => crate::dx::get(&dx_string(sys)?, entry).as_deref() == Some(value.as_str()),
     })
 }
 
@@ -81,14 +83,22 @@ fn check_scope(m: &Manifest, sys: &dyn Sys) -> Result<(), String> {
 
 pub fn check(m: &Manifest, sys: &dyn Sys) -> Status {
     if let Some(r) = &m.unsupported {
-        return Status { state: State::Unsupported, reason: Some(r.clone()) };
+        return Status {
+            state: State::Unsupported,
+            reason: Some(r.clone()),
+        };
     }
     let mut applied = 0;
     for op in &m.ops {
         match op_applied(sys, op) {
             Ok(true) => applied += 1,
             Ok(false) => {}
-            Err(e) => return Status { state: State::Unsupported, reason: Some(format!("Not available on this PC: {e}.")) },
+            Err(e) => {
+                return Status {
+                    state: State::Unsupported,
+                    reason: Some(format!("Not available on this PC: {e}.")),
+                }
+            }
         }
     }
     let state = if applied == m.ops.len() {
@@ -106,19 +116,69 @@ fn snapshot(sys: &dyn Sys, op: &Op) -> Result<Prev, String> {
     Ok(match op {
         Op::Reg { root, key, name, .. } => {
             let key = expand(sys, key)?;
-            Prev::Reg { root: *root, value: sys.reg_get(*root, &key, name)?, key, name: name.clone() }
+            Prev::Reg {
+                root: *root,
+                value: sys.reg_get(*root, &key, name)?,
+                key,
+                name: name.clone(),
+            }
         }
         Op::Service { name, .. } => Prev::Service {
             name: name.clone(),
-            start: sys.service_start(name)?.ok_or_else(|| format!("the {name} service is not installed"))?,
+            start: sys
+                .service_start(name)?
+                .ok_or_else(|| format!("the {name} service is not installed"))?,
         },
         Op::PowerAc { subgroup, setting, .. } => {
             let scheme = sys.active_scheme()?;
-            Prev::PowerAc { value: sys.power_ac(&scheme, subgroup, setting)?, scheme, subgroup: subgroup.clone(), setting: setting.clone() }
+            Prev::PowerAc {
+                value: sys.power_ac(&scheme, subgroup, setting)?,
+                scheme,
+                subgroup: subgroup.clone(),
+                setting: setting.clone(),
+            }
         }
-        Op::PerformanceScheme => Prev::Scheme { scheme: sys.active_scheme()? },
-        Op::Spi { setting, .. } => Prev::Spi { setting: *setting, value: sys.spi_get(*setting)? },
+        Op::PerformanceScheme | Op::Scheme { .. } => Prev::Scheme {
+            scheme: sys.active_scheme()?,
+        },
+        Op::Spi { setting, .. } => Prev::Spi {
+            setting: *setting,
+            value: sys.spi_get(*setting)?,
+        },
+        Op::DxPref { entry, .. } => Prev::DxPref {
+            entry: entry.clone(),
+            value: crate::dx::get(&dx_string(sys)?, entry),
+        },
     })
+}
+
+/// The DirectX preferences string (empty when Windows has none yet).
+fn dx_string(sys: &dyn Sys) -> Result<String, String> {
+    if sys.scope() != crate::model::Scope::User {
+        return Err("DirectX graphics preferences are per user".into());
+    }
+    Ok(match sys.reg_get(crate::model::Root::Hkcu, crate::dx::KEY, crate::dx::VALUE)? {
+        Some(crate::model::RegValue::Sz(s)) => s,
+        _ => String::new(),
+    })
+}
+
+/// Writes one entry (`None` removes it); removes the value when nothing is left.
+fn dx_write(sys: &dyn Sys, entry: &str, value: Option<&str>) -> Result<(), String> {
+    if !crate::dx::valid_part(entry) || value.is_some_and(|v| !crate::dx::valid_part(v)) {
+        return Err("refused: unexpected DirectX preference data".into());
+    }
+    let next = crate::dx::set(&dx_string(sys)?, entry, value);
+    if next.is_empty() {
+        sys.reg_delete(crate::model::Root::Hkcu, crate::dx::KEY, crate::dx::VALUE)
+    } else {
+        sys.reg_set(
+            crate::model::Root::Hkcu,
+            crate::dx::KEY,
+            crate::dx::VALUE,
+            &crate::model::RegValue::Sz(next),
+        )
+    }
 }
 
 fn describe(op: &Op, prev: &Prev) -> String {
@@ -132,7 +192,14 @@ fn describe(op: &Op, prev: &Prev) -> String {
         (Op::Service { name, start }, Prev::Service { start: old, .. }) => format!("Service {name}: {old:?} → {start:?}"),
         (Op::PowerAc { value, .. }, Prev::PowerAc { value: old, .. }) => format!("Active power plan setting: {old} → {value}"),
         (Op::PerformanceScheme, Prev::Scheme { scheme }) => format!("Power plan: {scheme} → high-performance plan"),
+        (Op::Scheme { guid }, Prev::Scheme { scheme }) => format!("Power plan: {scheme} → {guid}"),
         (Op::Spi { setting, value }, Prev::Spi { value: old, .. }) => format!("{setting:?}: {old:?} → {value:?}"),
+        (Op::DxPref { entry, value }, Prev::DxPref { value: old, .. }) => format!(
+            "HKCU\\{}\\{} entry {entry}: {} → {value}",
+            crate::dx::KEY,
+            crate::dx::VALUE,
+            old.as_deref().unwrap_or("not set")
+        ),
         _ => "change".into(),
     }
 }
@@ -141,6 +208,9 @@ fn show(v: &crate::model::RegValue) -> String {
     match v {
         crate::model::RegValue::Dword(d) => format!("0x{d:X}"),
         crate::model::RegValue::Sz(s) => format!("\"{s}\""),
+        crate::model::RegValue::MultiSz(v) if v.is_empty() => "(empty list)".into(),
+        crate::model::RegValue::MultiSz(v) => format!("{v:?}"),
+        crate::model::RegValue::Binary(b) => b.iter().map(|x| format!("{x:02X}")).collect::<Vec<_>>().join(" "),
     }
 }
 
@@ -153,7 +223,9 @@ fn write(sys: &dyn Sys, op: &Op, prev: &Prev) -> Result<(), String> {
             let s = sys.performance_scheme()?;
             sys.set_active_scheme(&s)
         }
+        (Op::Scheme { guid }, _) => sys.set_active_scheme(guid),
         (Op::Spi { setting, value }, _) => sys.spi_set(*setting, value),
+        (Op::DxPref { entry, value }, _) => dx_write(sys, entry, Some(value)),
         _ => Err("internal: snapshot does not match operation".into()),
     }
 }
@@ -161,12 +233,33 @@ fn write(sys: &dyn Sys, op: &Op, prev: &Prev) -> Result<(), String> {
 /// Restores one snapshot.
 pub fn restore(sys: &dyn Sys, prev: &Prev) -> Result<(), String> {
     match prev {
-        Prev::Reg { root, key, name, value: Some(v) } => sys.reg_set(*root, key, name, v),
-        Prev::Reg { root, key, name, value: None } => sys.reg_delete(*root, key, name),
+        Prev::Reg {
+            root,
+            key,
+            name,
+            value: Some(v),
+        } => sys.reg_set(*root, key, name, v),
+        Prev::Reg {
+            root,
+            key,
+            name,
+            value: None,
+        } => sys.reg_delete(*root, key, name),
+        // Rule 3.1.7: an undo never switches Windows Update off again. If it was Disabled before
+        // the repair, it goes back to Manual (its default) instead (D-v3-32).
+        Prev::Service { name, start } if name.eq_ignore_ascii_case("wuauserv") && *start == StartType::Disabled => {
+            sys.set_service_start(name, StartType::Manual)
+        }
         Prev::Service { name, start } => sys.set_service_start(name, *start),
-        Prev::PowerAc { scheme, subgroup, setting, value } => sys.set_power_ac(scheme, subgroup, setting, *value),
+        Prev::PowerAc {
+            scheme,
+            subgroup,
+            setting,
+            value,
+        } => sys.set_power_ac(scheme, subgroup, setting, *value),
         Prev::Scheme { scheme } => sys.set_active_scheme(scheme),
         Prev::Spi { setting, value } => sys.spi_set(*setting, value),
+        Prev::DxPref { entry, value } => dx_write(sys, entry, value.as_deref()),
     }
 }
 
@@ -210,6 +303,70 @@ pub fn apply(m: &Manifest, sys: &dyn Sys, dry_run: bool) -> Result<Applied, Stri
     Ok(Applied { prev, changes })
 }
 
+/// Undo data comes from the journal file. Before the Core (SYSTEM) writes it back, every snapshot
+/// must name a setting the tweak's own manifest touches, so an edited journal cannot turn
+/// "revert" into an arbitrary registry, service or power write (Step 1 review; rule 3.1.11).
+pub fn prev_matches_manifest(id: &str, prev: &[Prev]) -> Result<(), String> {
+    let all = crate::model::all_manifests();
+    let m = all.iter().find(|m| m.id == id).ok_or_else(|| format!("unknown tweak {id}"))?;
+    for p in prev {
+        let ok = m.ops.iter().any(|op| match (op, p) {
+            (
+                Op::Reg { root, key, name, .. },
+                Prev::Reg {
+                    root: r2,
+                    key: k2,
+                    name: n2,
+                    ..
+                },
+            ) => root == r2 && name.eq_ignore_ascii_case(n2) && key_matches(key, k2),
+            (Op::Service { name, .. }, Prev::Service { name: n2, .. }) => name.eq_ignore_ascii_case(n2),
+            (
+                Op::PowerAc { subgroup, setting, .. },
+                Prev::PowerAc {
+                    subgroup: s2, setting: t2, ..
+                },
+            ) => subgroup.eq_ignore_ascii_case(s2) && setting.eq_ignore_ascii_case(t2),
+            (Op::PerformanceScheme | Op::Scheme { .. }, Prev::Scheme { scheme }) => is_guid(scheme),
+            (Op::Spi { setting, .. }, Prev::Spi { setting: s2, .. }) => setting == s2,
+            (Op::DxPref { entry, .. }, Prev::DxPref { entry: e2, value }) => {
+                entry.eq_ignore_ascii_case(e2) && value.as_deref().is_none_or(crate::dx::valid_part)
+            }
+            _ => false,
+        });
+        if !ok {
+            return Err(format!(
+                "the journal's undo data for {id} does not match the tweak, so it was not reverted"
+            ));
+        }
+    }
+    Ok(())
+}
+
+fn is_guid(s: &str) -> bool {
+    let t = s.strip_prefix('{').and_then(|t| t.strip_suffix('}')).unwrap_or(s);
+    t.len() == 36 && t.chars().all(|c| c.is_ascii_hexdigit() || c == '-')
+}
+
+/// Manifest key (may end in a placeholder) against a resolved key from the journal.
+fn key_matches(pattern: &str, key: &str) -> bool {
+    if let Some(prefix) = pattern.strip_suffix("$adapterGuid") {
+        return key.len() > prefix.len()
+            && key.is_char_boundary(prefix.len())
+            && key[..prefix.len()].eq_ignore_ascii_case(prefix)
+            && is_guid(&key[prefix.len()..]);
+    }
+    if pattern == "$adapterClassKey" {
+        let class = crate::win::NET_CLASS;
+        return key.len() == class.len() + 5
+            && key.is_char_boundary(class.len())
+            && key[..class.len()].eq_ignore_ascii_case(class)
+            && key[class.len()..].starts_with('\\')
+            && key[class.len() + 1..].chars().all(|c| c.is_ascii_digit());
+    }
+    pattern.eq_ignore_ascii_case(key)
+}
+
 /// Reverts from a snapshot, newest first. Returns the first error after trying every step.
 pub fn revert(sys: &dyn Sys, prev: &[Prev]) -> Result<(), String> {
     let mut first_err = None;
@@ -219,4 +376,67 @@ pub fn revert(sys: &dyn Sys, prev: &[Prev]) -> Result<(), String> {
         }
     }
     first_err.map_or(Ok(()), Err)
+}
+
+#[cfg(test)]
+mod prev_tests {
+    use super::*;
+    use crate::model::{RegValue, Root, StartType};
+
+    fn reg(key: &str, name: &str) -> Prev {
+        Prev::Reg {
+            root: Root::Hklm,
+            key: key.into(),
+            name: name.into(),
+            value: Some(RegValue::Dword(1)),
+        }
+    }
+
+    #[test]
+    fn undo_never_disables_windows_update() {
+        let sys = crate::fake::FakeSys::new(crate::model::Scope::Machine);
+        let prev = [Prev::Service {
+            name: "wuauserv".into(),
+            start: StartType::Disabled,
+        }];
+        revert(&sys, &prev).unwrap();
+        assert_eq!(sys.service_start("wuauserv").unwrap(), Some(StartType::Manual));
+        let other = [Prev::Service {
+            name: "WSearch".into(),
+            start: StartType::Disabled,
+        }];
+        revert(&sys, &other).unwrap();
+        assert_eq!(sys.service_start("WSearch").unwrap(), Some(StartType::Disabled));
+    }
+
+    #[test]
+    fn edited_undo_data_is_refused() {
+        let iface = r"SYSTEM\CurrentControlSet\Services\Tcpip\Parameters\Interfaces\";
+        let guid = format!("{iface}{{0b6a3c1e-1111-2222-3333-444455556666}}");
+        assert!(prev_matches_manifest("nagle", &[reg(&guid, "TcpAckFrequency"), reg(&guid, "TCPNoDelay")]).is_ok());
+        let class = format!(r"{}\0007", crate::win::NET_CLASS);
+        assert!(prev_matches_manifest("nic-power", &[reg(&class, "PnPCapabilities")]).is_ok());
+        // An IFEO write smuggled into a tweak entry is refused.
+        let ifeo = r"SOFTWARE\Microsoft\Windows NT\CurrentVersion\Image File Execution Options\x.exe";
+        assert!(prev_matches_manifest("nagle", &[reg(ifeo, "Debugger")]).is_err());
+        assert!(prev_matches_manifest("nagle", &[reg(&format!(r"{iface}..\..\x"), "TCPNoDelay")]).is_err());
+        assert!(prev_matches_manifest("nic-power", &[reg(&format!(r"{}\..\x", crate::win::NET_CLASS), "PnPCapabilities")]).is_err());
+        assert!(prev_matches_manifest("no-such-tweak", &[]).is_err());
+        let svc = Prev::Service {
+            name: "WinDefend".into(),
+            start: StartType::Disabled,
+        };
+        assert!(prev_matches_manifest("sysmain", &[svc]).is_err());
+    }
+
+    /// Every snapshot `apply` produces for every manifest passes the check (no false refusals).
+    #[test]
+    fn genuine_undo_data_always_passes() {
+        for m in crate::model::manifests().iter().filter(|m| m.unsupported.is_none()) {
+            let sys = crate::fake::FakeSys::new(m.scope);
+            if let Ok(a) = apply(m, &sys, false) {
+                prev_matches_manifest(&m.id, &a.prev).unwrap_or_else(|e| panic!("{}: {e}", m.id));
+            }
+        }
+    }
 }

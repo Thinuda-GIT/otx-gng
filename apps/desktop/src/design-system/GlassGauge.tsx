@@ -21,6 +21,13 @@ export function GlassGauge({ value, size = 168, stroke = 12, color = "var(--rgb-
   const text = useTransform(mv, (v) => Math.round(v).toString());
 
   useEffect(() => {
+    // While idle or with motion off, jump: a spring per 1 Hz update never settles, so the glass
+    // panel around the gauge would be redrawn at full frame rate all the time (Step 2).
+    const root = document.documentElement;
+    if (root.hasAttribute("data-idle") || root.dataset.motion === "reduced" || root.hasAttribute("data-paused")) {
+      mv.set(value);
+      return;
+    }
     const ctl = animate(mv, value, { type: "spring", stiffness: 120, damping: 22 });
     return () => ctl.stop();
   }, [value, mv]);

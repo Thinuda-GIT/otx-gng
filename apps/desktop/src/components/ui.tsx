@@ -1,15 +1,22 @@
 /** Page-level building blocks shared by all pages. */
+import { tr } from "../i18n";
+import "../i18n/ui/components_ui";
 import type { ReactNode } from "react";
 import { Glass, GlassToggle, GlassTooltip, TierBadge } from "../design-system";
 
 export function PageHeader({ title, subtitle, tier, actions }: { title: string; subtitle?: string; tier?: 0 | 1 | 2; actions?: ReactNode }) {
+  const slug = title.toUpperCase().replace(/[^A-Z0-9]+/g, "_").replace(/^_|_$/g, "");
   return (
     <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
       <div className="min-w-0">
+        <div className="hud-kicker mb-2" aria-hidden>
+          OTX.GNG <span className="sep">//</span>{" "}{tr("ui.components_ui.sys")}{slug} <span className="sep">//</span> THINUDA
+        </div>
         <div className="flex items-center gap-3">
-          <h1 className="text-[34px] leading-none text-t1">{title}</h1>
+          <h1 className="font-display neon-text text-[32px] leading-none">{title}</h1>
           {tier !== undefined && <TierBadge tier={tier} />}
         </div>
+        <div className="hud-rule" aria-hidden />
         {subtitle && <p className="mt-2 max-w-3xl text-t2">{subtitle}</p>}
       </div>
       {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
@@ -36,6 +43,8 @@ export function Panel({
 }) {
   return (
     <Glass className={`${pad ? "p-5" : ""} ${className}`} tint={tint}>
+      <span className="hud-corners hud-corners--soft" aria-hidden />
+      <span className="hud-frame" aria-hidden />
       {(title || right) && (
         <div className={`mb-4 flex items-center justify-between gap-3 ${pad ? "" : "px-5 pt-5"}`}>
           <div className="flex items-center gap-2">

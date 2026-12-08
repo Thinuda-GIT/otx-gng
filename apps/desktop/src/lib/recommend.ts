@@ -1,4 +1,6 @@
 /** First-run recommendations from real hardware facts. Pure and unit-tested. */
+import { tr } from "../i18n";
+import "../i18n/ui/lib_recommend";
 import type { SystemInfo } from "../backend/types";
 
 export interface Recommendation {
@@ -13,10 +15,10 @@ export function recommend(info: SystemInfo): Recommendation {
   const laptop = info.power.formFactor === "laptop";
   const ramGb = info.ramMb / 1024;
 
-  if (ramGb > 0 && ramGb <= 8.5) reasons.push(`${ramGb.toFixed(0)} GB of RAM: cleaning memory before games is likely to help.`);
-  else if (ramGb > 8.5) reasons.push(`${ramGb.toFixed(0)} GB of RAM: memory cleaning will rarely matter, so Smart mode stays gentle.`);
+  if (ramGb > 0 && ramGb <= 8.5) reasons.push(tr("ui.lib_recommend.gbOfRamCleaningMemory", { v: ramGb.toFixed(0) }));
+  else if (ramGb > 8.5) reasons.push(tr("ui.lib_recommend.gbOfRamMemoryCleaning", { v: ramGb.toFixed(0) }));
 
-  if (info.cpu.hybrid) reasons.push("Hybrid CPU: games will prefer performance cores through CPU Sets (no hard affinity).");
+  if (info.cpu.hybrid) reasons.push(tr("ui.lib_recommend.hybridCpuGamesWillPrefer"));
   if (!info.gpus.some((g) => !g.integrated) && info.gpus.length > 0) cautions.push("Integrated graphics only: glass effects use the lighter mode automatically.");
   if (info.disk?.kind === "hdd") cautions.push("Windows is on a hard disk: SysMain and Search indexing stay on, because turning them off can slow an HDD.");
   if (laptop) cautions.push("Laptop: high-performance power settings raise heat and battery use; they apply only while a game runs.");

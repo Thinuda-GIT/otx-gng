@@ -27,7 +27,12 @@ pub fn parse_instance(name: &str, value: f64) -> Option<EngineSample> {
     let luid = format!("{}_{}", parts.next()?, parts.next()?);
     let tail = parts.next()?;
     let engtype = tail.split("engtype_").nth(1)?.to_string();
-    Some(EngineSample { pid: pid.parse().ok()?, luid, engtype, value: value.max(0.0) })
+    Some(EngineSample {
+        pid: pid.parse().ok()?,
+        luid,
+        engtype,
+        value: value.max(0.0),
+    })
 }
 
 /// Per-process (gpu %, busiest engine type).
@@ -75,14 +80,22 @@ mod tests {
     #[test]
     fn parses_instance_names() {
         let s = parse_instance("pid_1234_luid_0x00000000_0x0000F1A2_phys_0_eng_3_engtype_3D", 12.5).unwrap();
-        assert_eq!((s.pid, s.luid.as_str(), s.engtype.as_str(), s.value), (1234, "0x00000000_0x0000F1A2", "3D", 12.5));
+        assert_eq!(
+            (s.pid, s.luid.as_str(), s.engtype.as_str(), s.value),
+            (1234, "0x00000000_0x0000F1A2", "3D", 12.5)
+        );
         assert!(parse_instance("_Total", 1.0).is_none());
         assert!(parse_instance("pid_x_luid_a_b_engtype_3D", 1.0).is_none());
     }
 
     #[test]
     fn aggregates_like_task_manager() {
-        let mk = |pid, luid: &str, eng: &str, v| EngineSample { pid, luid: luid.into(), engtype: eng.into(), value: v };
+        let mk = |pid, luid: &str, eng: &str, v| EngineSample {
+            pid,
+            luid: luid.into(),
+            engtype: eng.into(),
+            value: v,
+        };
         let samples = vec![
             mk(10, "A", "3D", 30.0),
             mk(10, "A", "3D", 25.0), // second 3D engine of the same process: summed

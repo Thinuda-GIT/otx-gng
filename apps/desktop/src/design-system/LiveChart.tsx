@@ -1,15 +1,26 @@
 /** Canvas line/area chart (no chart library). Redraws only when data changes, inside rAF,
  *  and never while the UI is paused (game in foreground). DPR-aware. */
+import { tr } from "../i18n";
+import "../i18n/ui/designsystem_liveChart";
 import { useEffect, useRef } from "react";
 import { useLive } from "../store/live";
 
-/** Canvas cannot read CSS variables, so "var(--rgb-x)" is resolved from the root element. */
-function resolveRgb(color: string): string {
+/** "#rgb" / "#rrggbb" → "r g b"; anything else unchanged. */
+export function hexToRgb(c: string): string {
+  const m = /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(c.trim());
+  if (!m) return c.trim();
+  const h = m[1]!.length === 3 ? [...m[1]!].map((x) => x + x).join("") : m[1]!;
+  return [0, 2, 4].map((i) => parseInt(h.slice(i, i + 2), 16)).join(" ");
+}
+
+/** Canvas cannot read CSS variables, so "var(--x)" is resolved from the root element. Accepts
+ *  "r g b" tokens and hex colour tokens (e.g. var(--accent), which holds "#1ef2a0"). */
+export function resolveRgb(color: string): string {
   const m = /^var\((--[\w-]+)\)$/.exec(color.trim());
-  if (!m) return color.trim();
+  if (!m) return hexToRgb(color);
   const v = getComputedStyle(document.documentElement).getPropertyValue(m[1]!).trim();
   // Tokens may themselves reference another var (e.g. --rgb-accent: var(--rgb-green))
-  return v.startsWith("var(") ? resolveRgb(v) : v || "255 255 255";
+  return v.startsWith("var(") ? resolveRgb(v) : hexToRgb(v) || "255 255 255";
 }
 
 export interface Series {
@@ -92,10 +103,23 @@ export function LiveChart({ series, max, height = 120, grid = true, ariaLabel }:
     return () => cancelAnimationFrame(frame.current);
   }, [series, max, grid, paused]);
 
-  return <canvas ref={ref} role="img" aria-label={ariaLabel} className="block w-full" style={{ height }} />;
+  return <canvas ref={ref} role="img" aria-label={chartSummary(ariaLabel, series)} className="block w-full" style={{ height }} />;
+}
+
+/** Text summary for screen readers: latest, low and high of each series (Step 3 accessibility). */
+export function chartSummary(label: string, series: Series[]): string {
+  const parts = series
+    .filter((s) => s.values.length > 0)
+    .map((s) => {
+      const v = s.values;
+      const r = (n: number) => (Math.abs(n) >= 10 ? Math.round(n) : Math.round(n * 10) / 10);
+      const name = s.label ? `${s.label}: ` : "";
+      return name + tr("ui.designsystem_liveChart.nowLowHigh", { now: r(v[v.length - 1]!), low: r(Math.min(...v)), high: r(Math.max(...v)) });
+    });
+  return parts.length ? `${label}. ${parts.join("; ")}.` : `${label}. ${tr("ui.designsystem_liveChart.noData")}`;
 }
 
 /** Tiny sparkline, used as a faint "heartbeat" behind key stats. */
-export function Sparkline({ values, color, height = 36 }: { values: number[]; color: string; height?: number }) {
-  return <LiveChart series={[{ values, color, fill: true }]} height={height} grid={false} ariaLabel="Trend" />;
+export function Sparkline({ values, color, height = 36, label = tr("ui.designsystem_liveChart.trend") }: { values: number[]; color: string; height?: number; label?: string }) {
+  return <LiveChart series={[{ values, color, fill: true }]} height={height} grid={false} ariaLabel={label} />;
 }

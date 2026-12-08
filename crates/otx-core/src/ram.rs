@@ -11,13 +11,16 @@ use crate::journal::{Entry, RevertOp};
 use otx_protocol::{ProcessRef, RamCleanReport, RamMethod};
 use windows::core::{HSTRING, PCWSTR};
 use windows::Win32::Foundation::{CloseHandle, HANDLE, LUID};
-use windows::Win32::Security::{AdjustTokenPrivileges, LookupPrivilegeValueW, LUID_AND_ATTRIBUTES, SE_PRIVILEGE_ENABLED, TOKEN_ADJUST_PRIVILEGES, TOKEN_PRIVILEGES, TOKEN_QUERY};
+use windows::Win32::Security::{
+    AdjustTokenPrivileges, LookupPrivilegeValueW, LUID_AND_ATTRIBUTES, SE_PRIVILEGE_ENABLED, TOKEN_ADJUST_PRIVILEGES, TOKEN_PRIVILEGES,
+    TOKEN_QUERY,
+};
 use windows::Win32::System::Memory::SetSystemFileCacheSize;
 use windows::Win32::System::ProcessStatus::EmptyWorkingSet;
 use windows::Win32::System::SystemInformation::{GlobalMemoryStatusEx, MEMORYSTATUSEX};
 use windows::Win32::System::Threading::{
     GetCurrentProcess, GetProcessInformation, OpenProcessToken, ProcessMemoryPriority, SetProcessInformation, MEMORY_PRIORITY,
-    MEMORY_PRIORITY_INFORMATION, MEMORY_PRIORITY_LOW, PROCESS_QUERY_LIMITED_INFORMATION, PROCESS_SET_INFORMATION, PROCESS_SET_QUOTA,
+    MEMORY_PRIORITY_INFORMATION, MEMORY_PRIORITY_LOW,
 };
 
 #[link(name = "ntdll")]
@@ -27,11 +30,29 @@ unsafe extern "system" {
 const SYSTEM_MEMORY_LIST_INFORMATION: i32 = 80;
 const MEMORY_FLUSH_MODIFIED_LIST: u32 = 3;
 const MEMORY_PURGE_STANDBY_LIST: u32 = 4;
+const MEMORY_PURGE_LOW_PRIORITY_STANDBY_LIST: u32 = 5;
 
 pub fn available_mb() -> u64 {
-    let mut m = MEMORYSTATUSEX { dwLength: std::mem::size_of::<MEMORYSTATUSEX>() as u32, ..Default::default() };
+    let mut m = MEMORYSTATUSEX {
+        dwLength: std::mem::size_of::<MEMORYSTATUSEX>() as u32,
+        ..Default::default()
+    };
     let _ = unsafe { GlobalMemoryStatusEx(&mut m) };
     m.ullAvailPhys / 1_048_576
+}
+
+/// Available memory and commit charge in percent (Boost step 8 pressure rule).
+pub fn pressure() -> crate::pipeline::Memory {
+    let mut m = MEMORYSTATUSEX {
+        dwLength: std::mem::size_of::<MEMORYSTATUSEX>() as u32,
+        ..Default::default()
+    };
+    let _ = unsafe { GlobalMemoryStatusEx(&mut m) };
+    let pct = |part: u64, whole: u64| if whole == 0 { 0.0 } else { part as f64 * 100.0 / whole as f64 };
+    crate::pipeline::Memory {
+        available_pct: pct(m.ullAvailPhys, m.ullTotalPhys),
+        commit_pct: pct(m.ullTotalPageFile.saturating_sub(m.ullAvailPageFile), m.ullTotalPageFile),
+    }
 }
 
 fn enable_privilege(name: &str) -> Result<(), String> {
@@ -40,7 +61,13 @@ fn enable_privilege(name: &str) -> Result<(), String> {
         OpenProcessToken(GetCurrentProcess(), TOKEN_ADJUST_PRIVILEGES | TOKEN_QUERY, &mut token).map_err(|e| e.to_string())?;
         let mut luid = LUID::default();
         let r = LookupPrivilegeValueW(PCWSTR::null(), &HSTRING::from(name), &mut luid);
-        let tp = TOKEN_PRIVILEGES { PrivilegeCount: 1, Privileges: [LUID_AND_ATTRIBUTES { Luid: luid, Attributes: SE_PRIVILEGE_ENABLED }] };
+        let tp = TOKEN_PRIVILEGES {
+            PrivilegeCount: 1,
+            Privileges: [LUID_AND_ATTRIBUTES {
+                Luid: luid,
+                Attributes: SE_PRIVILEGE_ENABLED,
+            }],
+        };
         let r2 = r.and_then(|_| AdjustTokenPrivileges(token, false, Some(&tp), 0, None, None));
         let last = windows::Win32::Foundation::GetLastError();
         let _ = CloseHandle(token);
@@ -66,20 +93,37 @@ fn memory_list_command(cmd: u32) -> Result<(), String> {
 
 pub fn get_memory_priority(h: HANDLE) -> Option<u32> {
     let mut i = MEMORY_PRIORITY_INFORMATION::default();
-    unsafe { GetProcessInformation(h, ProcessMemoryPriority, (&mut i as *mut MEMORY_PRIORITY_INFORMATION).cast(), std::mem::size_of::<MEMORY_PRIORITY_INFORMATION>() as u32) }.ok()?;
+    unsafe {
+        GetProcessInformation(
+            h,
+            ProcessMemoryPriority,
+            (&mut i as *mut MEMORY_PRIORITY_INFORMATION).cast(),
+            std::mem::size_of::<MEMORY_PRIORITY_INFORMATION>() as u32,
+        )
+    }
+    .ok()?;
     Some(i.MemoryPriority.0)
 }
 
 pub fn set_memory_priority(h: HANDLE, p: u32) -> Result<(), String> {
-    let i = MEMORY_PRIORITY_INFORMATION { MemoryPriority: MEMORY_PRIORITY(p) };
-    unsafe { SetProcessInformation(h, ProcessMemoryPriority, (&i as *const MEMORY_PRIORITY_INFORMATION).cast(), std::mem::size_of::<MEMORY_PRIORITY_INFORMATION>() as u32) }
-        .map_err(|e| e.to_string())
+    let i = MEMORY_PRIORITY_INFORMATION {
+        MemoryPriority: MEMORY_PRIORITY(p),
+    };
+    unsafe {
+        SetProcessInformation(
+            h,
+            ProcessMemoryPriority,
+            (&i as *const MEMORY_PRIORITY_INFORMATION).cast(),
+            std::mem::size_of::<MEMORY_PRIORITY_INFORMATION>() as u32,
+        )
+    }
+    .map_err(|e| e.to_string())
 }
 
 /// Revert for one journaled memory-priority batch. Exited processes are skipped.
 pub fn restore_memory_priority(targets: &[(ProcessRef, u32)]) -> Result<(), String> {
     for (t, prio) in targets {
-        if let Ok(p) = crate::process::open(*t, PROCESS_SET_INFORMATION) {
+        if let Ok(p) = crate::process::open(*t, otx_monitor::access::Purpose::Tune) {
             let _ = set_memory_priority(p.handle(), *prio);
         }
     }
@@ -104,7 +148,15 @@ pub fn candidates(allow: &[String], skip: &[String]) -> Vec<(ProcessRef, String)
                 && n != "otx-gng.exe"
                 && n != "otx.gng.exe"
         })
-        .map(|p| (ProcessRef { pid: p.pid, create_time: p.create_time }, p.name))
+        .map(|p| {
+            (
+                ProcessRef {
+                    pid: p.pid,
+                    create_time: p.create_time,
+                },
+                p.name,
+            )
+        })
         .collect()
 }
 
@@ -116,7 +168,10 @@ pub struct Outcome {
 pub fn clean(methods: &[RamMethod], allow: &[String], skip: &[String], dry_run: bool) -> Outcome {
     let before = available_mb();
     let mut done = Vec::new();
-    let mut skipped = vec!["Protected system, security, audio, GPU-driver and anti-cheat processes".to_string(), "Windows services".to_string()];
+    let mut skipped = vec![
+        "Protected system, security, audio, GPU-driver and anti-cheat processes".to_string(),
+        "Windows services".to_string(),
+    ];
     if !allow.is_empty() {
         skipped.push(format!("Allow-listed: {}", allow.join(", ")));
     }
@@ -132,7 +187,7 @@ pub fn clean(methods: &[RamMethod], allow: &[String], skip: &[String], dry_run: 
         } else {
             let mut changed = Vec::new();
             for (r, _) in &procs {
-                if let Ok(t) = crate::process::open(*r, PROCESS_SET_INFORMATION) {
+                if let Ok(t) = crate::process::open(*r, otx_monitor::access::Purpose::Tune) {
                     if let Some(prev) = get_memory_priority(t.handle()) {
                         if prev > MEMORY_PRIORITY_LOW.0 && set_memory_priority(t.handle(), MEMORY_PRIORITY_LOW.0).is_ok() {
                             changed.push((*r, prev));
@@ -140,14 +195,17 @@ pub fn clean(methods: &[RamMethod], allow: &[String], skip: &[String], dry_run: 
                     }
                 }
             }
-            done.push(format!("Lowered memory priority of {} background processes (restored automatically)", changed.len()));
+            done.push(format!(
+                "Lowered memory priority of {} background processes (restored automatically)",
+                changed.len()
+            ));
             if !changed.is_empty() {
                 journal = Some(Entry {
                     id: crate::server::random_hex(8),
                     created_unix: crate::process::now_unix(),
                     title: "Background apps: low memory priority".into(),
                     detail: format!("{} processes", changed.len()),
-                    temporary: true,
+                    scope: crate::journal::ChangeScope::Session,
                     revert: RevertOp::MemoryPriority { targets: changed },
                 });
             }
@@ -159,7 +217,7 @@ pub fn clean(methods: &[RamMethod], allow: &[String], skip: &[String], dry_run: 
         } else {
             let mut n = 0;
             for (r, _) in &procs {
-                if let Ok(t) = crate::process::open(*r, PROCESS_SET_QUOTA) {
+                if let Ok(t) = crate::process::open(*r, otx_monitor::access::Purpose::TrimWorkingSet) {
                     if unsafe { EmptyWorkingSet(t.handle()) }.is_ok() {
                         n += 1;
                     }
@@ -180,31 +238,59 @@ pub fn clean(methods: &[RamMethod], allow: &[String], skip: &[String], dry_run: 
             }
         }
     };
-    system(RamMethod::FlushModified, "flush the modified page list", &|| memory_list_command(MEMORY_FLUSH_MODIFIED_LIST));
-    system(RamMethod::PurgeStandby, "purge the standby list", &|| memory_list_command(MEMORY_PURGE_STANDBY_LIST));
+    system(RamMethod::FlushModified, "flush the modified page list", &|| {
+        memory_list_command(MEMORY_FLUSH_MODIFIED_LIST)
+    });
+    system(RamMethod::PurgeLowPriorityStandby, "purge the low-priority standby list", &|| {
+        memory_list_command(MEMORY_PURGE_LOW_PRIORITY_STANDBY_LIST)
+    });
+    // With both purges asked for (Smart mode when Critical), the full list goes only if memory is
+    // still Critical after the low-priority purge (MASTER_PROMPT 8.2).
+    let kept_rest = methods.contains(&RamMethod::PurgeStandby)
+        && methods.contains(&RamMethod::PurgeLowPriorityStandby)
+        && !dry_run
+        && pressure().level() != crate::pipeline::MemoryLevel::Critical;
+    if !kept_rest {
+        system(RamMethod::PurgeStandby, "purge the standby list", &|| {
+            memory_list_command(MEMORY_PURGE_STANDBY_LIST)
+        });
+    }
     system(RamMethod::TrimFileCache, "trim the system file cache", &|| {
         enable_privilege("SeIncreaseQuotaPrivilege")?;
         unsafe { SetSystemFileCacheSize(usize::MAX, usize::MAX, 0) }.map_err(|e| e.to_string())
     });
+    if kept_rest {
+        done.push("Kept the rest of the standby list: memory is no longer critical".into());
+    }
 
     if !dry_run {
         std::thread::sleep(std::time::Duration::from_millis(400)); // let Windows settle before measuring
     }
     let after = available_mb();
     Outcome {
-        report: RamCleanReport { dry_run, available_before_mb: before, available_after_mb: after, freed_mb: after as i64 - before as i64, done, skipped },
+        report: RamCleanReport {
+            dry_run,
+            available_before_mb: before,
+            available_after_mb: after,
+            freed_mb: after as i64 - before as i64,
+            done,
+            skipped,
+        },
         journal,
     }
 }
 
 fn capitalize(s: &str) -> String {
     let mut c = s.chars();
-    c.next().map(|f| f.to_uppercase().collect::<String>() + c.as_str()).unwrap_or_default()
+    c.next()
+        .map(|f| f.to_uppercase().collect::<String>() + c.as_str())
+        .unwrap_or_default()
 }
 
-/// Kept for tests: open a process for memory-priority work.
+/// Test helper: open a process for memory-priority work.
+#[cfg(test)]
 pub fn open_for_priority(r: ProcessRef) -> Option<crate::process::Target> {
-    crate::process::open(r, windows::Win32::System::Threading::PROCESS_ACCESS_RIGHTS(PROCESS_SET_INFORMATION.0 | PROCESS_QUERY_LIMITED_INFORMATION.0)).ok()
+    crate::process::open(r, otx_monitor::access::Purpose::Tune).ok()
 }
 
 #[cfg(test)]
@@ -214,11 +300,18 @@ mod tests {
 
     #[test]
     fn dry_run_reports_without_changing_anything() {
-        let all = [RamMethod::MemoryPriority, RamMethod::TrimWorkingSets, RamMethod::PurgeStandby, RamMethod::FlushModified, RamMethod::TrimFileCache];
+        let all = [
+            RamMethod::MemoryPriority,
+            RamMethod::TrimWorkingSets,
+            RamMethod::PurgeStandby,
+            RamMethod::PurgeLowPriorityStandby,
+            RamMethod::FlushModified,
+            RamMethod::TrimFileCache,
+        ];
         let o = clean(&all, &["discord.exe".into()], &["cs2.exe".into()], true);
         assert!(o.report.dry_run);
         assert!(o.journal.is_none());
-        assert_eq!(o.report.done.len(), 5);
+        assert_eq!(o.report.done.len(), 6);
         assert!(o.report.done.iter().all(|d| d.starts_with("Would")));
     }
 
@@ -235,16 +328,28 @@ mod tests {
     #[test]
     fn memory_priority_and_trim_on_a_throwaway_process() {
         const CREATE_NO_WINDOW: u32 = 0x0800_0000;
-        let mut child = std::process::Command::new("ping").args(["-n", "20", "127.0.0.1"]).stdout(std::process::Stdio::null()).creation_flags(CREATE_NO_WINDOW).spawn().unwrap();
-        let p = otx_monitor::nt::processes().unwrap().into_iter().find(|p| p.pid == child.id()).unwrap();
-        let r = ProcessRef { pid: p.pid, create_time: p.create_time };
+        let mut child = std::process::Command::new("ping")
+            .args(["-n", "20", "127.0.0.1"])
+            .stdout(std::process::Stdio::null())
+            .creation_flags(CREATE_NO_WINDOW)
+            .spawn()
+            .unwrap();
+        let p = otx_monitor::nt::processes()
+            .unwrap()
+            .into_iter()
+            .find(|p| p.pid == child.id())
+            .unwrap();
+        let r = ProcessRef {
+            pid: p.pid,
+            create_time: p.create_time,
+        };
         let t = open_for_priority(r).unwrap();
         let before = get_memory_priority(t.handle()).unwrap();
         set_memory_priority(t.handle(), MEMORY_PRIORITY_LOW.0).unwrap();
         assert_eq!(get_memory_priority(t.handle()), Some(MEMORY_PRIORITY_LOW.0));
         restore_memory_priority(&[(r, before)]).unwrap();
         assert_eq!(get_memory_priority(t.handle()), Some(before));
-        let q = crate::process::open(r, PROCESS_SET_QUOTA).unwrap();
+        let q = crate::process::open(r, otx_monitor::access::Purpose::TrimWorkingSet).unwrap();
         assert!(unsafe { EmptyWorkingSet(q.handle()) }.is_ok());
         child.kill().unwrap();
         let _ = child.wait();

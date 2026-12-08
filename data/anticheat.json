@@ -1,0 +1,342 @@
+{
+  "$schema": "./schemas/anticheat.schema.json",
+  "version": 1,
+  "note": "Starting list from MASTER_PROMPT Appendix C. OTX.GNG never opens a handle to, changes, or blocks anything listed here. 'verified' turns true once names and signers were confirmed on a real installation or in the vendor's documentation. `signers` are vendor-only certificates: anything they sign is anti-cheat. `publisherSigners` also sign the games and launchers themselves, so they identify an anti-cheat only together with one of its process names and never on their own.",
+  "products": [
+    {
+      "id": "vanguard",
+      "name": "Riot Vanguard",
+      "publisher": "Riot Games, Inc.",
+      "signers": [],
+      "publisherSigners": [
+        "Riot Games, Inc."
+      ],
+      "processes": [
+        "vgc.exe",
+        "vgtray.exe"
+      ],
+      "services": [
+        "vgc",
+        "vgk"
+      ],
+      "drivers": [
+        "vgk.sys"
+      ],
+      "kernelLevel": true,
+      "games": [
+        "VALORANT",
+        "League of Legends"
+      ],
+      "notes": "Pre-Check (on-demand) mode needs Windows 11 25H2+, Secure Boot, TPM 2.0, VBS with HVCI and IOMMU.",
+      "sources": [
+        "https://support-valorant.riotgames.com/hc/en-us/articles/360046160933"
+      ],
+      "verified": false
+    },
+    {
+      "id": "eac",
+      "name": "Easy Anti-Cheat",
+      "publisher": "Epic Games, Inc.",
+      "signers": [
+        "Kamu Oy"
+      ],
+      "publisherSigners": [
+        "Epic Games, Inc."
+      ],
+      "processes": [
+        "easyanticheat.exe",
+        "easyanticheat_eos.exe"
+      ],
+      "services": [
+        "EasyAntiCheat",
+        "EasyAntiCheat_EOS"
+      ],
+      "drivers": [
+        "EasyAntiCheat.sys",
+        "EasyAntiCheat_EOS.sys"
+      ],
+      "kernelLevel": true,
+      "games": [
+        "Fortnite",
+        "Apex Legends",
+        "Marvel Rivals",
+        "Elden Ring"
+      ],
+      "notes": "",
+      "sources": [
+        "https://www.easy.ac/en-us/"
+      ],
+      "verified": false
+    },
+    {
+      "id": "battleye",
+      "name": "BattlEye",
+      "publisher": "BattlEye Innovations e.K.",
+      "signers": [
+        "BattlEye Innovations e.K."
+      ],
+      "publisherSigners": [],
+      "processes": [
+        "beservice.exe",
+        "beservice_x64.exe"
+      ],
+      "services": [
+        "BEService"
+      ],
+      "drivers": [
+        "BEDaisy.sys"
+      ],
+      "kernelLevel": true,
+      "games": [
+        "Rainbow Six Siege",
+        "PUBG: BATTLEGROUNDS",
+        "GTA V",
+        "DayZ"
+      ],
+      "notes": "BattlEye's FAQ says non-cheat overlays are generally supported unless a game's developers decide otherwise.",
+      "sources": [
+        "https://www.battleye.com/support/faq/"
+      ],
+      "verified": false
+    },
+    {
+      "id": "faceit",
+      "name": "FACEIT Anti-Cheat",
+      "publisher": "FACEIT Limited",
+      "signers": [
+        "FACEIT Limited"
+      ],
+      "publisherSigners": [],
+      "processes": [
+        "faceit.exe",
+        "faceitservice.exe"
+      ],
+      "services": [
+        "FACEIT"
+      ],
+      "drivers": [
+        "FACEIT.sys"
+      ],
+      "kernelLevel": true,
+      "games": [
+        "Counter-Strike 2 (FACEIT matches)"
+      ],
+      "notes": "Requires Secure Boot and TPM 2.0; blocks the PawnIO driver.",
+      "sources": [
+        "https://support.faceit.com/"
+      ],
+      "verified": false
+    },
+    {
+      "id": "javelin",
+      "name": "EA Javelin Anti-Cheat",
+      "publisher": "Electronic Arts",
+      "signers": [],
+      "publisherSigners": [
+        "Electronic Arts, Inc."
+      ],
+      "processes": [
+        "eaanticheat.gameservice.exe"
+      ],
+      "services": [
+        "EAAntiCheatService"
+      ],
+      "drivers": [],
+      "kernelLevel": true,
+      "games": [
+        "Battlefield 6",
+        "Battlefield 2042",
+        "EA SPORTS FC"
+      ],
+      "notes": "Battlefield 6 requires Secure Boot.",
+      "sources": [
+        "https://help.ea.com/en/articles/platforms/pc-ea-anticheat/"
+      ],
+      "verified": false
+    },
+    {
+      "id": "ricochet",
+      "name": "Activision Ricochet",
+      "publisher": "Activision Publishing Inc.",
+      "signers": [],
+      "publisherSigners": [
+        "Activision Publishing Inc."
+      ],
+      "processes": [],
+      "services": [],
+      "drivers": [],
+      "kernelLevel": true,
+      "games": [
+        "Call of Duty"
+      ],
+      "notes": "Kernel component; Black Ops 7 requires TPM 2.0 and Secure Boot.",
+      "sources": [
+        "https://www.callofduty.com/ricochet"
+      ],
+      "verified": false
+    },
+    {
+      "id": "gameguard",
+      "name": "nProtect GameGuard",
+      "publisher": "INCA Internet Co., Ltd.",
+      "signers": [
+        "INCA Internet Co., Ltd."
+      ],
+      "publisherSigners": [],
+      "processes": [
+        "gamemon.des",
+        "gameguard.exe"
+      ],
+      "services": [],
+      "drivers": [],
+      "kernelLevel": true,
+      "games": [],
+      "notes": "",
+      "sources": [
+        "https://www.inca.co.kr/"
+      ],
+      "verified": false
+    },
+    {
+      "id": "xigncode",
+      "name": "XIGNCODE3",
+      "publisher": "Wellbia.com Co., Ltd.",
+      "signers": [
+        "Wellbia.com Co., Ltd."
+      ],
+      "publisherSigners": [],
+      "processes": [
+        "xigncode.exe"
+      ],
+      "services": [],
+      "drivers": [
+        "xhunter1.sys"
+      ],
+      "kernelLevel": true,
+      "games": [],
+      "notes": "",
+      "sources": [
+        "https://www.wellbia.com/"
+      ],
+      "verified": false
+    },
+    {
+      "id": "ace",
+      "name": "Tencent ACE",
+      "publisher": "Tencent Technology (Shenzhen) Company Limited",
+      "signers": [],
+      "publisherSigners": [
+        "Tencent Technology (Shenzhen) Company Limited"
+      ],
+      "processes": [
+        "sguard64.exe",
+        "sguardsvc64.exe"
+      ],
+      "services": [
+        "AntiCheatExpert Service"
+      ],
+      "drivers": [
+        "ACE-BASE.sys"
+      ],
+      "kernelLevel": true,
+      "games": [],
+      "notes": "",
+      "sources": [
+        "https://ace.qq.com/"
+      ],
+      "verified": false
+    },
+    {
+      "id": "denuvo-ac",
+      "name": "Denuvo Anti-Cheat",
+      "publisher": "Denuvo GmbH",
+      "signers": [
+        "Denuvo GmbH"
+      ],
+      "publisherSigners": [],
+      "processes": [],
+      "services": [
+        "Denuvo Anti-Cheat"
+      ],
+      "drivers": [
+        "denuvo-anti-cheat.sys"
+      ],
+      "kernelLevel": true,
+      "games": [],
+      "notes": "Service and driver.",
+      "sources": [
+        "https://irdeto.com/denuvo/anti-cheat/"
+      ],
+      "verified": false
+    },
+    {
+      "id": "punkbuster",
+      "name": "PunkBuster",
+      "publisher": "Even Balance, Inc.",
+      "signers": [
+        "Even Balance, Inc."
+      ],
+      "publisherSigners": [],
+      "processes": [
+        "pnkbstra.exe",
+        "pnkbstrb.exe"
+      ],
+      "services": [
+        "PnkBstrA",
+        "PnkBstrB"
+      ],
+      "drivers": [],
+      "kernelLevel": false,
+      "games": [],
+      "notes": "Older titles.",
+      "sources": [
+        "https://www.evenbalance.com/"
+      ],
+      "verified": false
+    },
+    {
+      "id": "vac",
+      "name": "Valve Anti-Cheat",
+      "publisher": "Valve Corp.",
+      "signers": [],
+      "publisherSigners": [
+        "Valve Corp."
+      ],
+      "processes": [],
+      "services": [],
+      "drivers": [],
+      "kernelLevel": false,
+      "games": [
+        "Counter-Strike 2",
+        "Dota 2",
+        "Deadlock"
+      ],
+      "notes": "User-mode, inside Steam; no separate process.",
+      "sources": [
+        "https://help.steampowered.com/en/faqs/view/571A-97DA-70E9-FF74"
+      ],
+      "verified": false
+    },
+    {
+      "id": "hyperion",
+      "name": "Byfron Hyperion",
+      "publisher": "Roblox Corporation",
+      "signers": [],
+      "publisherSigners": [
+        "Roblox Corporation"
+      ],
+      "processes": [],
+      "services": [],
+      "drivers": [],
+      "kernelLevel": false,
+      "games": [
+        "Roblox"
+      ],
+      "notes": "Built into the Roblox client.",
+      "sources": [
+        "https://en.help.roblox.com/"
+      ],
+      "verified": false
+    }
+  ]
+}

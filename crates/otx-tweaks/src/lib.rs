@@ -1,14 +1,18 @@
 //! OTX.GNG tweaks: declarative manifests + one generic engine. See `engine` for the contract.
 
+pub mod card;
+pub mod dx;
 pub mod engine;
 pub mod model;
 pub mod win;
 
+pub use card::{cards, TweakCard};
 pub use engine::{apply, check, revert, Applied, State, Status, Sys};
-pub use model::{manifests, Manifest, Prev, Scope};
+pub use model::{all_manifests, manifests, repair_manifests, Manifest, Prev, Scope};
 
+/// A tweak or a repair by id.
 pub fn find(id: &str) -> Option<Manifest> {
-    manifests().into_iter().find(|m| m.id == id)
+    all_manifests().into_iter().find(|m| m.id == id)
 }
 
 /// In-memory system for tests.
@@ -55,17 +59,25 @@ pub mod fake {
             self.scope
         }
         fn reg_get(&self, root: Root, key: &str, name: &str) -> Result<Option<RegValue>, String> {
-            Ok(self.reg.borrow().get(&(root, key.to_ascii_lowercase(), name.to_ascii_lowercase())).cloned())
+            Ok(self
+                .reg
+                .borrow()
+                .get(&(root, key.to_ascii_lowercase(), name.to_ascii_lowercase()))
+                .cloned())
         }
         fn reg_set(&self, root: Root, key: &str, name: &str, value: &RegValue) -> Result<(), String> {
             if self.fail_on.as_deref().is_some_and(|f| key.contains(f)) {
                 return Err("access denied".into());
             }
-            self.reg.borrow_mut().insert((root, key.to_ascii_lowercase(), name.to_ascii_lowercase()), value.clone());
+            self.reg
+                .borrow_mut()
+                .insert((root, key.to_ascii_lowercase(), name.to_ascii_lowercase()), value.clone());
             Ok(())
         }
         fn reg_delete(&self, root: Root, key: &str, name: &str) -> Result<(), String> {
-            self.reg.borrow_mut().remove(&(root, key.to_ascii_lowercase(), name.to_ascii_lowercase()));
+            self.reg
+                .borrow_mut()
+                .remove(&(root, key.to_ascii_lowercase(), name.to_ascii_lowercase()));
             Ok(())
         }
         fn service_start(&self, name: &str) -> Result<Option<StartType>, String> {
@@ -101,8 +113,8 @@ pub mod fake {
         }
         fn resolve(&self, p: &str) -> Result<String, String> {
             match p {
-                "$adapterGuid" => Ok("{abc}".into()),
-                "$adapterClassKey" => Ok(r"SYSTEM\Class\0007".into()),
+                "$adapterGuid" => Ok("{0b6a3c1e-1111-2222-3333-444455556666}".into()),
+                "$adapterClassKey" => Ok(format!(r"{}\0007", crate::win::NET_CLASS)),
                 _ => Err("unknown".into()),
             }
         }
@@ -136,7 +148,14 @@ mod tests {
         }
         // The safety rule from the brief: none of these may ever appear.
         let text = include_str!("../data/manifests.json").to_ascii_lowercase();
-        for banned in ["windefend", "mpssvc", "enablelua", "hypervisorenforcedcodeintegrity", "wuauserv", "secureboot"] {
+        for banned in [
+            "windefend",
+            "mpssvc",
+            "enablelua",
+            "hypervisorenforcedcodeintegrity",
+            "wuauserv",
+            "secureboot",
+        ] {
             assert!(!text.contains(banned), "forbidden tweak target {banned}");
         }
     }
@@ -157,22 +176,90 @@ mod tests {
         }
     }
 
+    /// PC Checkup repairs: start from the broken state an "FPS pack" leaves, repair, verify,
+    /// and undo back to exactly that state. They are never listed as tweaks.
+    #[test]
+    fn repairs_round_trip_from_the_broken_state() {
+        let ids: HashSet<_> = manifests().iter().map(|m| m.id.clone()).collect();
+        let repairs = repair_manifests();
+        assert_eq!(repairs.len(), 5);
+        for m in &repairs {
+            assert!(m.id.starts_with("repair-") && !ids.contains(&m.id));
+            assert_eq!(find(&m.id).as_ref(), Some(m));
+            let sys = FakeSys::new(m.scope);
+            let fs = r"SYSTEM\CurrentControlSet\Control\FileSystem";
+            let mm = r"SYSTEM\CurrentControlSet\Control\Session Manager\Memory Management";
+            sys.reg_set(Root::Hklm, fs, "DisableDeleteNotification", &RegValue::Dword(1))
+                .unwrap();
+            sys.reg_set(Root::Hklm, mm, "PagingFiles", &RegValue::MultiSz(vec![])).unwrap();
+            sys.reg_set(
+                Root::Hkcu,
+                r"Software\Microsoft\GameBar",
+                "AutoGameModeEnabled",
+                &RegValue::Dword(0),
+            )
+            .unwrap();
+            sys.services.borrow_mut().insert("wuauserv".into(), StartType::Disabled);
+            *sys.scheme.borrow_mut() = engine::SAVER.into();
+            assert_eq!(check(m, &sys).state, State::NotApplied, "{}", m.id);
+            let a = apply(m, &sys, false).unwrap_or_else(|e| panic!("{}: {e}", m.id));
+            assert_eq!(check(m, &sys).state, State::Applied, "{}", m.id);
+            engine::prev_matches_manifest(&m.id, &a.prev).unwrap();
+            revert(&sys, &a.prev).unwrap();
+            if m.id == "repair-wuauserv" {
+                // Undo never switches Windows Update off again (D-v3-32): it stays at Manual.
+                assert_eq!(sys.service_start("wuauserv").unwrap(), Some(StartType::Manual));
+                continue;
+            }
+            assert_eq!(check(m, &sys).state, State::NotApplied, "{} not reverted", m.id);
+        }
+        let sys = FakeSys::new(Scope::Machine);
+        sys.reg_set(
+            Root::Hklm,
+            r"SYSTEM\CurrentControlSet\Control\Session Manager\Memory Management",
+            "PagingFiles",
+            &RegValue::MultiSz(vec![]),
+        )
+        .unwrap();
+        let a = apply(&find("repair-pagefile").unwrap(), &sys, false).unwrap();
+        assert!(a.changes[0].contains("(empty list)"), "{}", a.changes[0]);
+    }
+
     #[test]
     fn revert_restores_previous_values_not_defaults() {
         let sys = FakeSys::new(Scope::Machine);
         let m = find("fg-boost").unwrap();
-        sys.reg_set(Root::Hklm, r"SYSTEM\CurrentControlSet\Control\PriorityControl", "Win32PrioritySeparation", &RegValue::Dword(0x18)).unwrap();
+        sys.reg_set(
+            Root::Hklm,
+            r"SYSTEM\CurrentControlSet\Control\PriorityControl",
+            "Win32PrioritySeparation",
+            &RegValue::Dword(0x18),
+        )
+        .unwrap();
         let a = apply(&m, &sys, false).unwrap();
         revert(&sys, &a.prev).unwrap();
         assert_eq!(
-            sys.reg_get(Root::Hklm, r"SYSTEM\CurrentControlSet\Control\PriorityControl", "Win32PrioritySeparation").unwrap(),
+            sys.reg_get(
+                Root::Hklm,
+                r"SYSTEM\CurrentControlSet\Control\PriorityControl",
+                "Win32PrioritySeparation"
+            )
+            .unwrap(),
             Some(RegValue::Dword(0x18))
         );
         // A value that did not exist is deleted again on revert.
         let n = find("net-throttle").unwrap();
         let a = apply(&n, &sys, false).unwrap();
         revert(&sys, &a.prev).unwrap();
-        assert_eq!(sys.reg_get(Root::Hklm, r"SOFTWARE\Microsoft\Windows NT\CurrentVersion\Multimedia\SystemProfile", "NetworkThrottlingIndex").unwrap(), None);
+        assert_eq!(
+            sys.reg_get(
+                Root::Hklm,
+                r"SOFTWARE\Microsoft\Windows NT\CurrentVersion\Multimedia\SystemProfile",
+                "NetworkThrottlingIndex"
+            )
+            .unwrap(),
+            None
+        );
         // Services return to their exact previous start type (delayed auto stays delayed).
         let s = find("search-index").unwrap();
         let a = apply(&s, &sys, false).unwrap();
@@ -213,7 +300,11 @@ mod tests {
         let user = win::WinSys { scope: Scope::User };
         let machine = win::WinSys { scope: Scope::Machine };
         for m in manifests() {
-            let st = if m.scope == Scope::User { check(&m, &user) } else { check(&m, &machine) };
+            let st = if m.scope == Scope::User {
+                check(&m, &user)
+            } else {
+                check(&m, &machine)
+            };
             println!("{:<16} {:?} {}", m.id, st.state, st.reason.unwrap_or_default());
         }
         assert!(win::guid_from_str(engine::BALANCED).is_ok());

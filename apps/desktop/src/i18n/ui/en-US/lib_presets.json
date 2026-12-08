@@ -1,0 +1,8 @@
+{
+  "default": "Default",
+  "undoesOnlyWhatOtxGng": "Undoes only what OTX.GNG changed. It never guesses Windows defaults.",
+  "onlyWhatWorks": "Only what works",
+  "safeTweaksWithDocumentedEvidence": "Safe tweaks with documented evidence whose conditions fit this PC, plus tweaks your own A/B tests showed help here.",
+  "highPerformance": "High performance",
+  "aWiderCuratedSetIncluding": "A wider curated set, including Moderate tweaks. Read each card first."
+}

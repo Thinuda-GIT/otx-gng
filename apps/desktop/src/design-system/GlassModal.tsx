@@ -1,7 +1,15 @@
-/** Modal / sheet: springs up, the background dims and blurs. Esc closes, focus is trapped and restored. */
+/** Where overlays render: the window frame (so they match its rounded corners), else <body>. */
+export function overlayRoot(): Element {
+  return document.querySelector(".otx-window") ?? document.body;
+}
+
+/** Modal / sheet: springs up, the background dims. Esc closes, focus is trapped and restored. */
+import { tr } from "../i18n";
+import "../i18n/ui/designsystem_glassModal";
 import { AnimatePresence, motion } from "motion/react";
 import { X } from "lucide-react";
 import { useEffect, useId, useRef, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 import { spring } from "./motion";
 
 export interface GlassModalProps {
@@ -19,6 +27,12 @@ export function GlassModal({ open, onClose, title, children, footer, width = 560
   const titleId = useId();
   const panel = useRef<HTMLDivElement>(null);
   const restore = useRef<HTMLElement | null>(null);
+  // Callers often pass a new arrow each render; keeping it in a ref stops the focus effect from
+  // re-running (and jumping focus to the first control) on every state change inside the modal.
+  const closeRef = useRef(onClose);
+  useEffect(() => {
+    closeRef.current = onClose;
+  }, [onClose]);
 
   useEffect(() => {
     if (!open) return;
@@ -27,7 +41,7 @@ export function GlassModal({ open, onClose, title, children, footer, width = 560
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
         e.stopPropagation();
-        onClose();
+        closeRef.current();
       }
       if (e.key === "Tab" && panel.current) {
         const els = [...panel.current.querySelectorAll<HTMLElement>(FOCUSABLE)];
@@ -49,20 +63,19 @@ export function GlassModal({ open, onClose, title, children, footer, width = 560
       window.removeEventListener("keydown", onKey, true);
       restore.current?.focus?.();
     };
-  }, [open, onClose]);
+  }, [open]);
 
-  return (
+  return createPortal(
     <AnimatePresence>
       {open && (
         <motion.div
-          className="absolute inset-0 z-[80] flex items-end justify-center p-6 sm:items-center"
+          className="absolute inset-0 z-[90] flex items-end justify-center p-6 sm:items-center"
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
         >
           <div
-            className="absolute inset-0"
-            style={{ background: "rgb(3 4 8 / 0.55)", backdropFilter: "blur(6px)" }}
+            className="otx-scrim absolute inset-0"
             onClick={onClose}
             aria-hidden
           />
@@ -85,7 +98,7 @@ export function GlassModal({ open, onClose, title, children, footer, width = 560
               <button
                 type="button"
                 onClick={onClose}
-                aria-label="Close"
+                aria-label={tr("ui.designsystem_glassModal.close")}
                 className="inline-flex h-8 w-8 items-center justify-center rounded-full text-t2 hover:bg-white/10 hover:text-t1"
               >
                 <X size={18} aria-hidden />
@@ -96,6 +109,7 @@ export function GlassModal({ open, onClose, title, children, footer, width = 560
           </motion.div>
         </motion.div>
       )}
-    </AnimatePresence>
+    </AnimatePresence>,
+    overlayRoot(),
   );
 }

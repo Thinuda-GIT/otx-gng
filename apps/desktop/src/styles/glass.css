@@ -1,22 +1,32 @@
-/* One reusable glass material. Layers (bottom to top):
-   a. backdrop blur/saturate/brightness   b. gradient fill
-   c. masked 1px edge light (::before)      d. inner highlight + bottom inner shadow
-   e. pointer-following specular sheen + f. micro-noise (::after)
-   g. accent-tinted outer shadow */
+/* One reusable glass material, three levels (tokens.css):
+   1 .glass          panels and cards: translucent fill, no backdrop sampling
+   2 .glass--shell   sidebar and top bar: blurred backdrop
+   3 .glass--thick   dialogs, popovers, palette: blurred backdrop, nearly opaque
+   Layers (bottom to top): a. backdrop blur (levels 2 and 3 only)  b. fill
+   c. masked 1px edge light (::before)  d. inner highlight + bottom inner shadow
+   e. pointer-following specular sheen + f. micro-noise (::after)  g. accent-tinted outer shadow */
 
 .glass {
   position: relative;
   isolation: isolate;
   border-radius: var(--radius, var(--r-panel));
-  background: linear-gradient(180deg, var(--glass-fill-top), var(--glass-fill-bottom));
-  -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-sat)) brightness(1.05);
-  backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-sat)) brightness(1.05);
+  background:
+    linear-gradient(180deg, var(--glass-fill-top), var(--glass-fill-bottom)),
+    var(--glass-1-fill);
   box-shadow:
-    inset 0 1px 0 rgb(255 255 255 / 0.25),
+    inset 0 1px 0 rgb(255 255 255 / 0.22),
     inset 0 -1px 0 rgb(0 0 0 / 0.28),
     0 2px 6px rgb(0 0 0 / 0.22),
     0 22px 48px -22px rgb(var(--shadow-tint, var(--page-tint)) / 0.38);
   color: var(--text-1);
+}
+
+.glass--shell {
+  background:
+    linear-gradient(180deg, var(--glass-fill-top), var(--glass-fill-bottom)),
+    var(--glass-2-fill);
+  -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-sat));
+  backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-sat));
 }
 
 /* c. edge light: gradient border cut out with a mask */
@@ -55,6 +65,10 @@
   background-size: auto, 160px 160px;
 }
 
+/* Full-window dimmer behind dialogs. Dark, not blurred: a full-window blur is the most expensive
+   layer WebView2 can draw (the first-run wizard burned GPU with one). */
+.otx-scrim { background: rgb(3 4 8 / 0.72); }
+
 /* Variants */
 .glass--clear {
   --glass-fill-top: rgb(255 255 255 / 0.04);
@@ -62,17 +76,19 @@
 }
 .glass--tinted {
   --shadow-tint: var(--tint, var(--rgb-accent));
-  background: linear-gradient(180deg, rgb(var(--tint, var(--rgb-accent)) / 0.4), rgb(var(--tint, var(--rgb-accent)) / 0.2));
+  background: linear-gradient(180deg, rgb(var(--tint, var(--rgb-accent)) / 0.4), rgb(var(--tint, var(--rgb-accent)) / 0.2)), var(--glass-1-fill);
   --glass-edge-hi: rgb(var(--tint, var(--rgb-accent)) / 0.9);
 }
 .glass--thick {
   --glass-fill-top: rgb(22 26 38 / 0.82);
   --glass-fill-bottom: rgb(14 17 26 / 0.86);
+  background: linear-gradient(180deg, var(--glass-fill-top), var(--glass-fill-bottom)), var(--glass-3-fill);
   -webkit-backdrop-filter: blur(calc(var(--glass-blur) + 12px)) saturate(var(--glass-sat));
   backdrop-filter: blur(calc(var(--glass-blur) + 12px)) saturate(var(--glass-sat));
 }
 
-/* Hero lens refraction: only in Full tier and only where the browser supports SVG backdrop filters. */
+/* Hero lens refraction: only in Full tier, only on one hero element, and only where the browser
+   supports SVG backdrop filters. Never on lists, cards or controls (D-v3-07). */
 html[data-glass="full"][data-lens="on"] .glass--lens {
   -webkit-backdrop-filter: url(#otx-lens) blur(6px) saturate(180%) brightness(1.08);
   backdrop-filter: url(#otx-lens) blur(6px) saturate(180%) brightness(1.08);
@@ -83,7 +99,11 @@ html[data-glass="lite"] .glass::after { background-image: none; }
 
 /* Off / reduced transparency: no backdrop sampling at all (near-zero GPU) */
 html[data-glass="off"] .glass,
-html[data-transparency="reduced"] .glass {
+html[data-glass="off"] .glass--shell,
+html[data-glass="off"] .glass--thick,
+html[data-transparency="reduced"] .glass,
+html[data-transparency="reduced"] .glass--shell,
+html[data-transparency="reduced"] .glass--thick {
   -webkit-backdrop-filter: none;
   backdrop-filter: none;
 }
@@ -92,4 +112,21 @@ html[data-transparency="reduced"] .glass::after { display: none; }
 html[data-glass="off"] .glass--tinted,
 html[data-transparency="reduced"] .glass--tinted {
   background: linear-gradient(180deg, rgb(var(--tint, var(--rgb-accent)) / 0.3), rgb(var(--tint, var(--rgb-accent)) / 0.18)), #151925;
+}
+
+/* Windows contrast themes: system colours, no glass, no glow. */
+@media (forced-colors: active) {
+  .glass,
+  .glass--shell,
+  .glass--thick,
+  .glass--tinted {
+    background: Canvas;
+    color: CanvasText;
+    border: 1px solid CanvasText;
+    box-shadow: none;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+  .glass::before,
+  .glass::after { display: none; }
 }

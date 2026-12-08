@@ -2,7 +2,11 @@
   "brand": {
     "name": "OTX.GNG",
     "line": "OTX.GNG — Built and performed by Thinuda",
-    "tagline": "Free, honest, measurable game boosting"
+    "tagline": "Free, honest, measurable game boosting",
+    "author": "Thinuda",
+    "builtBy": "Built by",
+    "creator": "Creator",
+    "presents": "Thinuda presents"
   },
   "nav": {
     "home": "Home",
@@ -16,7 +20,16 @@
     "shaper": "Traffic Shaper",
     "settings": "General Settings",
     "benchmark": "Benchmark Lab",
-    "new": "New"
+    "sessions": "Sessions",
+    "checkup": "PC Checkup",
+    "new": "New",
+    "groups": {
+      "play": "Play",
+      "optimize": "Optimize",
+      "monitor": "Monitor",
+      "networkTools": "Network tools",
+      "system": "System"
+    }
   },
   "top": {
     "search": "Search or run a command",
@@ -26,8 +39,22 @@
     "collapse": "Collapse sidebar",
     "expand": "Expand sidebar",
     "preview": "Preview data",
-    "previewTitle": "Phase 1 runs on mock data. Nothing on your PC is read or changed.",
-    "noNotifications": "No notifications yet."
+    "previewTitle": "Browser preview: every value is sample data. Nothing on your PC is read or changed.",
+    "dryRun": "Dry run",
+    "dryRunTitle": "Dry run is on: actions only report what they would change. Turn it off in PC Boost.",
+    "noNotifications": "No notifications yet.",
+    "coreConnected": "Core connected",
+    "coreTitle": "State of the OTX Core service, which makes the changes. Click for details.",
+    "game": "Game: {{name}}",
+    "gameTitle": "A game is running. Animations are off while it runs.",
+    "boostActive": "Boost active {{time}}",
+    "boostTitle": "Game Mode is on. Everything it changed reverts when the game closes.",
+    "revertAll": "Revert everything",
+    "revertTitle": "Undo every change OTX.GNG made, from the saved journal",
+    "revertConfirmTitle": "Revert everything?",
+    "revertIntro": "OTX.GNG puts back the saved previous state of each item. Nothing else is touched.",
+    "revertNothing": "OTX.GNG has no active changes on this PC.",
+    "revertList": "These changes will be undone:"
   },
   "window": {
     "minimize": "Minimize",
@@ -87,11 +114,11 @@
     "accuracyHint": "Higher accuracy takes more samples before deciding, which is slower but more reliable.",
     "advanced": "Advanced options",
     "hardware": "Hardware data monitoring",
-    "hardwareHint": "Temperatures, clocks and fans. Off by default: CPU sensors need an optional driver.",
+    "hardwareHint": "GPU temperature, fan, power and clocks as your graphics driver reports them, plus CPU clocks and throttling. Read-only; OTX.GNG installs no sensor driver.",
     "shortcut": "Shortcut to restart all connections",
     "shortcutHint": "Click, then press the new key combination. Esc cancels.",
     "redirection": "Redirection method",
-    "redirectionHint": "How game traffic is steered to a relay. Automatic picks the safest method for each game.",
+    "redirectionHint": "How game traffic would be steered to a relay. Routing through a relay is Not available in this version, so this setting has no effect yet.",
     "winNet": "Windows network settings",
     "winNetHint": "Resets the TCP/IP stack, Winsock and the DNS cache. Your adapters reconnect.",
     "resetNet": "Reset network settings",
@@ -122,6 +149,20 @@
     "simulateGameHint": "Phase 1 only. Tests glass auto-degrade, UI pausing and the live HUD without a real game.",
     "restoreShortcut": "Shortcut to restore normal internet",
     "restoreShortcutHint": "Removes every OTX.GNG firewall rule and QoS limit at once, from anywhere.",
+    "benchShortcut": "Benchmark Lab start/stop shortcut",
+    "benchShortcutHint": "Starts and stops runs from inside the game without switching windows. Only active while a Benchmark Lab test runs.",
+    "hud": "Mini HUD",
+    "hudHelp": "A small native window over the game: FPS, 1% low, frame time, CPU, GPU, GPU temperature and ping, updated at most twice a second.",
+    "hudIntro": "Off by default. Allow it per game in Library → the game → Profile. It is a separate window: it never injects into the game, reads its memory or captures its image, never takes focus and lets clicks through. It shows only while that game is in front.",
+    "hudStyle": "Style",
+    "hudCorner": "Corner",
+    "hudShortcut": "Show/hide shortcut",
+    "hudShortcutHint": "Hides or shows the Mini HUD from inside the game. The tray menu does the same.",
+    "shortcutOff": "Off. Turn it on to register it with Windows.",
+    "shortcutTaken": "Windows refused it: another app already uses it, or it isn't a valid combination. Pick another.",
+    "shortcutTwin": "Another OTX.GNG hotkey uses the same keys. Pick another.",
+    "shortcutTakenBadge": "In use",
+    "hudFullscreen": "Visible over windowed and borderless games. Exclusive fullscreen hides it: Windows gives that game the whole display, so use borderless if you want the HUD. Any window over a borderless game, this one too, can make Windows compose the game's frames instead of flipping them directly, which may add a little latency.",
     "core": "Core service",
     "coreHelp": "The privileged Windows service that applies and reverts changes. It accepts only typed requests from this app."
   }

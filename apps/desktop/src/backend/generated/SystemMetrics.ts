@@ -5,4 +5,12 @@ export type SystemMetrics = { tMs: number, cpu: number, perCore: Array<number>,
 /**
  * None when the GPU performance counters are unavailable (reason in `notes`).
  */
-gpu: GpuEngines | null, ramTotalMb: number, ramAvailableMb: number, commitMb: number, commitLimitMb: number, standbyMb: number | null, diskReadMbs: number | null, diskWriteMbs: number | null, diskActivePct: number | null, netDownKbps: number, netUpKbps: number, notes: Array<string>, };
+gpu: GpuEngines | null, ramTotalMb: number, ramAvailableMb: number, commitMb: number, commitLimitMb: number, standbyMb: number | null, diskReadMbs: number | null, diskWriteMbs: number | null, diskActivePct: number | null, 
+/**
+ * Average time per disk transfer (all physical disks).
+ */
+diskLatencyMs: number | null, 
+/**
+ * Hard page faults that read from disk, per second.
+ */
+hardFaults: number | null, netDownKbps: number, netUpKbps: number, notes: Array<string>, };

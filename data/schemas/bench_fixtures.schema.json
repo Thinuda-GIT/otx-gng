@@ -1,0 +1,29 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "OTX.GNG Benchmark Lab Mann–Whitney reference values (SciPy; shared by the Rust and TypeScript tests)",
+  "type": "object",
+  "required": ["generator", "scipy", "numpy", "cases"],
+  "additionalProperties": false,
+  "properties": {
+    "generator": { "type": "string", "minLength": 1 },
+    "scipy": { "type": "string", "minLength": 1 },
+    "numpy": { "type": "string", "minLength": 1 },
+    "cases": {
+      "type": "array",
+      "minItems": 15,
+      "items": {
+        "type": "object",
+        "required": ["name", "a", "b", "u", "p", "method"],
+        "additionalProperties": false,
+        "properties": {
+          "name": { "type": "string", "minLength": 1 },
+          "a": { "type": "array", "minItems": 1, "items": { "type": "number" } },
+          "b": { "type": "array", "minItems": 1, "items": { "type": "number" } },
+          "u": { "type": "number", "minimum": 0 },
+          "p": { "type": "number", "minimum": 0, "maximum": 1 },
+          "method": { "enum": ["exact", "exact-ties", "asymptotic"] }
+        }
+      }
+    }
+  }
+}

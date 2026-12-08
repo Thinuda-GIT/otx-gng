@@ -1,0 +1,14 @@
+{
+  "buildId": "00000000000000000",
+  "clientId": "00000000000000000",
+  "gameId": "1207658924",
+  "language": "English",
+  "languages": ["en-US"],
+  "name": "Example Quest",
+  "playTasks": [
+    { "category": "document", "isPrimary": false, "name": "Manual", "path": "manual.pdf", "type": "FileTask" },
+    { "category": "game", "isPrimary": true, "languages": ["en-US"], "name": "Example Quest", "path": "bin/ExampleQuest.exe", "type": "FileTask", "workingDir": "bin" }
+  ],
+  "rootGameId": "1207658924",
+  "version": 1
+}

@@ -7,7 +7,9 @@ use crate::process::ActionError;
 use crate::state::CoreState;
 use otx_protocol::{ActionResult, ErrorCode, Response};
 use windows::Win32::Foundation::ERROR_SUCCESS;
-use windows::Win32::NetworkManagement::IpHelper::{GetIpInterfaceEntry, InitializeIpInterfaceEntry, SetIpInterfaceEntry, MIB_IPINTERFACE_ROW};
+use windows::Win32::NetworkManagement::IpHelper::{
+    GetIpInterfaceEntry, InitializeIpInterfaceEntry, SetIpInterfaceEntry, MIB_IPINTERFACE_ROW,
+};
 use windows::Win32::Networking::WinSock::AF_INET;
 
 fn row(luid: u64) -> Result<MIB_IPINTERFACE_ROW, String> {
@@ -51,12 +53,19 @@ pub fn prefer(state: &CoreState, luid: &str, dry_run: bool) -> Result<Response, 
     }
     let target: u64 = luid.parse().map_err(|_| err(ErrorCode::Validation, "bad adapter id"))?;
     let adapters = otx_net::adapters();
-    let chosen = adapters.iter().find(|a| a.luid == luid && a.up && a.has_gateway).ok_or_else(|| err(ErrorCode::Validation, "That connection is not up or has no internet gateway."))?;
+    let chosen = adapters
+        .iter()
+        .find(|a| a.luid == luid && a.up && a.has_gateway)
+        .ok_or_else(|| err(ErrorCode::Validation, "That connection is not up or has no internet gateway."))?;
     let others: Vec<_> = adapters.iter().filter(|a| a.luid != luid && a.up && a.has_gateway).collect();
     let mut changes = vec![format!("{}: preferred (metric 5)", chosen.name)];
     changes.extend(others.iter().map(|o| format!("{}: backup (metric 50)", o.name)));
     if dry_run || state.dry_run {
-        return Ok(Response::Action(ActionResult { dry_run: true, changes, change_id: None }));
+        return Ok(Response::Action(ActionResult {
+            dry_run: true,
+            changes,
+            change_id: None,
+        }));
     }
     // Undo any earlier preference first so the journal always holds the original settings.
     unprefer(state);
@@ -65,29 +74,39 @@ pub fn prefer(state: &CoreState, luid: &str, dry_run: bool) -> Result<Response, 
         .chain(others.iter().filter_map(|o| o.luid.parse().ok().map(|l| (l, o.name.clone(), 50))))
         .collect();
     for (l, name, metric) in plan {
-        let (auto, prev) = get(l).map_err(|e| err(ErrorCode::Internal, e))?;
+        let (auto, prev) = state.platform.metric_get(l).map_err(|e| err(ErrorCode::Internal, e))?;
         let id = crate::server::random_hex(8);
         j.record(Entry {
             id: id.clone(),
             created_unix: crate::process::now_unix(),
             title: format!("{name}: interface metric {metric}"),
             detail: if auto { "was automatic".into() } else { format!("was {prev}") },
-            temporary: false,
-            revert: RevertOp::InterfaceMetric { luid: l.to_string(), automatic: auto, metric: prev },
+            scope: crate::journal::ChangeScope::Persistent,
+            revert: RevertOp::InterfaceMetric {
+                luid: l.to_string(),
+                automatic: auto,
+                metric: prev,
+            },
         })
         .map_err(|e| err(ErrorCode::Internal, e.to_string()))?;
-        if let Err(e) = set(l, false, metric) {
+        if let Err(e) = state.platform.metric_set(l, false, metric) {
             let _ = j.forget(&id);
             return Err(err(ErrorCode::Internal, e));
         }
     }
-    Ok(Response::Action(ActionResult { dry_run: false, changes, change_id: None }))
+    Ok(Response::Action(ActionResult {
+        dry_run: false,
+        changes,
+        change_id: None,
+    }))
 }
 
 /// Restores automatic metrics (removes the preference).
 pub fn unprefer(state: &CoreState) -> u32 {
     let mut j = state.journal.lock().unwrap_or_else(|p| p.into_inner());
-    j.revert_where(&crate::journal::SystemReverter { dry_run: false }, |e| matches!(e.revert, RevertOp::InterfaceMetric { .. })).map(|(ok, _)| ok).unwrap_or(0)
+    j.revert_where(&state.reverter(), |e| matches!(e.revert, RevertOp::InterfaceMetric { .. }))
+        .map(|(ok, _)| ok)
+        .unwrap_or(0)
 }
 
 #[cfg(test)]
