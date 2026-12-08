@@ -115,7 +115,7 @@ pub fn keys_from(text: &str) -> Vec<[u8; 32]> {
 pub fn from_hex(s: &str) -> Option<Vec<u8>> {
     let s = s.trim();
     // from_str_radix would also take "+f": hex digits only.
-    if s.len() % 2 != 0 || !s.bytes().all(|b| b.is_ascii_hexdigit()) {
+    if !s.len().is_multiple_of(2) || !s.bytes().all(|b| b.is_ascii_hexdigit()) {
         return None;
     }
     (0..s.len())

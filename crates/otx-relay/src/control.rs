@@ -193,7 +193,9 @@ pub fn decode_results(body: &[u8]) -> Option<Vec<Option<u16>>> {
     }
     Some(
         body[1..]
-            .chunks_exact(2)
+            .as_chunks::<2>()
+            .0
+            .iter()
             .map(|c| u16::from_be_bytes([c[0], c[1]]))
             .map(|v| (v != LOST).then_some(v))
             .collect(),

@@ -24,7 +24,7 @@ version = "0.3.0"
 edition = "2021"
 license = "GPL-3.0-or-later"
 authors = ["Thinuda"]
-rust-version = "1.85"
+rust-version = "1.89"
 
 [profile.release]
 codegen-units = 1

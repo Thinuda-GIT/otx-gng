@@ -276,7 +276,7 @@ fn run(app: AppHandle, game: Running, name: String, stop: Arc<AtomicBool>, chang
         let t_ms = t0.elapsed().as_millis() as u32;
         let m = mon.system();
 
-        if tick % 2 == 0 {
+        if tick.is_multiple_of(2) {
             let procs = mon.processes();
             game_cpu = procs
                 .iter()
