@@ -42,7 +42,7 @@ Status labels: **Works** · **Experimental** (built; the effect varies by PC) ·
 | Multi Internet | Connection health, prefer an adapter, automatic failover | Works |
 | Community Servers | Signed community list, your own relays, relay hosting | Works |
 | Settings | Privacy list of every request, diagnostics export with preview, backups, translations-ready | Works |
-| Auto-update | Signed updates from GitHub Releases | Not available yet (waiting for the update key) |
+| Auto-update | Signed updates from GitHub Releases | Works (check on request; daily check off by default) |
 
 ## Safety and anti-cheat
 

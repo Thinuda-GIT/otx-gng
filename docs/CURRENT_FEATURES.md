@@ -125,8 +125,8 @@ first change of the day. **Dry run** everywhere.
 - **Backups:** settings, profiles and Benchmark Lab results; relay tokens never included.
 - Hold messages while I play; hotkeys off until turned on; Mini HUD look; sensor bridge; Core status.
 - **Updates** (Settings → Updates): check on request or at most once a day (off by default), stable or beta
-  channel, signed installers only, never while a game runs. **Not available** until the update key's
-  public half is built in (NEEDS_YOU #3); until then updates are manual.
+  channel, signed installers only (checked against the public key built into the app), never while a
+  game runs.
 
 ---
 
