@@ -16,7 +16,5 @@
   "restartConnections": "Restart connections",
   "relayConnectionsArriveInPhase": "Relay connections arrive in Phase 9. Nothing to restart yet.",
   "revertedEverythingToTheSnapshot": "Reverted everything to the snapshot (tray)",
-  "restoredNormalInternetHotkey": "Restored normal internet (hotkey)",
-  "updateAvailable": "OTX.GNG {{version}} is available",
-  "updateAvailableBody": "Install it in Settings → Updates after you play."
+  "restoredNormalInternetHotkey": "Restored normal internet (hotkey)"
 }

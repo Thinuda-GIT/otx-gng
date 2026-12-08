@@ -323,13 +323,23 @@ mod tests {
         owner.kill().unwrap();
         let _ = owner.wait();
         // `end` clears the session first and then reverts, so wait for the revert itself.
-        for _ in 0..30 {
+        // Up to 15 s: shared CI runners can be slow.
+        for _ in 0..75 {
             if st.session.lock().unwrap().is_none() && crate::process::current_priority(&t) == Some(PriorityLevel::Normal) {
                 break;
             }
             std::thread::sleep(std::time::Duration::from_millis(200));
         }
         assert!(st.session.lock().unwrap().is_none(), "session outlived the app that started it");
+        if crate::process::current_priority(&t) != Some(PriorityLevel::Normal) {
+            // Say why before failing: what is still journaled (a failed revert is kept for retry),
+            // and what reverting the priority by hand reports.
+            for e in st.journal.lock().unwrap().entries() {
+                eprintln!("still journaled: {} ({}) {:?}", e.title, e.detail, e.revert);
+            }
+            eprintln!("manual revert: {:?}", crate::process::revert_priority(b, PriorityLevel::Normal));
+            eprintln!("priority after manual revert: {:?}", crate::process::current_priority(&t));
+        }
         assert_eq!(
             crate::process::current_priority(&t),
             Some(PriorityLevel::Normal),

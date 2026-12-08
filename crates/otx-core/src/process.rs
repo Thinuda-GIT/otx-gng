@@ -397,10 +397,17 @@ mod tests {
         assert_eq!(current_priority(&t), Some(before));
 
         // Readable with the minimal Tune rights (SET_INFORMATION | QUERY_LIMITED_INFORMATION).
-        let prev = throttling(&t).expect("power throttling readable with minimal rights");
+        // Windows Server 2022 (build 20348) can set power throttling but not read it back; the
+        // Core then records "not throttled" as the previous state (actions::set_throttling).
+        let readable = throttling(&t);
+        let prev = readable.unwrap_or((0, 0));
         let (c, s) = efficiency_masks(true);
         set_throttling(&t, c, s).unwrap();
-        assert_eq!(throttling(&t), Some((c, s)));
+        if readable.is_some() {
+            assert_eq!(throttling(&t), Some((c, s)));
+        } else {
+            eprintln!("power throttling isn't readable on this Windows build; set and revert only");
+        }
         revert_efficiency(r, prev.0, prev.1).unwrap();
         drop(t);
 

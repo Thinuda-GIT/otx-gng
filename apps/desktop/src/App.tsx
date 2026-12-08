@@ -1,4 +1,5 @@
 import { tr } from "./i18n";
+import "./i18n/ui/shell_sidebar";
 import { AnimatePresence, MotionConfig, motion } from "motion/react";
 import { lazy, Suspense, useEffect, useState } from "react";
 import { backend, mockBackend } from "./backend";
@@ -200,7 +201,7 @@ export default function App() {
               transition={pageTransition}
               className="mx-auto max-w-[1480px]"
             >
-              <Suspense fallback={<div className="p-10 text-t2">Loading…</div>}>
+              <Suspense fallback={<div className="p-10 text-t2">{tr("ui.shell_sidebar.loading")}</div>}>
                 <Page />
               </Suspense>
             </motion.div>

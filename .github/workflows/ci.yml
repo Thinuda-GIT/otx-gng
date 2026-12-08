@@ -112,6 +112,9 @@ jobs:
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
       - name: Test
         run: |
+          # GitHub's Ubuntu runners ship with ping sockets off ("1 0"); Docker turns them on for
+          # containers, which is where the relay runs. Turn them on for this disposable runner.
+          sudo sysctl -w net.ipv4.ping_group_range="0 2147483647"
           cat /proc/sys/net/ipv4/ping_group_range
           cargo test --locked -p otx-relay -p otx-lists
           cargo test --locked -p otx-relay datagram_echo_reaches_loopback -- --ignored --nocapture
