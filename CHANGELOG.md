@@ -42,7 +42,8 @@ Only what works, proven on your PC, never touching the game.
 - **Uninstall policy:** every tweak and temporary change is still undone. PC Checkup **repairs**
   (Windows defaults) and **your choices** (startup apps you turned off) are new in 0.3 and are kept
   unless you say otherwise; a silent uninstall keeps them. Every OTX.GNG firewall rule and QoS
-  policy is removed even if the journal was lost.
+  policy is removed even if the journal was lost. Your data is deleted only if you tick "Delete the
+  application data"; cancelling the uninstall undoes nothing; upgrading keeps every change.
 - **Hotkeys** are off until you turn each on; the restart default moved from Shift+Ctrl+Q to
   Shift+Ctrl+Alt+Q (settings migrate automatically).
 - **Home's ping without a game** (1.1.1.1) is off by default; turn it on in Settings → Privacy.

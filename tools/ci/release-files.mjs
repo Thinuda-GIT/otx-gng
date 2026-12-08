@@ -6,7 +6,7 @@
 //   node tools/ci/release-files.mjs sums <out> <file>...
 //       SHA256SUMS in the `sha256sum -c` format.
 //   node tools/ci/release-files.mjs check-version <version>
-//       Fails unless package.json, tauri.conf.json and Cargo.toml all carry that version.
+//       Fails unless package.json, tauri.conf.json, Cargo.toml and the UI's APP_VERSION all carry it.
 import { createHash } from "node:crypto";
 import { readFileSync, writeFileSync } from "node:fs";
 import { basename } from "node:path";
@@ -60,7 +60,9 @@ if (cmd === "notes") {
   const pkg = JSON.parse(readFileSync("apps/desktop/package.json", "utf8")).version;
   const conf = JSON.parse(readFileSync("apps/desktop/src-tauri/tauri.conf.json", "utf8")).version;
   const cargo = /\[workspace\.package\][^[]*?version\s*=\s*"([^"]+)"/s.exec(readFileSync("Cargo.toml", "utf8"))?.[1];
-  const bad = Object.entries({ "package.json": pkg, "tauri.conf.json": conf, "Cargo.toml": cargo }).filter(([, v]) => v !== version);
+  // The version the app shows (sidebar, About, diagnostics) is a constant in the UI.
+  const shown = /APP_VERSION = "([^"]+)"/.exec(readFileSync("apps/desktop/src/shell/Sidebar.tsx", "utf8"))?.[1];
+  const bad = Object.entries({ "package.json": pkg, "tauri.conf.json": conf, "Cargo.toml": cargo, "Sidebar.tsx APP_VERSION": shown }).filter(([, v]) => v !== version);
   if (bad.length) die(`Version ${version} expected; found ${bad.map(([f, v]) => `${f}=${v}`).join(", ")}`);
   console.log(`All versions are ${version}.`);
 } else if (cmd) {

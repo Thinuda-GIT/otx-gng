@@ -1,20 +1,39 @@
 # OTX.GNG v0.3.0 — things only Thinuda can do
 
-Claude Code fills in exact instructions as each item becomes ready. Nothing here is needed yet unless marked **Now**.
+Final list for 0.3.0 (Step 19). In order: **1** (CI and the dry run), **8**, **11**/**3** if you want the
+in-app updater in 0.3.0, **5** (manual tests), then **1** again to release. Items 2, 4, 6 and 7 can happen any time.
 
 | # | Item | Status | When |
 |---|---|---|---|
-| 1 | Review and merge `release/v0.3`; push tag `v0.3.0`; publish the draft release | Waiting | After Step 19 |
+| 1 | Push `release/v0.3`, let CI run, run the release dry run, then merge, tag `v0.3.0` and publish the draft | **Now** — see below | Steps 17–19 are done locally; nothing has run on GitHub yet |
 | 2 | Apply to SignPath Foundation (free code signing) | **Ready** — see below | Any time; releases stay unsigned (with a warning) until approved |
 | 3 | Create the updater key pair; add the private key + password as GitHub secrets; give Claude Code the public key | **Ready** — see below | Before the first release with auto-update |
 | 11 | Allow Claude Code to download `tauri-plugin-updater` (Rust crate) and `@tauri-apps/plugin-updater` (npm) so the in-app updater can be wired in | **Now** (say "OK to download the updater plugin") | Step 17; the release pipeline already produces `latest.json` |
 | 4 | Create the community-list signing key (keep the private key offline) | **Ready** — see below | Any time; until then only the bundled list is used |
-| 5 | Run `docs/v0.3/MANUAL_TEST.md` (Windows 11 clean + upgrade, Windows 10 22H2 VM, laptop/Wi-Fi, anti-cheat games you own) | Waiting | After Step 19 |
+| 5 | Run [MANUAL_TEST.md](MANUAL_TEST.md) (Windows 11 clean + upgrade, Windows 10 22H2 VM, laptop/Wi-Fi, anti-cheat games you own) | **Now** | Use the dry run's installer (item 1) |
 | 6 | SmartScreen: submit the installer to Microsoft for analysis; scan with VirusTotal before announcing | Waiting | At release |
 | 7 | Optional: winget manifest pull request | Optional | After release |
 | 8 | The GitHub repository showed "Not Found" on 2026-11-17; confirm it is public (or intended private) so CI and releases run | **Now** (check only) | — |
 | 9 | Allow measuring the v0.3 build on this PC for `PERF.md` "After Step 2" (window memory, tray memory, UI CPU) | Done | Thinuda: "OK to measure here" (2026-12-06) |
 | 10 | Allow re-measuring the v0.3 build on this PC after Step 3 (same ~5 min method as #9; autostart is backed up and compared) | Done | Thinuda: "OK to measure" (2026-12-06) |
+| 12 | Final "After" measurement for `PERF.md` (same method as #9) | Optional — say "OK to measure the final build" | Step 19; the Step 3 numbers stand until then |
+| 13 | Rust 1.99.0 was downloaded by rustup on 2026-12-08 without your OK (a `rustup` command run inside the repo auto-installs the pinned toolchain). Keep it (CI uses the same version) or remove it | Your call | `rustup toolchain uninstall 1.99.0` removes it |
+
+### Item 1 — CI, the dry run, and the release
+
+Everything below is on GitHub; Claude Code never pushes, tags or publishes.
+
+1. Push the branch: `git push -u origin release/v0.3`, and open a pull request into `main`.
+2. Wait for **CI** (Actions → CI). Every job should be green: rust (windows-2025 and 2022), supply-chain,
+   relay-linux, fuzz-smoke, ui, build and installer-e2e. A red job: send Claude Code the job name and log.
+3. **Release dry run:** Actions → Release → Run workflow → branch `release/v0.3`, "Dry run" ticked. The run's
+   artifact `release-0.3.0` holds the installer, `SHA256SUMS`, SBOMs and `notes.md`; no release is made. Use
+   that installer for item 5.
+4. When CI is green and item 5 has no blockers: merge the pull request, then tag the merge commit:
+   `git checkout main; git pull; git tag v0.3.0; git push origin v0.3.0`. The Release workflow builds a
+   **draft**; an unsigned build needs the variable `OTX_ALLOW_UNSIGNED=true` (repository variables) until
+   SignPath (item 2) is approved.
+5. Review the draft (notes: `docs/v0.3/RELEASE_NOTES_DRAFT.md`, checksums, files) and publish it.
 
 ### Item 9 — why it needs your OK
 

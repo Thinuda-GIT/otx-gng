@@ -8,7 +8,7 @@ authors.workspace = true
 rust-version.workspace = true
 
 [dependencies]
-otx-monitor = { version = "0.2.0", path = "../otx-monitor" }
+otx-monitor = { version = "0.3.0", path = "../otx-monitor" }
 serde = { version = "1.0.229", features = ["derive"] }
 serde_json = "1.0.154"
 winreg = "0.56.0"

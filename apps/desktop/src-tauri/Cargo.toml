@@ -16,18 +16,18 @@ crate-type = ["rlib"]
 tauri-build = { version = "2", features = [] }
 
 [dependencies]
-otx-checkup = { version = "0.2.0", path = "../../../crates/otx-checkup" }
-otx-startup = { version = "0.2.0", path = "../../../crates/otx-startup" }
-otx-games = { version = "0.2.0", path = "../../../crates/otx-games" }
-otx-hud = { version = "0.2.0", path = "../../../crates/otx-hud" }
-otx-monitor = { version = "0.2.0", path = "../../../crates/otx-monitor" }
-otx-net = { version = "0.2.0", path = "../../../crates/otx-net" }
-otx-relay = { version = "0.2.0", path = "../../../crates/otx-relay" }
-otx-lists = { version = "0.2.0", path = "../../../crates/otx-lists" }
-otx-protocol = { version = "0.2.0", path = "../../../crates/otx-protocol" }
-otx-sessions = { version = "0.2.0", path = "../../../crates/otx-sessions" }
-otx-sysinfo = { version = "0.2.0", path = "../../../crates/otx-sysinfo" }
-otx-tweaks = { version = "0.2.0", path = "../../../crates/otx-tweaks" }
+otx-checkup = { version = "0.3.0", path = "../../../crates/otx-checkup" }
+otx-startup = { version = "0.3.0", path = "../../../crates/otx-startup" }
+otx-games = { version = "0.3.0", path = "../../../crates/otx-games" }
+otx-hud = { version = "0.3.0", path = "../../../crates/otx-hud" }
+otx-monitor = { version = "0.3.0", path = "../../../crates/otx-monitor" }
+otx-net = { version = "0.3.0", path = "../../../crates/otx-net" }
+otx-relay = { version = "0.3.0", path = "../../../crates/otx-relay" }
+otx-lists = { version = "0.3.0", path = "../../../crates/otx-lists" }
+otx-protocol = { version = "0.3.0", path = "../../../crates/otx-protocol" }
+otx-sessions = { version = "0.3.0", path = "../../../crates/otx-sessions" }
+otx-sysinfo = { version = "0.3.0", path = "../../../crates/otx-sysinfo" }
+otx-tweaks = { version = "0.3.0", path = "../../../crates/otx-tweaks" }
 serde = { version = "1.0.229", features = ["derive"] }
 serde_json = "1.0.154"
 tauri = { version = "2", features = ["tray-icon"] }

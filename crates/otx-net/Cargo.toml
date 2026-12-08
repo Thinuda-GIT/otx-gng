@@ -8,7 +8,7 @@ authors.workspace = true
 rust-version.workspace = true
 
 [dependencies]
-otx-protocol = { version = "0.2.0", path = "../otx-protocol" }
+otx-protocol = { version = "0.3.0", path = "../otx-protocol" }
 serde = { version = "1.0.229", features = ["derive"] }
 maxminddb = "0.33.0"
 flate2 = "1.1.11"

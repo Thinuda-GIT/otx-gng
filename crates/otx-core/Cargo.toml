@@ -12,10 +12,10 @@ name = "otx-core"
 path = "src/main.rs"
 
 [dependencies]
-otx-protocol = { version = "0.2.0", path = "../otx-protocol" }
-otx-sysinfo = { version = "0.2.0", path = "../otx-sysinfo" }
-otx-checkup = { version = "0.2.0", path = "../otx-checkup" }
-otx-startup = { version = "0.2.0", path = "../otx-startup" }
+otx-protocol = { version = "0.3.0", path = "../otx-protocol" }
+otx-sysinfo = { version = "0.3.0", path = "../otx-sysinfo" }
+otx-checkup = { version = "0.3.0", path = "../otx-checkup" }
+otx-startup = { version = "0.3.0", path = "../otx-startup" }
 anyhow = "1.0.104"
 hex = "0.4.3"
 sha2 = "0.10.9"
@@ -27,11 +27,11 @@ tracing = "0.1.44"
 tracing-appender = "0.2.5"
 tracing-subscriber = { version = "0.3.23", features = ["fmt", "env-filter"] }
 windows-service = "0.8.1"
-otx-monitor = { version = "0.2.0", path = "../otx-monitor" }
-otx-tweaks = { version = "0.2.0", path = "../otx-tweaks" }
+otx-monitor = { version = "0.3.0", path = "../otx-monitor" }
+otx-tweaks = { version = "0.3.0", path = "../otx-tweaks" }
 ferrisetw = "1.2.0"
 winreg = "0.56.0"
-otx-net = { version = "0.2.0", path = "../otx-net" }
+otx-net = { version = "0.3.0", path = "../otx-net" }
 
 [build-dependencies]
 tauri-winres = "0.3.7"
@@ -64,5 +64,5 @@ features = [
 ]
 
 [dev-dependencies]
-otx-sessions = { version = "0.2.0", path = "../otx-sessions" }
+otx-sessions = { version = "0.3.0", path = "../otx-sessions" }
 tempfile = "3"
