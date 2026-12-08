@@ -1,6 +1,6 @@
 # OTX.GNG v0.3.0 — things only Thinuda can do
 
-Final list for 0.3.0 (Step 19). In order: **1** (CI and the dry run), **8**, **3** if you want the
+Final list for 0.3.0 (Step 19). In order: **1** (CI and the dry run), **3** if you want the
 in-app updater on in 0.3.0, **5** (manual tests), then **1** again to release. Items 2, 4, 6 and 7 can happen any time.
 
 | # | Item | Status | When |
