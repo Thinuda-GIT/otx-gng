@@ -149,17 +149,14 @@ impl Relay {
                 paths: Vec::new(),
                 upstream: HashMap::new(),
             });
-            // Remember the path even for duplicates, so replies go out on both connections.
-            match cl.paths.iter_mut().find(|(a, _)| *a == from) {
-                Some(p) => p.1 = Instant::now(),
-                None => {
-                    cl.paths.push((from, Instant::now()));
-                    if cl.paths.len() > 2 {
-                        cl.paths.remove(0);
-                    }
-                }
-            }
+            // A duplicate only refreshes a path the client already uses. A new return path is learned
+            // only from a fresh, in-budget packet, so a replayed frame from a spoofed source can't
+            // make the relay send game traffic to someone else (D-v3-32).
+            let known = cl.paths.iter().position(|(a, _)| *a == from);
             if !cl.dedup.accept(f.seq) {
+                if let Some(i) = known {
+                    cl.paths[i].1 = Instant::now();
+                }
                 drop(clients);
                 self.stats.lock().await.dropped_dup += 1;
                 return;
@@ -168,6 +165,15 @@ impl Relay {
                 drop(clients);
                 self.stats.lock().await.dropped_rate += 1;
                 return;
+            }
+            match known {
+                Some(i) => cl.paths[i].1 = Instant::now(),
+                None => {
+                    cl.paths.push((from, Instant::now()));
+                    if cl.paths.len() > 2 {
+                        cl.paths.remove(0);
+                    }
+                }
             }
             match cl.upstream.get_mut(&f.dest) {
                 Some((s, t)) => {

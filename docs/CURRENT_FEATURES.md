@@ -36,7 +36,7 @@ first change of the day. **Dry run** everywhere.
 - Grouped sidebar (Play, Optimize, Monitor, Network tools, System), status chips, Revert
   everything always in the top bar, command palette (Ctrl+K).
 - Lighter: idle window CPU from 169 % to about 3 % of one core; memory 384–425 MB while open
-  (the 150 MB target is not met; see §5).
+  (the 150 MB target is not met; see §4, item 7).
 - Every page passes axe accessibility checks; Reduce motion, Reduce transparency, UI scale, accents.
 
 ---
@@ -52,8 +52,11 @@ first change of the day. **Dry run** everywhere.
   **What OTX.GNG changed** with Revert and Revert everything.
 
 ### Library 2.0 — **Works**
-- Steam, Epic Games, Riot, GOG Galaxy, EA app, Ubisoft Connect, Xbox / Microsoft Store, Rockstar,
-  Amazon Games — **Works**; Battle.net — **Experimental**; games added by hand.
+- Finding games: Steam, Epic Games, Riot, GOG Galaxy, EA app, Ubisoft Connect, Xbox / Microsoft
+  Store, Rockstar, Amazon Games — **Works**; Battle.net and itch.io — **Experimental**; games added by hand.
+- **Play**: Steam and Xbox — **Works** (documented commands); Epic, Riot, GOG, Ubisoft, Battle.net,
+  Rockstar, Amazon — **Experimental** (community-sourced commands, see [LAUNCHERS.md](LAUNCHERS.md));
+  EA app and itch.io — **Not available** (start them from their launcher).
 - Art from the launchers' own files, or a placeholder (nothing downloaded).
 - **Profiles 2.0** with templates, checked import/export; **Play** through the launcher's own command.
 - Anti-cheat detection by folder and service; automatic Game Mode closes the profile's apps.
@@ -67,7 +70,7 @@ first change of the day. **Dry run** everywhere.
   speed), storage (games on a hard drive), drivers (game on the integrated GPU), "FPS pack"
   leftovers, security and anti-cheat readiness, network (DNS), latency (DPC/ISR). Confidence on
   every finding.
-- Ten safe repairs, journaled as **repairs**; a refresh-rate change asks you to keep it within 15 s.
+- Ten undoable repairs (nine Safe, one Moderate), journaled as **repairs**; a refresh-rate change asks you to keep it within 15 s.
 
 ### PC Boost — **Works**
 - **System tweaks:** 31 Tweak Cards (19 switchable; the rest explain held-back or per-game items), presets including **Only what works**.

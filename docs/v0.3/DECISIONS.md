@@ -555,3 +555,35 @@ No blockers; 9 should-fix findings and 3 nits, all fixed:
   admin's profile, same as Tauri's own data removal (accepted). SignPath's wording for the policy page is to be
   confirmed when the application is made (NEEDS_YOU #2).
 
+## 2026-12-08 — D-v3-32: Step 18 review and final security / anti-cheat review (Step 19)
+- **Process actions are limited to what the client could do itself.** The Core (SYSTEM) used to open any
+  non-protected, non-session-0 process for the app. Now every request runs with a client scope (session, user
+  SID, integrity level, all from the kernel), and `process::open` — the single place the Core opens a process —
+  refuses another session, another user or a higher integrity level (fails closed if the token can't be read).
+  The Core's own reverts run outside a scope. Unit test plus a real-token test.
+- **Residual risk reworded** in SECURITY.md: any program running as the user can drive the allow-list (by
+  starting and scripting the genuine app); the limits are the allow-list itself and the rule above. Release
+  builds drop `WEBVIEW2_*` environment variables before the webview starts.
+- **Data folder created already protected** (`CreateDirectoryW` with the protected DACL, no inherit window),
+  and links, junctions and items with a (readable) untrusted owner inside it are removed before logs or the
+  journal are opened. An unreadable owner never deletes anything. Junction test without elevation.
+- **Release provenance in its own job** (the only job with `id-token: write`, nothing from npm runs there);
+  the npm SBOM comes from `npm sbom` (nothing downloaded at release time).
+- **Relay learns a return path only from a fresh, in-budget packet**; duplicates only refresh known paths, so a
+  replayed frame from a spoofed source can't redirect replies. (Dual-path, which needed duplicates to teach a
+  second path, is Not available.)
+- **Undo never disables Windows Update**: a `wuauserv` undo to Disabled becomes Manual.
+- **PC Checkup's DNS test** is in Settings → Privacy and PRIVACY.md.
+- **Sensor bridge** chunked replies are parsed as bytes (no panic on a split character).
+- **Docs (Step 18 review):** launcher statuses split into detection and Play (Steam and Xbox Works, community
+  commands Experimental, EA app and itch.io Not available); repairs "nine Safe, one Moderate"; probe limit 10
+  per request; Safe Mode needs a Windows restart; WebView2 bootstrapper listed in PRIVACY.md; tweak-proposal
+  template mirrors the Tweak Card enums; bug template uses the real button name; CC BY 4.0 licence linked in
+  the app and README; CoC names a reporting route.
+- **THIRD_PARTY_NOTICES.md now carries the licence texts** (deduplicated, 187 texts; packages without a file
+  listed by SPDX id), skips proc-macro crates, and is installed with the app together with LICENSE
+  (`bundle.resources`). Generators fail on a broken `node_modules` and handle paths with spaces.
+- **Accepted:** the uninstaller runs its copy of `otx-core.exe` from `$PLUGINSDIR` (the elevated user's temp),
+  the same exposure NSIS's own plugin DLLs have; `GetCheckupFacts { deep }` is bounded by one request at a time
+  per connection and 8 connections; link anchors aren't checked.
+

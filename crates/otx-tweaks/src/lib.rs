@@ -206,6 +206,11 @@ mod tests {
             assert_eq!(check(m, &sys).state, State::Applied, "{}", m.id);
             engine::prev_matches_manifest(&m.id, &a.prev).unwrap();
             revert(&sys, &a.prev).unwrap();
+            if m.id == "repair-wuauserv" {
+                // Undo never switches Windows Update off again (D-v3-32): it stays at Manual.
+                assert_eq!(sys.service_start("wuauserv").unwrap(), Some(StartType::Manual));
+                continue;
+            }
             assert_eq!(check(m, &sys).state, State::NotApplied, "{} not reverted", m.id);
         }
         let sys = FakeSys::new(Scope::Machine);

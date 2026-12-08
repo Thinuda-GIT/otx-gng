@@ -50,10 +50,14 @@
     `peekCapture`, `endPeek` (a peek never takes over another owner's capture);
   - journal: `revertChange`, `revertAll`.
 - **Rate limits.** Token buckets per connection for read-only, changing and capture requests.
-- **Residual risk (accepted):** malware already running as the logged-in user cannot pose as the
-  UI, because it cannot write into Program Files without admin rights. It could, however, drive the
-  real OTX.GNG window through UI automation to request allow-listed actions. Every such action is
-  reversible, journaled and visible in "What OTX.GNG changed", and none grants code execution as SYSTEM.
+- **Residual risk (accepted):** any program already running as the signed-in user can drive the
+  Core's allow-list — for example by starting the genuine OTX.GNG and injecting into it or scripting
+  it. The image check only stops other programs from connecting directly. What limits this is the
+  allow-list itself: no request runs code, takes a path or a command line; every change is reversible,
+  journaled and visible in "What OTX.GNG changed"; and process actions are limited to what that user
+  could do anyway (same session, same user, no higher integrity — D-v3-32). Release builds ignore
+  `WEBVIEW2_*` environment settings such as a remote-debugging port. None of this grants code
+  execution as SYSTEM.
 
 ## Development mode
 
@@ -89,7 +93,7 @@ checks that nothing is left behind.
 Relay control frames (ping, health, probe) carry the client ID, a nonce and a timestamp and are
 authenticated with HMAC-SHA256 (a 128-bit tag) under the client's token; replies are authenticated too. Replays
 outside a 60-second window, or not newer than the last accepted request from that client, are dropped. The probe sends only ICMP echoes, at most
-four, to public addresses (private, reserved and multicast ranges are refused), one probe per token
+10 per request (the app asks for 4), to public addresses (private, reserved and multicast ranges are refused), one probe per token
 at a time and 32 per relay. See [RELAY_HOSTING.md](RELAY_HOSTING.md).
 
 ## Signed community lists

@@ -33,7 +33,7 @@ Status labels: **Works** · **Experimental** (built; the effect varies by PC) ·
 | PC Boost | Tweak Cards with risk and evidence, "Only what works" preset, RAM (only under pressure), DNS benchmark, Startup, Background (close during play, pause services) | Works (some tweaks Experimental) |
 | Benchmark Lab | Guided A/B tests with warm-up and interleaved runs, FPS, 1% / 0.1% lows, stutters, Mann–Whitney statistics, verdicts on the Tweak Cards | Works |
 | Sessions | A match report after every game: frame times, stutter forensics, bottleneck, export | Works |
-| Library | 10 launchers + games added by hand, launcher art, Profiles 2.0, Play through the launcher | Works (Battle.net Experimental) |
+| Library | 10 launchers + itch.io + games added by hand, launcher art, Profiles 2.0, Play through the launcher | Detection Works (Battle.net, itch.io Experimental); Play Works for Steam and Xbox, Experimental for the others, Not available for EA app and itch.io ([details](docs/LAUNCHERS.md)) |
 | Usage Monitor | Per-app CPU/GPU/memory/I/O, GPU sensors and CPU clocks/throttling without drivers, live bottleneck | Works; CPU temperature through an optional bridge |
 | Mini HUD | Optional external, click-through overlay (never injected), per game | Works |
 | Network Analyzer | Per-app traffic, connections with network names (DB-IP, on request), Bufferbloat Wizard, Wi-Fi Doctor | Works |
@@ -95,6 +95,7 @@ npm ci
 npm run dev          # browser preview with demo data at http://localhost:1420
 npm run tauri dev    # the real window (first run compiles Rust)
 npm test             # UI unit tests
+cd ..\..
 cargo test --workspace   # from the repository root
 ```
 
@@ -114,4 +115,4 @@ GPL-3.0-or-later — see [LICENSE](LICENSE) and [THIRD_PARTY_NOTICES.md](THIRD_P
 Built and performed by **Thinuda**.
 
 [IP Geolocation by DB-IP](https://db-ip.com): network names use DB-IP's free Lite databases
-(CC BY 4.0), downloaded only when you ask in Settings → Network names.
+([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)), downloaded only when you ask in Settings → Network names.

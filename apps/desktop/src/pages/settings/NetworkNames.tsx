@@ -23,6 +23,20 @@ export function DbIpCredit() {
   );
 }
 
+/** Link to the licence DB-IP's data is under (CC BY 4.0 asks for one). */
+export function CcByLink() {
+  return (
+    <a
+      className="underline underline-offset-2 hover:text-t1"
+      href="https://creativecommons.org/licenses/by/4.0/"
+      target="_blank"
+      rel="noreferrer noopener"
+    >
+      {tr("ui.pages_settings_networkNames.ccBy40")}
+    </a>
+  );
+}
+
 export function NetworkNames() {
   const [st, setSt] = useState<GeoStatus | null>(null);
   const [busy, setBusy] = useState<"download" | "remove" | null>(null);
@@ -109,7 +123,7 @@ export function NetworkNames() {
       </div>
       {error && <p className="mt-2 text-[13px] text-warn">{error}</p>}
       <p className="mt-3 text-[13px] text-t2">
-        <DbIpCredit />{tr("ui.pages_settings_networkNames.licensedUnderCcBy4")}
+        <DbIpCredit />{tr("ui.pages_settings_networkNames.licensedUnder")}<CcByLink />.
       </p>
     </Panel>
   );

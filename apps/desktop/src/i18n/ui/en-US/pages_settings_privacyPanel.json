@@ -24,6 +24,8 @@
   "relayProbeDetail": "Asks your relay to send up to 4 ICMP echoes to the server you analysed. The relay sees that server's address.",
   "dnsBenchmark": "DNS benchmark",
   "dnsBenchmarkDetail": "DNS queries for random names under example.com to the resolvers you test.",
+  "checkupDns": "PC Checkup DNS test",
+  "checkupDnsDetail": "Only when you scan, and only if you set custom DNS servers: a few queries for random names under example.com, to check they answer.",
   "speedTest": "Bufferbloat test",
   "speedTestDetail": "About 25 MB down and 10 MB up with Cloudflare's speed-test endpoints, plus pings to your target.",
   "icmpProbes": "Route analysis",

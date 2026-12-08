@@ -279,7 +279,12 @@ async fn handle_client(mut pipe: NamedPipeServer, state: Arc<CoreState>) -> anyh
                 // Blocking Win32 queries run off the async reactor.
                 let st = state.clone();
                 let client_pid = identity.pid;
-                tokio::task::spawn_blocking(move || dispatch(&st, f, client_pid))
+                let scope = crate::process::ClientScope {
+                    session_id: identity.session_id,
+                    user_sid: identity.user_sid.clone(),
+                    integrity: identity.integrity,
+                };
+                tokio::task::spawn_blocking(move || crate::process::with_client(scope, || dispatch(&st, f, client_pid)))
                     .await
                     .unwrap_or_else(|_| ResponseFrame::err(id, ErrorCode::Internal, "handler panicked"))
             }

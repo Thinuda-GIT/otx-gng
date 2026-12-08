@@ -4,6 +4,9 @@
 //! * the target is identified by PID AND creation time; a recycled PID is refused;
 //! * protected processes (core Windows, security, audio, GPU drivers, anti-cheat, the Core) are refused;
 //! * session-0 processes (Windows services) are refused in Phase 3;
+//! * on behalf of a client, only processes that client could change itself: same session, same
+//!   user and an integrity level no higher than the client's (D-v3-32). The Core runs as SYSTEM
+//!   and must not lend that power to a standard user;
 //! * Realtime priority cannot be expressed in the protocol;
 //! * every reversible change is journaled BEFORE it is applied and verified afterwards.
 
@@ -51,6 +54,45 @@ fn filetime_u64(f: FILETIME) -> u64 {
     ((f.dwHighDateTime as u64) << 32) | f.dwLowDateTime as u64
 }
 
+/// Who a request is being handled for (from the kernel, see `security::identify_process`).
+#[derive(Debug, Clone)]
+pub struct ClientScope {
+    pub session_id: u32,
+    pub user_sid: String,
+    pub integrity: u32,
+}
+
+thread_local! {
+    static CLIENT: std::cell::RefCell<Option<ClientScope>> = const { std::cell::RefCell::new(None) };
+}
+
+/// Runs `f` with every `open` limited to what `client` could do itself. Requests from the app run
+/// inside this; the Core's own work (reverting its journal) runs outside it.
+pub fn with_client<R>(client: ClientScope, f: impl FnOnce() -> R) -> R {
+    struct Reset;
+    impl Drop for Reset {
+        fn drop(&mut self) {
+            CLIENT.with(|c| *c.borrow_mut() = None);
+        }
+    }
+    CLIENT.with(|c| *c.borrow_mut() = Some(client));
+    let _reset = Reset;
+    f()
+}
+
+/// Why `client` may not change a process with this session, user and integrity (None = allowed).
+pub fn client_may_change(client: &ClientScope, session: u32, user_sid: &str, integrity: u32) -> Option<&'static str> {
+    if session != client.session_id {
+        Some("That process belongs to another Windows session, so OTX.GNG leaves it alone.")
+    } else if !user_sid.eq_ignore_ascii_case(&client.user_sid) {
+        Some("That process belongs to another user account, so OTX.GNG leaves it alone.")
+    } else if integrity > client.integrity {
+        Some("That process runs as administrator; OTX.GNG only changes it when OTX.GNG runs as administrator too.")
+    } else {
+        None
+    }
+}
+
 /// Opens the target through `ProcessAccess` with exactly the rights `purpose` needs, after
 /// every safety check.
 pub fn open(target: ProcessRef, purpose: Purpose) -> Result<Target, ActionError> {
@@ -77,6 +119,19 @@ pub fn open(target: ProcessRef, purpose: Purpose) -> Result<Target, ActionError>
     })?;
     // Owns the handle from here on; every early return closes it exactly once.
     let mut t = Target { h, exe: String::new() };
+
+    if let Some(client) = CLIENT.with(|c| c.borrow().clone()) {
+        // Fails closed: a token we can't read is treated as someone else's.
+        let (sid, integrity) = crate::security::process_token_info(t.handle()).map_err(|_| {
+            ActionError::new(
+                ErrorCode::ProtectedProcess,
+                "OTX.GNG couldn't check who owns that process, so it left it alone.",
+            )
+        })?;
+        if let Some(why) = client_may_change(&client, session, &sid, integrity) {
+            return Err(ActionError::new(ErrorCode::ProtectedProcess, why));
+        }
+    }
 
     // A process that has exited can still be openable while another program holds a handle
     // to it. Treat it as gone.
@@ -258,6 +313,53 @@ pub fn revert_efficiency(target: ProcessRef, control: u32, state: u32) -> Result
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_client_changes_only_what_it_could_change_itself() {
+        let c = ClientScope {
+            session_id: 1,
+            user_sid: "S-1-5-21-1-1001".into(),
+            integrity: 0x2000,
+        };
+        assert_eq!(client_may_change(&c, 1, "S-1-5-21-1-1001", 0x2000), None);
+        assert_eq!(
+            client_may_change(&c, 1, "s-1-5-21-1-1001", 0x1000),
+            None,
+            "lower integrity, SID case"
+        );
+        assert!(client_may_change(&c, 2, "S-1-5-21-1-1001", 0x2000).is_some(), "other session");
+        assert!(client_may_change(&c, 1, "S-1-5-21-1-1002", 0x2000).is_some(), "other user");
+        assert!(client_may_change(&c, 1, "S-1-5-21-1-1001", 0x3000).is_some(), "elevated target");
+        let admin = ClientScope { integrity: 0x3000, ..c };
+        assert_eq!(client_may_change(&admin, 1, "S-1-5-21-1-1001", 0x3000), None);
+    }
+
+    /// Our own process (same user, same session, same integrity) stays openable inside a scope
+    /// built from our own token; another session is refused.
+    #[test]
+    fn scoped_open_checks_the_real_token() {
+        let me = std::process::id();
+        let id = crate::security::identify_process(me).unwrap();
+        let r = otx_monitor::nt::processes().unwrap().into_iter().find(|p| p.pid == me).unwrap();
+        let target = ProcessRef {
+            pid: me,
+            create_time: r.create_time,
+        };
+        let same = ClientScope {
+            session_id: id.session_id,
+            user_sid: id.user_sid.clone(),
+            integrity: id.integrity,
+        };
+        // Our own exe isn't protected, so the scope is the only thing that can refuse it.
+        if id.session_id != 0 {
+            assert!(with_client(same.clone(), || open(target, Purpose::Identify)).is_ok());
+            let other = ClientScope {
+                session_id: id.session_id + 1,
+                ..same
+            };
+            assert!(with_client(other, || open(target, Purpose::Identify)).is_err());
+        }
+    }
     use std::os::windows::process::CommandExt;
 
     fn create_time_of(pid: u32) -> u64 {

@@ -11,5 +11,6 @@
   "update": "Update ({{mb}})",
   "download": "Download ({{mb}})",
   "remove": "Remove",
-  "licensedUnderCcBy4": ". Licensed under CC BY 4.0."
+  "licensedUnder": ". Licensed under ",
+  "ccBy40": "CC BY 4.0"
 }

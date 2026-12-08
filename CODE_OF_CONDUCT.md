@@ -11,6 +11,7 @@ Please read it; in short:
 
 **Scope:** this project's issues, pull requests, discussions and any space that represents it.
 
-**Reporting:** contact the maintainer privately through the contact listed on the GitHub profile of
-the repository owner. Reports are handled confidentially. The maintainer may remove content, warn,
-or ban anyone who breaks these rules, as described in the Contributor Covenant's enforcement guidelines.
+**Reporting:** write to the maintainer privately — the e-mail address on the repository owner's
+GitHub profile, or, if none is shown there, open an issue titled "Conduct report — please contact
+me" with no details, and the maintainer will reach out. Reports are handled confidentially.
+The maintainer may remove content, warn, or ban anyone who breaks these rules, as described in the Contributor Covenant's enforcement guidelines.

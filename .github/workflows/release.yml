@@ -35,8 +35,6 @@ jobs:
     runs-on: windows-2025
     permissions:
       contents: read
-      id-token: write # build provenance attestation
-      attestations: write
       actions: read # SignPath downloads the uploaded artifact
     outputs:
       version: ${{ steps.v.outputs.version }}
@@ -188,7 +186,8 @@ jobs:
           Compress-Archive -Path out/sbom-rust/* -DestinationPath out/sbom-rust.cdx.zip
           Remove-Item -Recurse out/sbom-rust
           Push-Location apps/desktop
-          npx --yes @cyclonedx/cyclonedx-npm@7.0.1 --omit dev --output-format JSON --output-file ../../out/sbom-npm.cdx.json
+          # npm's own SBOM command: nothing is downloaded at release time.
+          npm sbom --omit=dev --sbom-format=cyclonedx | Out-File -Encoding utf8NoBOM ../../out/sbom-npm.cdx.json
           Pop-Location
 
       - name: Release notes and SHA256SUMS
@@ -209,14 +208,6 @@ jobs:
             notes.md
           retention-days: 30
 
-      - name: Build provenance
-        if: env.DRY_RUN != 'true'
-        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
-        with:
-          subject-path: |
-            out/*.exe
-            out/SHA256SUMS
-
       - name: May a draft release be created?
         id: gate
         if: env.DRY_RUN != 'true'
@@ -236,10 +227,33 @@ jobs:
           }
           "ok=true" >> $env:GITHUB_OUTPUT
 
+  # Provenance in its own job: only here can a step mint an OIDC token, and nothing from npm or the
+  # build runs here. It attests the files the build job uploaded.
+  provenance:
+    needs: build
+    if: needs.build.outputs.draft == 'true'
+    runs-on: ubuntu-24.04
+    permissions:
+      id-token: write
+      attestations: write
+      actions: read
+    env:
+      GH_TOKEN: ${{ github.token }}
+      VERSION: ${{ needs.build.outputs.version }}
+    steps:
+      - name: Download the build's artifacts
+        run: gh run download "${{ github.run_id }}" -R "${{ github.repository }}" -n "release-$VERSION" -D dl
+      - name: Build provenance
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: |
+            dl/out/*.exe
+            dl/out/SHA256SUMS
+
   # The only job that can write: it creates a DRAFT release from the build job's artifacts, with
   # the tag pinned to the commit that was built and signed. Nothing is published automatically.
   draft:
-    needs: build
+    needs: [build, provenance]
     if: needs.build.outputs.draft == 'true'
     runs-on: ubuntu-24.04
     permissions:

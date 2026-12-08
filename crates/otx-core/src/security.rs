@@ -7,8 +7,9 @@ use windows::Win32::Security::Authorization::{
     ConvertSidToStringSidW, ConvertStringSecurityDescriptorToSecurityDescriptorW, SetNamedSecurityInfoW, SDDL_REVISION_1, SE_FILE_OBJECT,
 };
 use windows::Win32::Security::{
-    GetSecurityDescriptorDacl, GetTokenInformation, TokenElevation, TokenUser, ACL, DACL_SECURITY_INFORMATION,
-    PROTECTED_DACL_SECURITY_INFORMATION, PSECURITY_DESCRIPTOR, SECURITY_ATTRIBUTES, TOKEN_ELEVATION, TOKEN_QUERY, TOKEN_USER,
+    GetSecurityDescriptorDacl, GetSidSubAuthority, GetSidSubAuthorityCount, GetTokenInformation, TokenElevation, TokenIntegrityLevel,
+    TokenUser, ACL, DACL_SECURITY_INFORMATION, PROTECTED_DACL_SECURITY_INFORMATION, PSECURITY_DESCRIPTOR, SECURITY_ATTRIBUTES,
+    TOKEN_ELEVATION, TOKEN_MANDATORY_LABEL, TOKEN_QUERY, TOKEN_USER,
 };
 use windows::Win32::System::Pipes::GetNamedPipeClientProcessId;
 use windows::Win32::System::RemoteDesktop::ProcessIdToSessionId;
@@ -26,7 +27,6 @@ pub const PIPE_SDDL: &str = "D:P(A;;GA;;;SY)(A;;GA;;;BA)(A;;GA;;;OW)(A;;0x12008b
 /// normal users may create files), SYSTEM + Administrators only. The app never reads this folder
 /// directly; it gets the journal and logs through the Core. Reapplied on every start, so an
 /// upgraded v0.2.0 install (which granted Users read access) is tightened too.
-#[cfg(test)]
 pub const DATA_DIR_SDDL: &str = "D:PAI(A;OICI;FA;;;SY)(A;OICI;FA;;;BA)";
 /// The same with SYSTEM as owner (an owner can always rewrite the DACL, so it must be trusted).
 pub const DATA_DIR_OWNER_SDDL: &str = "O:SYD:PAI(A;OICI;FA;;;SY)(A;OICI;FA;;;BA)";
@@ -240,10 +240,10 @@ pub fn secure_directory(dir: &Path) -> anyhow::Result<()> {
             let aside = dir.with_file_name(format!("OTX.GNG.untrusted-{stamp}"));
             tracing::warn!(owner = ?owner, aside = %aside.display(), "data folder has an untrusted owner; moved aside unread");
             std::fs::rename(dir, &aside)?;
-            // create_dir (not _all): fails if someone recreated it in between.
-            std::fs::create_dir(dir)?;
+            // Fails if someone recreated it in between.
+            create_protected_dir(dir)?;
         }
-        DirCheck::Missing => std::fs::create_dir(dir)?,
+        DirCheck::Missing => create_protected_dir(dir)?,
         DirCheck::Trusted => {}
     }
     use windows::Win32::Security::OWNER_SECURITY_INFORMATION;
@@ -277,7 +277,52 @@ pub fn secure_directory(dir: &Path) -> anyhow::Result<()> {
     if is_reparse_point(dir) || !TRUSTED_OWNERS.contains(&after.as_str()) {
         anyhow::bail!("could not secure {} (owner {after})", dir.display());
     }
+    remove_planted(dir, 0);
     Ok(())
+}
+
+/// Creates the folder with the protected DACL already in place (CreateDirectoryW with security
+/// attributes), so there is no moment in which users may add anything to it (D-v3-32).
+fn create_protected_dir(dir: &Path) -> anyhow::Result<()> {
+    use windows::Win32::Storage::FileSystem::CreateDirectoryW;
+    let sd = SecurityDescriptor::from_sddl(DATA_DIR_SDDL)?;
+    let sa = sd.attributes();
+    unsafe { CreateDirectoryW(&HSTRING::from(dir.as_os_str()), Some(&sa))? };
+    Ok(())
+}
+
+/// Removes links, junctions and anything not owned by SYSTEM or Administrators inside the data
+/// folder before the Core opens logs or the journal there. Only the Core writes in it, so anything
+/// else was planted (for example through an older, less protected folder).
+fn remove_planted(dir: &Path, depth: u32) {
+    let Ok(entries) = std::fs::read_dir(dir) else { return };
+    for e in entries.flatten() {
+        let path = e.path();
+        let is_dir = e.file_type().map(|f| f.is_dir()).unwrap_or(false);
+        let why = if is_reparse_point(&path) {
+            Some("link or junction")
+        } else if owner_sid(&path).is_ok_and(|o| !TRUSTED_OWNERS.contains(&o.as_str())) {
+            // Only an owner we could read: an unreadable one never deletes the Core's own files.
+            Some("untrusted owner")
+        } else {
+            None
+        };
+        match why {
+            Some(why) => {
+                tracing::warn!(path = %redact(&path.display().to_string()), why, "removed from the data folder");
+                // remove_dir on a junction removes only the link; remove_dir_all doesn't follow links.
+                let _ = if is_reparse_point(&path) {
+                    std::fs::remove_dir(&path).or_else(|_| std::fs::remove_file(&path))
+                } else if is_dir {
+                    std::fs::remove_dir_all(&path)
+                } else {
+                    std::fs::remove_file(&path)
+                };
+            }
+            None if is_dir && depth < 8 => remove_planted(&path, depth + 1),
+            None => {}
+        }
+    }
 }
 
 /// Log redaction (3.5): replaces the user-name folder in a path (`C:\Users\<name>\...`) with
@@ -316,21 +361,15 @@ pub struct ProcessIdentity {
     pub session_id: u32,
     pub image: PathBuf,
     pub user_sid: String,
+    /// Mandatory integrity level RID (0x2000 medium, 0x3000 high, 0x4000 system).
+    pub integrity: u32,
 }
 
-pub fn identify_process(pid: u32) -> anyhow::Result<ProcessIdentity> {
-    let proc = otx_monitor::access::open(pid, otx_monitor::access::Purpose::Identify).map_err(|e| anyhow::anyhow!(e.user_message()))?;
-
-    let mut buf = vec![0u16; 1024];
-    let mut len = buf.len() as u32;
-    unsafe { QueryFullProcessImageNameW(proc.raw(), PROCESS_NAME_WIN32, PWSTR(buf.as_mut_ptr()), &mut len)? };
-    let image = PathBuf::from(String::from_utf16_lossy(&buf[..len as usize]));
-
-    let mut session_id = 0u32;
-    unsafe { ProcessIdToSessionId(pid, &mut session_id)? };
-
+/// The user SID (string form) and integrity level RID of an open process's token.
+/// `proc` needs PROCESS_QUERY_LIMITED_INFORMATION; only TOKEN_QUERY is asked for.
+pub fn process_token_info(proc: HANDLE) -> anyhow::Result<(String, u32)> {
     let mut token = HANDLE::default();
-    unsafe { OpenProcessToken(proc.raw(), TOKEN_QUERY, &mut token)? };
+    unsafe { OpenProcessToken(proc, TOKEN_QUERY, &mut token)? };
     let token = Handle(token);
     let mut needed = 0u32;
     unsafe {
@@ -346,11 +385,51 @@ pub fn identify_process(pid: u32) -> anyhow::Result<ProcessIdentity> {
     unsafe {
         let _ = LocalFree(Some(HLOCAL(sid_str.0.cast())));
     }
+
+    let mut needed = 0u32;
+    unsafe {
+        let _ = GetTokenInformation(token.0, TokenIntegrityLevel, None, 0, &mut needed);
+    }
+    let mut il = vec![0u8; needed.max(64) as usize];
+    unsafe {
+        GetTokenInformation(
+            token.0,
+            TokenIntegrityLevel,
+            Some(il.as_mut_ptr().cast()),
+            il.len() as u32,
+            &mut needed,
+        )?
+    };
+    // SAFETY: filled with a TOKEN_MANDATORY_LABEL whose SID points into the same buffer.
+    let label = unsafe { &*(il.as_ptr() as *const TOKEN_MANDATORY_LABEL) };
+    let integrity = unsafe {
+        let count = *GetSidSubAuthorityCount(label.Label.Sid);
+        if count == 0 {
+            anyhow::bail!("integrity label without a RID");
+        }
+        *GetSidSubAuthority(label.Label.Sid, count as u32 - 1)
+    };
+    Ok((user_sid, integrity))
+}
+
+pub fn identify_process(pid: u32) -> anyhow::Result<ProcessIdentity> {
+    let proc = otx_monitor::access::open(pid, otx_monitor::access::Purpose::Identify).map_err(|e| anyhow::anyhow!(e.user_message()))?;
+
+    let mut buf = vec![0u16; 1024];
+    let mut len = buf.len() as u32;
+    unsafe { QueryFullProcessImageNameW(proc.raw(), PROCESS_NAME_WIN32, PWSTR(buf.as_mut_ptr()), &mut len)? };
+    let image = PathBuf::from(String::from_utf16_lossy(&buf[..len as usize]));
+
+    let mut session_id = 0u32;
+    unsafe { ProcessIdToSessionId(pid, &mut session_id)? };
+
+    let (user_sid, integrity) = process_token_info(proc.raw())?;
     Ok(ProcessIdentity {
         pid,
         session_id,
         image,
         user_sid,
+        integrity,
     })
 }
 
@@ -431,6 +510,7 @@ mod tests {
             session_id: session,
             image: image.into(),
             user_sid: "S-1-5-21-1".into(),
+            integrity: 0x2000,
         }
     }
 
@@ -526,6 +606,31 @@ mod tests {
             .success();
         assert!(ok);
         assert!(secure_directory(&link).is_err());
+    }
+
+    /// No elevation needed: a junction planted in the data folder is removed (only the link),
+    /// and the folder it pointed at is untouched.
+    #[test]
+    fn planted_junctions_are_removed_not_followed() {
+        let root = tempfile::tempdir().unwrap();
+        let dir = root.path().join("data");
+        let target = root.path().join("elsewhere");
+        std::fs::create_dir_all(dir.join("sessions")).unwrap();
+        std::fs::create_dir(&target).unwrap();
+        std::fs::write(target.join("keep.txt"), "x").unwrap();
+        let link = dir.join("logs");
+        let ok = std::process::Command::new(std::path::Path::new(&std::env::var("SystemRoot").unwrap()).join(r"System32\cmd.exe"))
+            .args(["/c", "mklink", "/J"])
+            .arg(&link)
+            .arg(&target)
+            .stdout(std::process::Stdio::null())
+            .status()
+            .unwrap()
+            .success();
+        assert!(ok);
+        remove_planted(&dir, 0);
+        assert!(std::fs::symlink_metadata(&link).is_err(), "junction removed");
+        assert!(target.join("keep.txt").exists(), "its target untouched");
     }
 
     #[test]

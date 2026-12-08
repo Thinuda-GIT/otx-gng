@@ -6,6 +6,11 @@ import { execSync } from "node:child_process";
 
 const ALLOWED = /^(MIT|MIT-0|ISC|Apache-2\.0|BSD-2-Clause|BSD-3-Clause|0BSD|CC0-1\.0|Unlicense|OFL-1\.1|Zlib|BlueOak-1\.0\.0|MPL-2\.0|CC-BY-4\.0)$/;
 
+const die = (m) => {
+  console.error(m);
+  process.exit(1);
+};
+
 function npmLs() {
   // `npm ls` exits non-zero on extraneous or invalid packages but still prints the tree.
   try {
@@ -16,6 +21,9 @@ function npmLs() {
   }
 }
 const tree = JSON.parse(npmLs());
+// Missing or invalid packages mean node_modules is broken and the report would be incomplete.
+const problems = (tree.problems ?? []).filter((p) => !/^extraneous:/.test(p));
+if (problems.length) die(`npm ls reports problems (run npm ci):\n  ${problems.join("\n  ")}`);
 const seen = new Map();
 (function walk(deps) {
   for (const [name, d] of Object.entries(deps ?? {})) {

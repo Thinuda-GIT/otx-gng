@@ -12,16 +12,17 @@ Only what works, proven on your PC, never touching the game.
   test it) and the **Only what works** preset built from your own results.
 - **PC Checkup**: wrong refresh rate, monitor on the motherboard, RAM below rated speed, game on
   the integrated GPU, "FPS pack" leftovers, DNS, interrupt latency, anti-cheat readiness, with
-  ten safe, undoable repairs.
+  ten undoable repairs (nine Safe, one Moderate).
 - **Sessions**: a match report after every game with stutter forensics and export.
 - **Bottleneck Analyzer** in the Usage Monitor, the active game card and match reports.
 - **Boost 2.0**: Windows 11 power mode, power-throttling opt-out for the game, memory cleaning only
   under pressure, close apps during play, pause curated services, Wi-Fi game mode.
 - **Sensors without drivers**: GPU temperature, fan, power and clocks; CPU clocks and throttling;
   CPU temperature through an optional local bridge.
-- **Library 2.0**: GOG Galaxy, EA app, Ubisoft Connect, Battle.net (Experimental), Xbox / Microsoft
-  Store, Rockstar and Amazon Games, games added by hand, launcher art, Profiles 2.0 with templates,
-  Play through each launcher.
+- **Library 2.0**: GOG Galaxy, EA app, Ubisoft Connect, Battle.net (Experimental), itch.io
+  (Experimental), Xbox / Microsoft Store, Rockstar and Amazon Games, games added by hand, launcher
+  art, Profiles 2.0 with templates. Play through the launcher: Steam and Xbox; Experimental for the
+  community-sourced commands; not for EA app and itch.io.
 - **Network 2.0**: Bufferbloat Wizard, Wi-Fi Doctor, background downloads paused during play,
   network names from DB-IP (downloaded on request), "Would a relay help?", Traffic Shaper safeguards.
 - **Benchmark Lab 2.0**: warm-up, interleaved runs, 0.1 % lows, stutter counts, Mann–Whitney
@@ -59,7 +60,7 @@ Only what works, proven on your PC, never touching the game.
   security software everywhere, and its data folder is writable only by SYSTEM and Administrators.
 - Relay replies and requests are authenticated and replay-protected.
 
-## [0.2.0] - Unreleased
+## [0.2.0] - not tagged
 
 First complete build of all ten phases: glass UI, Core service with a secured named pipe and
 hardware detection, Usage Monitor, PC Boost (20 tweaks, RAM Cleaner, DNS Optimizer), Library and

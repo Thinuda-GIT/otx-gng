@@ -24,6 +24,7 @@ export const NETWORK_REQUESTS: NetRequest[] = [
   { id: "relayPing", host: "-", when: "click" },
   { id: "relayProbe", host: "-", when: "click" },
   { id: "dnsBenchmark", host: "-", when: "click" },
+  { id: "checkupDns", host: "-", when: "click" },
   { id: "speedTest", host: "speed.cloudflare.com", when: "click" },
   { id: "icmpProbes", host: "-", when: "click" },
   { id: "hudPing", host: "-", when: "auto" },

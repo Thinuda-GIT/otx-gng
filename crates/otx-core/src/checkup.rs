@@ -871,7 +871,8 @@ mod tests {
         drop(j);
         let undone = gather(&st, false);
         assert_eq!(undone.storage.trim_enabled, Some(false));
-        assert_eq!(undone.leftovers.wuauserv_start.as_deref(), Some("disabled"));
+        // Undo never switches Windows Update off again: Disabled comes back as Manual (D-v3-32).
+        assert_eq!(undone.leftovers.wuauserv_start.as_deref(), Some("manual"));
         assert_eq!(fake().snapshot().tcp_autotuning.as_deref(), Some("disabled"));
         assert_eq!(fake().snapshot().platformclock.as_deref(), Some("yes"));
     }

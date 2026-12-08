@@ -16,7 +16,8 @@ its undo, and can be reverted.
    if the checksum matches. Even signed builds can show this warning for a while: SmartScreen
    trusts new files gradually.
 3. The installer adds the **OTX.GNG Core** service (it applies and reverts every change) and the
-   WebView2 runtime if your PC lacks it. The app itself runs as you, not as an administrator.
+   WebView2 runtime if your PC lacks it (the installer then downloads it from Microsoft; this is
+   the only download the installer makes). The app itself runs as you, not as an administrator.
 
 **Updating:** install the new version over the old one. Your settings, game profiles, sessions
 and the change journal are kept; your current tweaks stay as they are.
@@ -133,8 +134,8 @@ quietly to the notification center and the tray tooltip). Hotkeys are off until 
   mode, paused services) revert at the end of the session, after a crash and at reboot.
 - A System Restore point is requested before the first tweak of the day (if System Protection is on).
 - **Dry run** (Settings) shows what would change without changing anything.
-- Safe Mode: set the system environment variable `OTX_SAFE_MODE=1` and restart the
-  "OTX.GNG Core" service; it then makes no changes at all.
+- Safe Mode: set the system environment variable `OTX_SAFE_MODE=1` and restart Windows (services
+  only see new system variables after a restart); the Core then makes no changes at all.
 - See [ANTICHEAT_NOTES.md](ANTICHEAT_NOTES.md) for what OTX.GNG does around games and anti-cheat,
   and [PRIVACY.md](PRIVACY.md) for every network request.
 

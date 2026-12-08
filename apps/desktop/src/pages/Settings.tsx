@@ -15,7 +15,7 @@ import { CoreBadge } from "../shell/CoreBadge";
 import { backend } from "../backend";
 import type { CoreConnection, CoreMetrics, SystemSnapshot } from "../backend/types";
 import { isTauri } from "../lib/tauri";
-import { DbIpCredit, NetworkNames } from "./settings/NetworkNames";
+import { CcByLink, DbIpCredit, NetworkNames } from "./settings/NetworkNames";
 import { HudPreview } from "./settings/HudPreview";
 import { PrivacyPanel } from "./settings/PrivacyPanel";
 import { DiagnosticsPanel } from "./settings/DiagnosticsPanel";
@@ -412,7 +412,7 @@ export function Settings() {
             </div>
             <p className="mt-3 text-[13px] text-t2">{tr("ui.pages_settings.openSourceLicensesForEvery")}</p>
             <p className="mt-2 text-[13px] text-t2">
-              {tr("ui.pages_settings.networkNamesWhenDownloaded")}{" "}<DbIpCredit />{tr("ui.pages_settings.licensedUnderCcBy4")}
+              {tr("ui.pages_settings.networkNamesWhenDownloaded")}{" "}<DbIpCredit />{tr("ui.pages_settings.licensedUnder")}<CcByLink />.
             </p>
           </Panel>
 

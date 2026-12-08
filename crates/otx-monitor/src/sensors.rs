@@ -329,9 +329,16 @@ pub mod bridge {
         })
     }
 
+    fn find(hay: &[u8], needle: &[u8]) -> Option<usize> {
+        hay.windows(needle.len()).position(|w| w == needle)
+    }
+
     fn body(resp: &[u8]) -> Result<String, String> {
-        let text = String::from_utf8_lossy(resp);
-        let (head, rest) = text.split_once("\r\n\r\n").ok_or("LibreHardwareMonitor sent an incomplete reply")?;
+        // Work on bytes: chunk sizes come from the other process and may cut through a
+        // multi-byte character; text is decoded once at the end (no slicing panics).
+        let split = find(resp, b"\r\n\r\n").ok_or("LibreHardwareMonitor sent an incomplete reply")?;
+        let head = String::from_utf8_lossy(&resp[..split]);
+        let rest = &resp[split + 4..];
         let status = head.lines().next().unwrap_or_default();
         if status.contains(" 401") {
             return Err("LibreHardwareMonitor's web server asks for a password; OTX.GNG doesn't send one. Turn off its authentication to use the bridge.".into());
@@ -340,20 +347,25 @@ pub mod bridge {
             return Err(format!("LibreHardwareMonitor replied {status}"));
         }
         if !head.to_ascii_lowercase().contains("transfer-encoding: chunked") {
-            return Ok(rest.to_string());
+            return Ok(String::from_utf8_lossy(rest).into_owned());
         }
         // Chunked: size line, data, CRLF … 0.
-        let mut out = String::new();
+        let mut out = Vec::new();
         let mut r = rest;
-        while let Some((size, after)) = r.split_once("\r\n") {
+        while let Some(eol) = find(r, b"\r\n") {
+            let size = std::str::from_utf8(&r[..eol]).map_err(|_| "bad chunk")?;
             let n = usize::from_str_radix(size.trim(), 16).map_err(|_| "bad chunk")?;
+            let after = &r[eol + 2..];
             if n == 0 || after.len() < n {
                 break;
             }
-            out.push_str(&after[..n]);
-            r = after[n..].trim_start_matches("\r\n");
+            out.extend_from_slice(&after[..n]);
+            r = &after[n..];
+            while r.starts_with(b"\r\n") {
+                r = &r[2..];
+            }
         }
-        Ok(out)
+        Ok(String::from_utf8_lossy(&out).into_owned())
     }
 
     /// Reads data.json from LibreHardwareMonitor on this PC (127.0.0.1 only, 1 s timeout).
@@ -405,6 +417,10 @@ pub mod bridge {
             let chunked = b"HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n4\r\n{\"a\"\r\n3\r\n:1}\r\n0\r\n\r\n";
             assert_eq!(body(chunked).unwrap(), "{\"a\":1}");
             assert!(body(b"HTTP/1.1 401 Unauthorized\r\n\r\n").unwrap_err().contains("password"));
+            // A chunk boundary inside a multi-byte character (é = C3 A9) must not panic.
+            let split = b"HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n1\r\n\xc3\r\n1\r\n\xa9\r\n0\r\n\r\n";
+            assert_eq!(body(split).unwrap(), "\u{e9}");
+            assert!(body(b"HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\nffffffff\r\nx").is_ok());
             // Nothing listening on a closed port: a plain message, no panic.
             assert!(read_lhm(1).is_err());
         }

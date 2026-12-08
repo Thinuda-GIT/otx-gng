@@ -245,6 +245,11 @@ pub fn restore(sys: &dyn Sys, prev: &Prev) -> Result<(), String> {
             name,
             value: None,
         } => sys.reg_delete(*root, key, name),
+        // Rule 3.1.7: an undo never switches Windows Update off again. If it was Disabled before
+        // the repair, it goes back to Manual (its default) instead (D-v3-32).
+        Prev::Service { name, start } if name.eq_ignore_ascii_case("wuauserv") && *start == StartType::Disabled => {
+            sys.set_service_start(name, StartType::Manual)
+        }
         Prev::Service { name, start } => sys.set_service_start(name, *start),
         Prev::PowerAc {
             scheme,
@@ -385,6 +390,23 @@ mod prev_tests {
             name: name.into(),
             value: Some(RegValue::Dword(1)),
         }
+    }
+
+    #[test]
+    fn undo_never_disables_windows_update() {
+        let sys = crate::fake::FakeSys::new(crate::model::Scope::Machine);
+        let prev = [Prev::Service {
+            name: "wuauserv".into(),
+            start: StartType::Disabled,
+        }];
+        revert(&sys, &prev).unwrap();
+        assert_eq!(sys.service_start("wuauserv").unwrap(), Some(StartType::Manual));
+        let other = [Prev::Service {
+            name: "WSearch".into(),
+            start: StartType::Disabled,
+        }];
+        revert(&sys, &other).unwrap();
+        assert_eq!(sys.service_start("WSearch").unwrap(), Some(StartType::Disabled));
     }
 
     #[test]

@@ -41,7 +41,7 @@ body:
     attributes:
       label: Diagnostics ZIP
       description: |
-        Settings → Diagnostics → Save diagnostics ZIP. You can look at every file before saving;
+        Strongly recommended: Settings → Diagnostics → **Create diagnostics…**. You can look at every file before saving;
         names, paths, SIDs and secrets are removed. Drag the ZIP here.
   - type: checkboxes
     id: checks

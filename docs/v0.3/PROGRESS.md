@@ -140,12 +140,14 @@ Resume rule: re-read `CLAUDE.md`, the master prompt and this file, then continue
 ## Step 18 — Documentation
 - [x] README, USER_GUIDE, ANTICHEAT_NOTES, SECURITY, PRIVACY, RELAY_HOSTING, TWEAKS.md (generated), CHANGELOG, CONTRIBUTING, CODE_OF_CONDUCT, templates, THIRD_PARTY_NOTICES
 - [x] CURRENT_FEATURES.md for v0.3.0; link check (`tools/ci/check-links.mjs`, in CI)
+- [x] Step 18 independent review (2.10)
 
 ## Step 19 — Final QA and release candidate
-- [ ] Quality gate + CI green; budgets met
-- [ ] Final security + anti-cheat review over the whole diff
-- [ ] MANUAL_TEST.md; version 0.3.0 everywhere; CHANGELOG + release notes
-- [ ] Release workflow dry run; NEEDS_YOU.md final; report
+- [x] Quality gate green locally; bundle budgets met (CI on GitHub not seen yet: the branch isn't pushed; final PERF "After" needs NEEDS_YOU #12)
+- [x] Final security + anti-cheat review over the whole diff (D-v3-32)
+- [x] MANUAL_TEST.md; version 0.3.0 everywhere; CHANGELOG + release notes
+- [ ] Release workflow dry run — needs the branch on GitHub (NEEDS_YOU #1)
+- [x] NEEDS_YOU.md final; report
 
 ## Log
 | Date | Item | Commit | Notes |
@@ -190,3 +192,4 @@ Resume rule: re-read `CLAUDE.md`, the master prompt and this file, then continue
 | 2026-12-08 | Step 17 | (this commit) | Installer hooks (kept-items question, `otx-core kept`/`cleanup` sweep of firewall rules and QoS policies, keep-data question, silent defaults), Core version resource, CI rewrite (matrix 2025/2022, pinned SHAs, deny/audit/licences, fuzz smoke, no-bundle build, installer round trip with idle-CPU budget, 2.7 marker check), Dependabot, rust-toolchain 1.99.0, release workflow (SignPath order, SBOMs, sums, provenance, latest.json, draft only), CODE_SIGNING_POLICY.md, Sandbox file, NEEDS_YOU #2/#3/#11. Updater app side waits for #11. D-v3-30 |
 | 2026-12-08 | Step 18 | (this commit) | Docs: README (hero screenshot from the mock backend, statuses, SmartScreen, FAQ, DB-IP attribution), USER_GUIDE for every page, CURRENT_FEATURES v0.3, ANTICHEAT_NOTES interfaces table, SECURITY (allow-list groups, uninstall, relay, lists, diagnostics, releases, supply chain), CHANGELOG, CONTRIBUTING with the Tweak Card requirement, CODE_OF_CONDUCT (links Contributor Covenant 2.1), issue/PR templates, generated THIRD_PARTY_NOTICES (replaces THIRD_PARTY_LICENSES; CI `--check`), offline link check in CI, unused Rajdhani package removed, npm licence scripts read each package's own copy |
 | 2026-12-08 | Step 17 review | (this commit) | Blockers: firewall sweep found no rules (VT_DISPATCH; fixed via IDispatch + read-only enumerator test); interactive upgrades ran the full uninstall (fixed: in-place `_?=` detection, CI runs that call and checks changes and data survive). Should-fix: reverting before Tauri's app check (moved to POSTUNINSTALL from a copied otx-core), CI upgrade step proved nothing (now real), release token scope (read-only build job, separate draft job, no caches, no persisted credentials), draft tag on the built commit and tag-only releases. Nits: ref name via env, one data control (Tauri's checkbox), `kept` read-only and within NSIS string limits, deduped sweep names, npm scripts read each package's own copy. D-v3-31 |
+| 2026-12-08 | Step 18 review + Step 19 | (this commit) | Final security / anti-cheat review (no blockers): client-scoped process actions, protected data-folder creation and planted-link removal, provenance job, relay path learning, Windows Update undo, Checkup DNS privacy entry, sensor parser. Step 18 review: honest launcher statuses, licence texts in THIRD_PARTY_NOTICES (installed with the app), template enums, doc fixes. Version 0.3.0, MANUAL_TEST.md, release-notes draft, NEEDS_YOU final. D-v3-32 |
