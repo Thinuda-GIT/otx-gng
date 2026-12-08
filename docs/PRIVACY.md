@@ -19,7 +19,7 @@ switch and are **off by default**.
 | Request | When | Goes to |
 |---|---|---|
 | **WebView2 runtime (installer only)** | Only while installing, and only if Windows lacks the WebView2 runtime: the installer downloads Microsoft's bootstrapper, which installs it. The app itself never does this. | Microsoft (go.microsoft.com) |
-| **Update check** | Nothing is sent in this build: Settings → Check for updates only says where releases will come from. Never automatic. | — |
+| **Update check** | When you press Check for updates in Settings → Updates, and at most once a day (a minute after the window opens) if you turn on automatic checks (off by default): the channel's small update manifest. Installing downloads the signed installer. Nothing about you or this PC is sent beyond what any download sends. Builds without an update key contact nothing. | github.com and release-assets.githubusercontent.com (stable manifest, installer); raw.githubusercontent.com (beta manifest) |
 | **Network names database** | Only when you press Download or Update in Settings → Network names: two files, about 17 MB. Lookups then happen on this PC; no address is sent. | download.db-ip.com |
 | **Community server list** | Only when you select "Check for a newer list", and only with its switch on in Settings → Privacy (off by default): `servers.v1.json` and its signature. | raw.githubusercontent.com |
 | **Game art** | Never: the Library shows art your launchers already keep on this PC, or a placeholder. | — |

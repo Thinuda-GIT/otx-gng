@@ -470,6 +470,12 @@ export interface Backend {
     onProgress: (pct: number) => void,
   ): Promise<QualityResult>;
   getWifi(): Promise<WifiReport>;
+  /** In-app updates (Step 17): whether an update key is built in, and the running version. */
+  getUpdateStatus(): Promise<UpdateStatus>;
+  /** One request to GitHub for the channel's manifest; null when already up to date. */
+  checkUpdate(channel: "stable" | "beta"): Promise<UpdateInfo | null>;
+  /** Installs the update the last check found, which must be `version` (passive installer); the app then exits. */
+  installUpdate(version: string): Promise<void>;
   /** Network names (DB-IP Lite): downloaded only on request, looked up locally. */
   getGeoStatus(): Promise<GeoStatus>;
   downloadGeo(): Promise<GeoStatus>;
@@ -520,4 +526,18 @@ export interface DiagnosticsContext {
   coreLog: string[] | null;
   coreLogNote: string | null;
   lastCrash: string | null;
+}
+
+/** Step 17 updater (src-tauri/src/updater.rs). */
+export interface UpdateStatus {
+  /** An update key is built in; without one, updates are Not available. */
+  configured: boolean;
+  current: string;
+  /** The update the last check found, not installed yet. */
+  pending: UpdateInfo | null;
+}
+
+export interface UpdateInfo {
+  version: string;
+  notes: string | null;
 }

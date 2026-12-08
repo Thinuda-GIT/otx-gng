@@ -1,6 +1,6 @@
 /** MockBackend: realistic fake data so the whole UI can be reviewed before any system code exists.
  *  It never touches the real system. */
-import type { CommunityStatus, DiagnosticsContext, RelayProbe } from "./types";
+import type { CommunityStatus, DiagnosticsContext, RelayProbe, UpdateInfo, UpdateStatus } from "./types";
 import { presetPlan } from "../lib/presets";
 import { mockTweaks } from "./mockData";
 import type { StartupItem } from "./generated/StartupItem";
@@ -727,6 +727,16 @@ export class MockBackend implements Backend {
       attribution: "IP Geolocation by DB-IP",
       attributionUrl: "https://db-ip.com",
     };
+  }
+  /** The preview has no update key, like any build made before the key exists. */
+  async getUpdateStatus(): Promise<UpdateStatus> {
+    return { configured: false, current: "0.3.0", pending: null };
+  }
+  async checkUpdate(_channel: "stable" | "beta"): Promise<UpdateInfo | null> {
+    throw new Error("Updates aren't available in the browser preview.");
+  }
+  async installUpdate(_version: string): Promise<void> {
+    throw new Error("Updates aren't available in the browser preview.");
   }
   async getGeoStatus(): Promise<GeoStatus> {
     return this.geoStatus();

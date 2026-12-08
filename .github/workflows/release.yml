@@ -169,7 +169,8 @@ jobs:
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
         run: |
           $inst = "../../out/${{ steps.inst.outputs.name }}"
-          npx tauri signer sign $inst
+          # --app-version binds the signature to this version (requireSignedVersion in tauri.conf.json).
+          npx tauri signer sign --app-version ${{ steps.v.outputs.version }} $inst
           $url = "https://github.com/${{ github.repository }}/releases/download/v${{ steps.v.outputs.version }}/${{ steps.inst.outputs.name }}"
           Push-Location ../..
           node tools/ci/release-files.mjs latest-json ${{ steps.v.outputs.version }} "out/${{ steps.inst.outputs.name }}" "out/${{ steps.inst.outputs.name }}.sig" $url out/latest.json

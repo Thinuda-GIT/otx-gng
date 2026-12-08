@@ -7,7 +7,7 @@
   "never": "Nothing is sent",
   "allow": "Allow: {{name}}",
   "updateCheck": "Update check",
-  "updateCheckDetail": "Nothing is sent in this build: “Check for updates” only says where releases will come from. Never automatic.",
+  "updateCheckDetail": "When you press Check for updates, and at most once a day with automatic checks on (off by default; the switch covers only automatic checks): the channel's small update manifest. Stable: github.com, which redirects to release-assets.githubusercontent.com; beta: raw.githubusercontent.com. Installing downloads the signed installer from github.com and release-assets.githubusercontent.com. Nothing about you or this PC is sent beyond what any download sends. Builds without an update key contact nothing.",
   "dbip": "Network names database",
   "dbipDetail": "Download or Update in Settings → Network names fetches two files (about 17 MB). Lookups then happen on this PC.",
   "communityList": "Community server list",

@@ -1,14 +1,14 @@
 # OTX.GNG v0.3.0 — things only Thinuda can do
 
-Final list for 0.3.0 (Step 19). In order: **1** (CI and the dry run), **8**, **11**/**3** if you want the
-in-app updater in 0.3.0, **5** (manual tests), then **1** again to release. Items 2, 4, 6 and 7 can happen any time.
+Final list for 0.3.0 (Step 19). In order: **1** (CI and the dry run), **8**, **3** if you want the
+in-app updater on in 0.3.0, **5** (manual tests), then **1** again to release. Items 2, 4, 6 and 7 can happen any time.
 
 | # | Item | Status | When |
 |---|---|---|---|
 | 1 | Push `release/v0.3`, let CI run, run the release dry run, then merge, tag `v0.3.0` and publish the draft | **Now** — see below | Steps 17–19 are done locally; nothing has run on GitHub yet |
 | 2 | Apply to SignPath Foundation (free code signing) | **Ready** — see below | Any time; releases stay unsigned (with a warning) until approved |
-| 3 | Create the updater key pair; add the private key + password as GitHub secrets; give Claude Code the public key | **Ready** — see below | Before the first release with auto-update |
-| 11 | Allow Claude Code to download `tauri-plugin-updater` (Rust crate) and `@tauri-apps/plugin-updater` (npm) so the in-app updater can be wired in | **Now** (say "OK to download the updater plugin") | Step 17; the release pipeline already produces `latest.json` |
+| 3 | Create the updater key pair; add the private key + password as GitHub secrets; paste the public key into `tauri.conf.json` (or give it to Claude Code) | **Ready** — see below | Before the first release with in-app updates; the app side is built and shows Not available until then |
+| 11 | ~~Allow the updater plugin download~~ | **Done** (2026-12-08) — `tauri-plugin-updater` wired in; the npm package wasn't needed | — |
 | 4 | Create the community-list signing key (keep the private key offline) | **Ready** — see below | Any time; until then only the bundled list is used |
 | 5 | Run [MANUAL_TEST.md](MANUAL_TEST.md) (Windows 11 clean + upgrade, Windows 10 22H2 VM, laptop/Wi-Fi, anti-cheat games you own) | **Now** | Use the dry run's installer (item 1) |
 | 6 | SmartScreen: submit the installer to Microsoft for analysis; scan with VirusTotal before announcing | Waiting | At release |
@@ -102,8 +102,11 @@ It asks for a password. Then:
    **If the key is lost, installed copies can't update automatically; everyone must reinstall by hand.**
 2. GitHub → Settings → Secrets and variables → Actions → secrets `TAURI_SIGNING_PRIVATE_KEY` (the
    contents of the `.key` file) and `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`.
-3. Give Claude Code the **public** key (the `.key.pub` file's contents). Never paste the private key
-   into a chat.
+3. Put the **public** key (the `.key.pub` file's contents) into
+   `apps/desktop/src-tauri/tauri.conf.json` → `plugins.updater.pubkey`, or give it to Claude Code.
+   Never paste the private key into a chat.
+4. For the beta channel, see [updates/README.md](../../updates/README.md).
 
-Until then the release workflow skips `latest.json` with a warning, and the app doesn't update itself.
+Until then the release workflow skips `latest.json` with a warning, and Settings → Updates shows
+Not available (nothing is contacted).
 

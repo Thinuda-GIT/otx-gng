@@ -19,6 +19,7 @@ import { CcByLink, DbIpCredit, NetworkNames } from "./settings/NetworkNames";
 import { HudPreview } from "./settings/HudPreview";
 import { PrivacyPanel } from "./settings/PrivacyPanel";
 import { DiagnosticsPanel } from "./settings/DiagnosticsPanel";
+import { UpdatesPanel } from "./settings/UpdatesPanel";
 import { makeBackup, readBackup } from "../lib/backup";
 import { useProfiles } from "../store/profiles";
 import { useBench } from "../store/bench";
@@ -391,14 +392,7 @@ export function Settings() {
             <p className="mt-2 text-[13px] text-t2">{tr("ui.pages_settings.theAuditLogAndSystem")}</p>
           </Panel>
 
-          <Panel title={t("settings.updates")}>
-            <Row label={t("settings.channel")}>
-              <GlassSegmented label={t("settings.channel")} size="sm" value={s.updateChannel} onChange={(v) => s.set("updateChannel", v)} options={[{ value: "stable", label: tr("ui.pages_settings.stable") }, { value: "beta", label: tr("ui.pages_settings.beta") }]} />
-            </Row>
-            <GlassButton size="sm" onClick={() => toast({ tone: "info", title: tr("ui.pages_settings.youAreOnTheDevelopment"), body: tr("ui.pages_settings.signedUpdatesFromGithubReleases") })}>
-              {t("settings.checkUpdates")}
-            </GlassButton>
-          </Panel>
+          <UpdatesPanel />
 
           <Panel title={t("settings.about")}>
             <div id="settings-about" className="scroll-mt-28" />

@@ -13,6 +13,7 @@ import { useLive } from "../store/live";
 import { useRamRoutine } from "./useRamRoutine";
 import { useGameWatcher } from "./useGameWatcher";
 import { useFailover } from "./useFailover";
+import { backend } from "../backend";
 
 export function useDesktopIntegration(): void {
   useRamRoutine();
@@ -64,6 +65,24 @@ export function useDesktopIntegration(): void {
       window.removeEventListener("focus", seen);
       document.removeEventListener("visibilitychange", seen);
     };
+  }, []);
+
+  // Step 17: with automatic checks on (off by default), one update check a day, a minute after
+  // start. A found update is only announced; installing is always the user's choice.
+  useEffect(() => {
+    if (!isTauri()) return;
+    const id = setTimeout(() => {
+      const s = useSettings.getState();
+      if (!s.updateAutoCheck || Date.now() - s.updateLastCheck < 24 * 3600_000) return;
+      void (async () => {
+        // Without an update key the check fails before any request; the catch below keeps it quiet.
+        useSettings.getState().set("updateLastCheck", Date.now());
+        const found = await backend.checkUpdate(useSettings.getState().updateChannel);
+        if (found)
+          useUi.getState().toast({ tone: "info", title: tr("ui.lib_useDesktopIntegration.updateAvailable", { version: found.version }), body: tr("ui.lib_useDesktopIntegration.updateAvailableBody") });
+      })().catch(() => undefined); // a failed automatic check stays quiet; "Check for updates" shows errors
+    }, 60_000);
+    return () => clearTimeout(id);
   }, []);
 
   // Autostart is only touched after the first-run wizard asked the question.

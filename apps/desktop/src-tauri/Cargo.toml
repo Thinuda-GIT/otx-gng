@@ -39,6 +39,7 @@ tracing = "0.1.44"
 # Same versions Tauri (wry) uses, for the WebView2 memory target (Step 2).
 webview2-com = "0.39.1"
 windows-core-wv2 = { package = "windows-core", version = "0.62.2" }
+tauri-plugin-updater = "2"
 
 [dependencies.windows]
 version = "0.61.3"

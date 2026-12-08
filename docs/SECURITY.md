@@ -12,7 +12,7 @@
 | The Core's data directory (journal, logs) | A user plants or edits files to make the watchdog "revert" something harmful | `%ProgramData%\OTX.GNG` gets a protected DACL: SYSTEM and Administrators full, Users read-only. Journal entries can only describe typed revert operations |
 | Game accounts | Anti-cheat bans | No injection, no memory access, no game-file edits, no kernel drivers (see ANTICHEAT_NOTES.md) |
 | User privacy | Data leaving the PC | No telemetry backend; no listening network ports; system facts never leave the PC |
-| Updates | Malicious update | Releases built by CI from tagged sources, published by hand; the in-app updater (not on in 0.3.0) checks minisign signatures against a built-in key |
+| Updates | Malicious update | Releases built by CI from tagged sources, published by hand; the in-app updater installs only installers whose minisign signature matches the key built into the app and carries the announced version |
 
 ## The pipe protocol
 
@@ -113,8 +113,14 @@ reports (off by default) are redacted text files on this PC only. See [PRIVACY.m
 Releases are built by GitHub Actions from tagged sources only, with SBOMs, `SHA256SUMS` and a
 build provenance attestation, and are published by hand from a draft. Code signing goes through
 SignPath Foundation once approved ([CODE_SIGNING_POLICY.md](CODE_SIGNING_POLICY.md)). The in-app
-updater (Tauri, minisign signatures checked against a key built into the app) is not switched on in
-0.3.0 yet; until it is, updates are manual.
+updater (Settings → Updates, `tauri-plugin-updater`) checks only when asked or, if turned on, at most
+once a day. It installs an update only if the installer's minisign signature matches the public key built
+into the app and the signature carries the announced version (`requireSignedVersion`), so an older
+signed release can't be passed off as a newer one. The update channels are fixed in the app (the
+webview has no updater permission and can't change them), installing is refused while a game runs or
+a boost is active (checked before and after the download), and the installer runs in passive mode with `/UPDATE`, which keeps every change
+and all data. A build without a public key reports updates as Not available and contacts nothing;
+updates are then manual.
 
 ## Supply chain
 

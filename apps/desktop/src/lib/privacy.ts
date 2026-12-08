@@ -13,7 +13,7 @@ export interface NetRequest {
 }
 
 export const NETWORK_REQUESTS: NetRequest[] = [
-  { id: "updateCheck", host: "-", when: "never" },
+  { id: "updateCheck", host: "-", when: "auto", setting: "updateAutoCheck" },
   { id: "dbip", host: "download.db-ip.com", when: "click" },
   { id: "communityList", host: "raw.githubusercontent.com", when: "click", setting: "communityLists" },
   { id: "gameArt", host: "-", when: "never" },

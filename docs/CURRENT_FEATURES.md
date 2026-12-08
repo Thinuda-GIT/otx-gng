@@ -124,7 +124,9 @@ first change of the day. **Dry run** everywhere.
 - **Diagnostics:** a ZIP with every file previewed and redacted; local-only crash reports (off by default).
 - **Backups:** settings, profiles and Benchmark Lab results; relay tokens never included.
 - Hold messages while I play; hotkeys off until turned on; Mini HUD look; sensor bridge; Core status.
-- Updates: **Not available** yet — the release pipeline is ready, the app side waits for the update key.
+- **Updates** (Settings → Updates): check on request or at most once a day (off by default), stable or beta
+  channel, signed installers only, never while a game runs. **Not available** until the update key's
+  public half is built in (NEEDS_YOU #3); until then updates are manual.
 
 ---
 
@@ -133,7 +135,7 @@ first change of the day. **Dry run** everywhere.
 1. Routing game traffic through a relay and dual-path — need a signed network driver (out of scope).
 2. Download speed limits — need a driver (out of scope).
 3. CPU temperature without the optional bridge — needs a driver (out of scope).
-4. Auto-updater in the app — waits for the update key (NEEDS_YOU #3) and the plugin download (#11).
+4. In-app updates — built; switched on once the update key exists (NEEDS_YOU #3).
 5. Code signing — pipeline ready; waits for SignPath Foundation's approval.
 6. Translations beyond English — everything is extracted; Tweak Card catalog text and Core messages are still English.
 7. Window memory while open is about 400 MB (target 150 MB).

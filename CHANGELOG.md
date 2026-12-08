@@ -37,6 +37,9 @@ Only what works, proven on your PC, never touching the game.
 - Release pipeline: CI on windows-2025 and windows-2022, supply-chain checks, SBOMs, checksums,
   provenance, SignPath-ready signing.
 
+- **In-app updates** (Settings → Updates): stable or beta channel, check on request or at most once
+  a day (off by default), signed installers only, never during a game; changes and data are kept.
+
 ### Changed
 - **Neon Glass 2.0** interface: glass only on the shell and dialogs, grouped sidebar, Inter for
   text (Rajdhani removed), status chips; the idle window uses far less CPU.

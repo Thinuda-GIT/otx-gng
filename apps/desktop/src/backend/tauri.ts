@@ -34,7 +34,7 @@ import type {
   GeoStatus,
 } from "./types";
 import type { MatchRecord, MatchSummary } from "./types";
-import type { CommunityStatus, RelayProbe } from "./types";
+import type { CommunityStatus, RelayProbe, UpdateInfo, UpdateStatus } from "./types";
 import type { CommunityList } from "./generated/CommunityList";
 
 interface WireCommunity {
@@ -537,6 +537,15 @@ export class TauriBackend extends MockBackend {
     };
   }
 
+  override async getUpdateStatus(): Promise<UpdateStatus> {
+    return invoke<UpdateStatus>("update_status");
+  }
+  override async checkUpdate(channel: "stable" | "beta"): Promise<UpdateInfo | null> {
+    return invoke<UpdateInfo | null>("update_check", { channel });
+  }
+  override async installUpdate(version: string): Promise<void> {
+    await invoke("update_install", { version });
+  }
   override async getGeoStatus(): Promise<GeoStatus> {
     return invoke<GeoStatus>("geo_status");
   }

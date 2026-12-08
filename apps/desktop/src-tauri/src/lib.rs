@@ -22,6 +22,7 @@ mod quality;
 mod recorder;
 mod startup;
 mod tray;
+mod updater;
 mod webview_memory;
 
 use core_client::CoreClient;
@@ -352,6 +353,9 @@ pub fn run() {
                 })
                 .build(),
         )
+        // Used only by the app's own update commands (updater.rs); the webview has no updater permission.
+        .plugin(tauri_plugin_updater::Builder::new().build())
+        .manage(updater::Pending::default())
         .manage(AppState {
             close_to_tray: AtomicBool::new(true),
             ..Default::default()
@@ -363,6 +367,9 @@ pub fn run() {
             set_close_to_tray,
             set_shortcuts,
             etiquette::notify_gate,
+            updater::update_status,
+            updater::update_check,
+            updater::update_install,
             bench::bench_run_start,
             bench::bench_run_stop,
             bench::bench_run_cancel,

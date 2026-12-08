@@ -75,6 +75,10 @@ export interface Settings {
   presetOffered: boolean;
   // Updates
   updateChannel: "stable" | "beta";
+  /** Check GitHub for an update once a day at start (off by default; Step 17). */
+  updateAutoCheck: boolean;
+  /** When the last automatic check ran (ms since epoch). */
+  updateLastCheck: number;
   // Tweaks
   dryRun: boolean;
   // RAM routine
@@ -149,6 +153,8 @@ export const DEFAULT_SETTINGS: Settings = {
   presetOffered: true,
   crashReports: false,
   updateChannel: "stable",
+  updateAutoCheck: false,
+  updateLastCheck: 0,
   dryRun: false,
   ramAutoClean: false,
   ramOnGameStart: true,

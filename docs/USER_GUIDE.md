@@ -19,8 +19,12 @@ its undo, and can be reverted.
    WebView2 runtime if your PC lacks it (the installer then downloads it from Microsoft; this is
    the only download the installer makes). The app itself runs as you, not as an administrator.
 
-**Updating:** install the new version over the old one. Your settings, game profiles, sessions
-and the change journal are kept; your current tweaks stay as they are.
+**Updating:** Settings → Updates → **Check for updates**, then **Install** (or turn on
+**Check automatically**: at most once a day, a minute after the window opens). The app installs only installers signed by OTX.GNG,
+never while a game runs, and restarts afterwards; Windows asks for administrator approval. If
+Updates says **Not available**, install the new version over the old one by hand. Either way your
+settings, game profiles, sessions and the change journal are kept; your current tweaks stay as they
+are. The **Beta** channel also offers test releases.
 
 **Uninstalling** (Settings → Apps → OTX.GNG):
 

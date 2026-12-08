@@ -35,8 +35,6 @@
   "theAuditLogAndSystem": "The audit log and system snapshots are kept by the Core service (Phase 2+). Settings export never includes personal data.",
   "stable": "Stable",
   "beta": "Beta",
-  "youAreOnTheDevelopment": "You are on the development build",
-  "signedUpdatesFromGithubReleases": "Signed updates from GitHub Releases arrive with the first release.",
   "version": "Version",
   "gpl30OrLater": "· GPL-3.0-or-later · Free forever",
   "openSourceLicensesForEvery": "Open-source licenses for every bundled component are listed, with their licence texts, in THIRD_PARTY_NOTICES.md in the OTX.GNG install folder.",

@@ -587,3 +587,30 @@ No blockers; 9 should-fix findings and 3 nits, all fixed:
   the same exposure NSIS's own plugin DLLs have; `GetCheckupFacts { deep }` is bounded by one request at a time
   per connection and 8 connections; link anchors aren't checked.
 
+## 2026-12-08 — D-v3-33: in-app updater
+
+Thinuda OK'd the download (NEEDS_YOU #11). Choices:
+
+- **Rust only.** The app calls `tauri-plugin-updater` from three commands of its own (`update_status`,
+  `update_check`, `update_install`); the webview gets no updater permission, so the UI can't change the
+  endpoint or install something it wasn't offered. The npm package was not needed and is not installed.
+- **Channels fixed in code.** Stable reads `latest.json` from GitHub's newest non-pre release; beta reads
+  `updates/beta.json` on `main`, which the maintainer points at the newest release (avoids another HTTP
+  client to query the releases API). Manifests aren't trusted: the minisign signature covers the installer
+  and, with `requireSignedVersion` and `signer sign --app-version`, the version, so an older signed release
+  can't be announced as a newer one.
+- **No key, no contact.** `plugins.updater.pubkey` is empty until NEEDS_YOU #3; the app then reports Not
+  available and makes no request. The key is never created by Claude Code.
+- **User in control.** Checks only on request or, with automatic checks on (off by default, listed in
+  Settings → Privacy and PRIVACY.md), at most once a day a minute after the window opens (the timer lives in
+  the webview, which is closed while in the tray); nothing installs without a click, and only the version
+  shown; installing is refused while a game runs or a boost is active, checked again after the download; passive installer mode with `/UPDATE` keeps every change
+  and all data (hooks.nsh, D-v3-31).
+- **Review fixes (2.10, no blockers):** session re-checked after the download (`download` + `install`
+  instead of `download_and_install`); 10-minute download timeout (the plugin sets none); a failed install
+  keeps the update pending; the install names the version shown, and the channel switch is locked while a
+  check runs; privacy entry is `auto` with the redirect host `release-assets.githubusercontent.com`; tray icon
+  removed before the plugin exits the process; unused `date` dropped; the panel shows a pending update found
+  by the automatic check. Accepted: updater error text is English, like Core messages (CURRENT_FEATURES gap
+  6). Manual check U1 added: the app restarted by an in-app update isn't elevated.
+
