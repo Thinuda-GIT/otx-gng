@@ -12,7 +12,7 @@ otx-monitor = { version = "0.3.0", path = "../otx-monitor" }
 serde = { version = "1.0.229", features = ["derive"] }
 serde_json = "1.0.154"
 winreg = "0.56.0"
-rusqlite = { version = "0.41", features = ["bundled"] }
+rusqlite = { version = "0.43", features = ["bundled"] }
 
 [dependencies.windows]
 version = "0.61.3"
