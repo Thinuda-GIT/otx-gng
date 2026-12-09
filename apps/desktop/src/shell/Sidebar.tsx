@@ -11,7 +11,7 @@ import { useUi } from "../store/ui";
 import { NAV_GROUPS } from "./nav";
 
 export const SIDEBAR_W = { open: 256, collapsed: 76 };
-export const APP_VERSION = "0.3.0";
+export const APP_VERSION = "0.3.1";
 
 export function Sidebar() {
   const { t } = useTranslation();

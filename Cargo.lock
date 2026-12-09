@@ -2799,7 +2799,7 @@ dependencies = [
 
 [[package]]
 name = "otx-checkup"
-version = "0.3.0"
+version = "0.3.1"
 dependencies = [
  "serde",
  "serde_json",
@@ -2808,7 +2808,7 @@ dependencies = [
 
 [[package]]
 name = "otx-core"
-version = "0.3.0"
+version = "0.3.1"
 dependencies = [
  "anyhow",
  "ferrisetw",
@@ -2838,7 +2838,7 @@ dependencies = [
 
 [[package]]
 name = "otx-games"
-version = "0.3.0"
+version = "0.3.1"
 dependencies = [
  "otx-monitor",
  "rusqlite",
@@ -2851,7 +2851,7 @@ dependencies = [
 
 [[package]]
 name = "otx-gng"
-version = "0.3.0"
+version = "0.3.1"
 dependencies = [
  "otx-checkup",
  "otx-games",
@@ -2882,7 +2882,7 @@ dependencies = [
 
 [[package]]
 name = "otx-hud"
-version = "0.3.0"
+version = "0.3.1"
 dependencies = [
  "serde",
  "serde_json",
@@ -2892,7 +2892,7 @@ dependencies = [
 
 [[package]]
 name = "otx-lists"
-version = "0.3.0"
+version = "0.3.1"
 dependencies = [
  "ring",
  "serde",
@@ -2902,7 +2902,7 @@ dependencies = [
 
 [[package]]
 name = "otx-monitor"
-version = "0.3.0"
+version = "0.3.1"
 dependencies = [
  "otx-protocol",
  "serde",
@@ -2914,7 +2914,7 @@ dependencies = [
 
 [[package]]
 name = "otx-net"
-version = "0.3.0"
+version = "0.3.1"
 dependencies = [
  "flate2",
  "maxminddb",
@@ -2925,7 +2925,7 @@ dependencies = [
 
 [[package]]
 name = "otx-protocol"
-version = "0.3.0"
+version = "0.3.1"
 dependencies = [
  "otx-checkup",
  "otx-startup",
@@ -2937,7 +2937,7 @@ dependencies = [
 
 [[package]]
 name = "otx-relay"
-version = "0.3.0"
+version = "0.3.1"
 dependencies = [
  "hmac",
  "otx-net",
@@ -2948,7 +2948,7 @@ dependencies = [
 
 [[package]]
 name = "otx-sessions"
-version = "0.3.0"
+version = "0.3.1"
 dependencies = [
  "rusqlite",
  "serde",
@@ -2958,7 +2958,7 @@ dependencies = [
 
 [[package]]
 name = "otx-startup"
-version = "0.3.0"
+version = "0.3.1"
 dependencies = [
  "serde",
  "serde_json",
@@ -2969,7 +2969,7 @@ dependencies = [
 
 [[package]]
 name = "otx-sysinfo"
-version = "0.3.0"
+version = "0.3.1"
 dependencies = [
  "otx-protocol",
  "serde_json",
@@ -2981,14 +2981,14 @@ dependencies = [
 
 [[package]]
 name = "otx-testgame"
-version = "0.3.0"
+version = "0.3.1"
 dependencies = [
  "windows 0.61.3",
 ]
 
 [[package]]
 name = "otx-tweaks"
-version = "0.3.0"
+version = "0.3.1"
 dependencies = [
  "otx-protocol",
  "otx-sysinfo",
@@ -4021,7 +4021,7 @@ checksum = "f8fadd59c855ef2080decdef8ff161eb6661b86933c9d82e5ba29dc602a55aba"
 
 [[package]]
 name = "sign-list"
-version = "0.3.0"
+version = "0.3.1"
 dependencies = [
  "otx-lists",
 ]

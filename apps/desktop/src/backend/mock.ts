@@ -730,7 +730,7 @@ export class MockBackend implements Backend {
   }
   /** The preview has no update key, like any build made before the key exists. */
   async getUpdateStatus(): Promise<UpdateStatus> {
-    return { configured: false, current: "0.3.0", pending: null };
+    return { configured: false, current: "0.3.1", pending: null };
   }
   async checkUpdate(_channel: "stable" | "beta"): Promise<UpdateInfo | null> {
     throw new Error("Updates aren't available in the browser preview.");

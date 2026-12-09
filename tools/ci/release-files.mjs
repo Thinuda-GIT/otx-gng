@@ -37,7 +37,7 @@ if (cmd === "notes") {
       (signed
         ? "Free code signing provided by SignPath.io, certificate by SignPath Foundation.\n"
         : "**This build is not code-signed**, so Windows SmartScreen will warn. Check the installer's SHA-256 against `SHA256SUMS` before running it.\n") +
-      "\nEvery file has a SHA-256 in `SHA256SUMS`, SBOMs for Rust and npm are attached, and the build provenance is attested by GitHub Actions (`gh attestation verify <file> -R <owner>/<repo>`).\n",
+      "\nEvery file has a SHA-256 in `SHA256SUMS`, SBOMs for Rust and npm are attached, and the build provenance is attested by GitHub Actions (`gh attestation verify <file> -R Thinuda-GIT/otx-gng`).\n",
   );
 } else if (cmd === "latest-json") {
   const [version, , sigPath, url, out] = args;

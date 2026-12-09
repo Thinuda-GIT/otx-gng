@@ -21,6 +21,18 @@ use windows::Win32::System::Pipes::GetNamedPipeServerProcessId;
 use windows::Win32::System::Threading::{QueryFullProcessImageNameW, PROCESS_NAME_WIN32};
 
 const TIMEOUT: Duration = Duration::from_secs(5);
+/// Starting or ending a boost and reverting stop and restart Windows services (up to 15 s each)
+/// and clean memory; on a slower PC that takes far longer than `TIMEOUT`.
+const SLOW_TIMEOUT: Duration = Duration::from_secs(180);
+
+/// Requests that may run long. They get their own pipe connection (status keeps updating) and
+/// `SLOW_TIMEOUT`.
+fn is_slow(request: &Request) -> bool {
+    matches!(
+        request,
+        Request::StartSession { .. } | Request::EndSession | Request::RevertAll | Request::RevertChange { .. }
+    )
+}
 
 #[derive(Debug)]
 pub struct ClientError {
@@ -146,7 +158,14 @@ async fn connect() -> Result<Conn, ClientError> {
 
 impl CoreClient {
     /// Sends one request, reconnecting once if the cached connection broke.
+    /// Sends one request. Long requests (`is_slow`) go through `call_long`.
+    ///
+    /// Never sent twice: a request that timed out may still be running in the Core (a boost
+    /// half applied), so only a broken pipe (Core restarted) is retried, on a new connection.
     pub async fn call(&self, request: Request) -> Result<Response, ClientError> {
+        if is_slow(&request) {
+            return self.call_long(request, SLOW_TIMEOUT).await;
+        }
         let mut guard = self.conn.lock().await;
         for attempt in 0..2 {
             if guard.is_none() {
@@ -177,12 +196,22 @@ impl CoreClient {
                         ResponseBody::Err(e) => Err(ClientError::new(CoreLink::Connected, format!("{:?}: {}", e.code, e.message))),
                     };
                 }
-                _ if attempt == 0 => {
+                Ok(Err(_)) if attempt == 0 => {
                     *guard = None; // stale connection (Core restarted): reconnect once
                 }
-                Ok(Ok(_)) => return Err(ClientError::new(CoreLink::Error, "response id mismatch")),
-                Ok(Err(e)) => return Err(e),
-                Err(_) => return Err(ClientError::new(CoreLink::Error, "the Core did not answer in time")),
+                Ok(Ok(_)) => {
+                    *guard = None;
+                    return Err(ClientError::new(CoreLink::Error, "response id mismatch"));
+                }
+                Ok(Err(e)) => {
+                    *guard = None;
+                    return Err(e);
+                }
+                Err(_) => {
+                    // The late reply would arrive on this connection: drop it, don't resend.
+                    *guard = None;
+                    return Err(ClientError::new(CoreLink::Error, "the Core did not answer in time"));
+                }
             }
         }
         Err(ClientError::new(CoreLink::Error, "could not reach the Core"))
@@ -228,5 +257,21 @@ impl CoreClient {
                 status: None,
             },
         }
+    }
+}
+
+#[cfg(test)]
+mod slow_tests {
+    use super::*;
+
+    /// A boost on a slower PC took longer than 5 s and showed "Core: Error" (and the request was
+    /// sent a second time). Boost start/end and reverting must use the long timeout.
+    #[test]
+    fn boost_and_revert_requests_use_the_long_timeout() {
+        assert!(is_slow(&Request::EndSession));
+        assert!(is_slow(&Request::RevertAll));
+        assert!(is_slow(&Request::RevertChange { id: "x".into() }));
+        assert!(!is_slow(&Request::GetStatus));
+        assert!(SLOW_TIMEOUT >= Duration::from_secs(120));
     }
 }

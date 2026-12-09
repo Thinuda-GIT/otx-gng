@@ -8,7 +8,7 @@ plainly that it doesn't. No paywall, no account, no ads, no telemetry.
 
 ![OTX.GNG Home in dry run with demo data](docs/images/home.png)
 
-> **Version 0.3.0 (release candidate).** Docs: [User guide](docs/USER_GUIDE.md) ·
+> **Version 0.3.1.** Docs: [User guide](docs/USER_GUIDE.md) ·
 > [What's in 0.3](docs/CURRENT_FEATURES.md) · [Tweaks](docs/TWEAKS.md) · [Anti-cheat notes](docs/ANTICHEAT_NOTES.md) ·
 > [Privacy](docs/PRIVACY.md) · [Security](docs/SECURITY.md) · [Relay hosting](docs/RELAY_HOSTING.md) ·
 > [Changelog](CHANGELOG.md) · [Contributing](CONTRIBUTING.md)

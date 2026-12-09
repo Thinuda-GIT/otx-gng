@@ -3,7 +3,16 @@
 OTX.GNG — Built and performed by Thinuda. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow [Semantic Versioning](https://semver.org/).
 
-## [0.3.0] - Unreleased
+## [0.3.1] - Unreleased
+
+### Fixed
+- **Boost showed "Core: Error" on slower PCs** and stayed on "Applying Game Mode…": the app waited
+  only 5 seconds for the Core, but pausing Windows services can take longer. Starting and ending a
+  boost and reverting now wait up to 3 minutes on their own connection, so the status stays live.
+- A request that timed out was sent to the Core a second time. Requests are no longer resent after
+  a timeout (only after a broken connection).
+
+## [0.3.0] - 2026-12-08
 
 Only what works, proven on your PC, never touching the game.
 
@@ -71,4 +80,5 @@ Game Mode with an automatic revert watchdog, per-app network traffic, Traffic Sh
 Multi Internet failover, Benchmark Lab with frame-time capture, the OTX Relay server, performance
 budgets, documentation and a release workflow.
 
-[0.3.0]: https://github.com/Thinuda-GIT/otx-gng/compare/v0.2.0...HEAD
+[0.3.1]: https://github.com/Thinuda-GIT/otx-gng/compare/v0.3.0...HEAD
+[0.3.0]: https://github.com/Thinuda-GIT/otx-gng/compare/v0.2.0...v0.3.0
