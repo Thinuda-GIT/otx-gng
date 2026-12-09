@@ -32,7 +32,7 @@ async function boot(page: Page, glass: (typeof GLASS)[number], query = "", extra
     [glass, extra] as const,
   );
   await page.goto(`/${query}`);
-  await expect(page.locator("#boot-splash")).toHaveCount(0, { timeout: 5_000 });
+  await expect(page.locator("#boot-splash")).toHaveCount(0, { timeout: 20_000 }); // the first page load on a cold CI runner can take >5 s
 }
 
 async function open(page: Page, name: string) {

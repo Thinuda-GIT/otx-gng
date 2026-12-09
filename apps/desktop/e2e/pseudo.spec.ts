@@ -85,7 +85,7 @@ test("pseudo-locale: no untranslated text on any page (Step 16)", async ({ page 
     localStorage.setItem("otx-gng.settings", JSON.stringify({ state: { glassQuality: "off", firstRunDone: true, reduceMotion: "on", language: "pseudo" }, version: 3 }));
   });
   await page.goto("/");
-  await expect(page.locator("#boot-splash")).toHaveCount(0, { timeout: 5_000 });
+  await expect(page.locator("#boot-splash")).toHaveCount(0, { timeout: 20_000 }); // the first page load on a cold CI runner can take >5 s
   const nav = page.locator("nav [role=group] li button");
   const count = await nav.count();
   expect(count).toBeGreaterThan(8);
