@@ -37,7 +37,7 @@ otx-net = { version = "0.3.0", path = "../otx-net" }
 tauri-winres = "0.3.7"
 
 [dependencies.windows]
-version = "0.61.3"
+version = "0.62.2"
 features = [
   "Win32_Foundation",
   "Win32_Security",
