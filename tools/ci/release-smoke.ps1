@@ -42,12 +42,34 @@ Write-Host "Installed $(Split-Path $app -Leaf) $((Get-Item $app).VersionInfo.Pro
 
 # 3. Start the real app with the DevTools port open and drive it.
 Get-Process OTX.GNG, otx-gng -ErrorAction SilentlyContinue | Stop-Process -Force
-$env:WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS = "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection,Translate,AutofillServerCommunication --disable-background-networking --disable-component-update --remote-debugging-port=9222"
+# The app sets its own WebView2 arguments, which win over the environment variable, so the
+# runner-only WebView2 policy for this exe adds the DevTools port (removed again in step 5).
+$wvArgs = "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection,Translate,AutofillServerCommunication --disable-background-networking --disable-component-update --remote-debugging-port=9222"
+$policy = "HKLM:\SOFTWARE\Policies\Microsoft\Edge\WebView2\AdditionalBrowserArguments"
+New-Item -Force $policy | Out-Null
+New-ItemProperty -Path $policy -Name (Split-Path $app -Leaf) -Value $wvArgs -Force | Out-Null
+$env:WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS = $wvArgs
 Start-Process -FilePath $app
+
+# A plain desktop screenshot too, so there is a picture even if the driver can't attach.
+Start-Sleep 15
+New-Item -ItemType Directory -Force (Join-Path $Out "shots") | Out-Null
+try {
+  Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+  $b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+  $bmp = New-Object System.Drawing.Bitmap $b.Width, $b.Height
+  [System.Drawing.Graphics]::FromImage($bmp).CopyFromScreen($b.Location, [System.Drawing.Point]::Empty, $b.Size)
+  $bmp.Save((Join-Path $Out "shots\00-desktop.png"))
+} catch { Write-Host "desktop screenshot failed: $_" }
+
 Push-Location (Join-Path $PSScriptRoot "..\..\apps\desktop")
 node e2e/release-smoke.mjs (Join-Path $Out "shots")
 $driver = $LASTEXITCODE
 Pop-Location
+if ($driver -ne 0) {
+  Get-CimInstance Win32_Process -Filter "Name='msedgewebview2.exe'" | Select-Object -First 1 | ForEach-Object { Write-Host "WebView2 command line: $($_.CommandLine)" }
+}
+Remove-Item $policy -Recurse -Force -ErrorAction SilentlyContinue
 
 # 4. Collect the Core's logs and journal (logs hold no user names by design).
 $data = Join-Path $env:ProgramData "OTX.GNG"
