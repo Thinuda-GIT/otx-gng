@@ -104,6 +104,8 @@ if (!connected(await badge())) {
   throw new Error(`the app did not connect to the Core: badge says "${await badge()}"`);
 }
 console.log(`Core badge: ${await badge()}`);
+await page.getByRole("navigation", { name: "Main" }).getByRole("button", { name: /^Home/ }).click();
+await sleep(1500);
 await shot("01-home-ready");
 
 // 2. One real boost, then its revert (long timeouts: pausing services can be slow, 0.3.1 fix).
