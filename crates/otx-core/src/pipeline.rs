@@ -778,7 +778,7 @@ impl BoostEnv for CoreEnv<'_> {
             "Power plan: high performance (session)".into(),
             format!("was {prev}"),
             crate::journal::RevertOp::Tweak {
-                id: "session-power".into(),
+                id: otx_tweaks::engine::SESSION_POWER.into(),
                 prev: vec![Prev::Scheme { scheme: prev }],
             },
         ))?;
