@@ -17,7 +17,7 @@ ts-rs = { version = "12.0.1", features = ["no-serde-warnings"] }
 winreg = "0.56.0"
 
 [target.'cfg(windows)'.dependencies.windows]
-version = "0.61.3"
+version = "0.62.2"
 features = [
   "Win32_Foundation",
   "Win32_Storage_FileSystem",
