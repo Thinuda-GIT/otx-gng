@@ -5,6 +5,8 @@ OTX.GNG — Built and performed by Thinuda. The format follows
 
 ## [Unreleased]
 
+## [0.3.2] - 2026-12-17
+
 ### Fixed
 - **Windows 10: ending a boost left the PC on the High performance power plan.** Without Windows 11
   power modes the boost switches the power plan instead, and the revert's safety check refused that
@@ -88,6 +90,7 @@ Game Mode with an automatic revert watchdog, per-app network traffic, Traffic Sh
 Multi Internet failover, Benchmark Lab with frame-time capture, the OTX Relay server, performance
 budgets, documentation and a release workflow.
 
-[Unreleased]: https://github.com/Thinuda-GIT/otx-gng/compare/v0.3.1...HEAD
+[Unreleased]: https://github.com/Thinuda-GIT/otx-gng/compare/v0.3.2...HEAD
+[0.3.2]: https://github.com/Thinuda-GIT/otx-gng/compare/v0.3.1...v0.3.2
 [0.3.1]: https://github.com/Thinuda-GIT/otx-gng/compare/v0.3.0...v0.3.1
 [0.3.0]: https://github.com/Thinuda-GIT/otx-gng/compare/v0.2.0...v0.3.0
