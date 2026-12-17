@@ -3,7 +3,15 @@
 OTX.GNG — Built and performed by Thinuda. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow [Semantic Versioning](https://semver.org/).
 
-## [0.3.1] - Unreleased
+## [Unreleased]
+
+### Fixed
+- **Windows 10: ending a boost left the PC on the High performance power plan.** Without Windows 11
+  power modes the boost switches the power plan instead, and the revert's safety check refused that
+  entry. It is now accepted (only as one valid power-plan GUID). A plan left over from an earlier
+  boost is restored the next time the Core starts, for example after updating.
+
+## [0.3.1] - 2026-12-09
 
 ### Fixed
 - **Boost showed "Core: Error" on slower PCs** and stayed on "Applying Game Mode…": the app waited
@@ -80,5 +88,6 @@ Game Mode with an automatic revert watchdog, per-app network traffic, Traffic Sh
 Multi Internet failover, Benchmark Lab with frame-time capture, the OTX Relay server, performance
 budgets, documentation and a release workflow.
 
-[0.3.1]: https://github.com/Thinuda-GIT/otx-gng/compare/v0.3.0...HEAD
+[Unreleased]: https://github.com/Thinuda-GIT/otx-gng/compare/v0.3.1...HEAD
+[0.3.1]: https://github.com/Thinuda-GIT/otx-gng/compare/v0.3.0...v0.3.1
 [0.3.0]: https://github.com/Thinuda-GIT/otx-gng/compare/v0.2.0...v0.3.0

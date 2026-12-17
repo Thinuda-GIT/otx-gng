@@ -303,10 +303,23 @@ pub fn apply(m: &Manifest, sys: &dyn Sys, dry_run: bool) -> Result<Applied, Stri
     Ok(Applied { prev, changes })
 }
 
+/// Journal id of the boost's power-plan change on Windows without power modes (Windows 10).
+pub const SESSION_POWER: &str = "session-power";
+
 /// Undo data comes from the journal file. Before the Core (SYSTEM) writes it back, every snapshot
 /// must name a setting the tweak's own manifest touches, so an edited journal cannot turn
 /// "revert" into an arbitrary registry, service or power write (Step 1 review; rule 3.1.11).
 pub fn prev_matches_manifest(id: &str, prev: &[Prev]) -> Result<(), String> {
+    // The boost's power-plan fallback (no Windows 11 power modes) journals only the previous
+    // scheme GUID under this id; it has no manifest, so check exactly that shape.
+    if id == SESSION_POWER {
+        return match prev {
+            [Prev::Scheme { scheme }] if is_guid(scheme) => Ok(()),
+            _ => Err(format!(
+                "the journal's undo data for {id} is not one power plan, so it was not reverted"
+            )),
+        };
+    }
     let all = crate::model::all_manifests();
     let m = all.iter().find(|m| m.id == id).ok_or_else(|| format!("unknown tweak {id}"))?;
     for p in prev {
@@ -422,6 +435,21 @@ mod prev_tests {
         assert!(prev_matches_manifest("nagle", &[reg(&format!(r"{iface}..\..\x"), "TCPNoDelay")]).is_err());
         assert!(prev_matches_manifest("nic-power", &[reg(&format!(r"{}\..\x", crate::win::NET_CLASS), "PnPCapabilities")]).is_err());
         assert!(prev_matches_manifest("no-such-tweak", &[]).is_err());
+        // The boost's power-plan fallback: exactly one valid scheme GUID, nothing else.
+        let scheme = |s: &str| Prev::Scheme { scheme: s.into() };
+        assert!(prev_matches_manifest(SESSION_POWER, &[scheme("381b4222-f694-41f0-9685-ff5bb260df2e")]).is_ok());
+        assert!(prev_matches_manifest(SESSION_POWER, &[scheme("{381b4222-f694-41f0-9685-ff5bb260df2e}")]).is_ok());
+        assert!(prev_matches_manifest(SESSION_POWER, &[scheme("not-a-guid")]).is_err());
+        assert!(prev_matches_manifest(SESSION_POWER, &[]).is_err());
+        assert!(prev_matches_manifest(SESSION_POWER, &[reg(ifeo, "Debugger")]).is_err());
+        assert!(prev_matches_manifest(
+            SESSION_POWER,
+            &[
+                scheme("381b4222-f694-41f0-9685-ff5bb260df2e"),
+                scheme("8c5e7fda-e8bf-4a96-9a85-a6e23a8c635c")
+            ]
+        )
+        .is_err());
         let svc = Prev::Service {
             name: "WinDefend".into(),
             start: StartType::Disabled,
