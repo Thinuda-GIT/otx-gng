@@ -69,12 +69,12 @@ await page.reload();
 await page.locator("#boot-splash").waitFor({ state: "detached", timeout: 60_000 });
 
 const shot = (name) => page.screenshot({ path: join(out, `${name}.png`) });
-const badge = async () => ((await page.locator("body").innerText()).match(/Core[:\s]+([^\n]+)/) ?? [])[1] ?? "(no Core badge found)";
+const badge = async () => ((await page.locator("body").innerText()).match(/Core[:\s]+([^\n]+)/i) ?? [])[1]?.trim() ?? "(no Core badge found)";
+const connected = (b) => /^connected/i.test(b);
 
 // 1. The Core service accepts the installed app.
-try {
-  await page.getByText(/^Connected/).first().waitFor({ timeout: 60_000 });
-} catch {
+for (let i = 0; i < 60 && !connected(await badge()); i++) await sleep(1000);
+if (!connected(await badge())) {
   await shot("00-core-not-connected");
   throw new Error(`the app did not connect to the Core: badge says "${await badge()}"`);
 }
@@ -113,7 +113,7 @@ const problems = [];
 // A bare runner may have nothing to calm, so no journal entries is a note, not a failure.
 if (typeof during !== "number" || during <= before) console.log(`NOTE: the boost journaled no changes (${before} -> ${during})`);
 if (after !== 0) problems.push(`changes left in the journal after the revert: ${after}`);
-if (!/^Connected/.test(finalBadge)) problems.push(`Core badge ended as "${finalBadge}"`);
+if (!connected(finalBadge)) problems.push(`Core badge ended as "${finalBadge}"`);
 for (const e of pageErrors) problems.push(`page error: ${e}`);
 if (problems.length) {
   for (const p of problems) console.log(`FAIL: ${p}`);
