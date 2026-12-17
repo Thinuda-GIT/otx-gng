@@ -1,0 +1,59 @@
+name: Release smoke test
+
+# Installs a PUBLISHED release on fresh GitHub Windows machines, drives the real app against the
+# real Core service (one boost and its revert, every page screenshotted), then uninstalls.
+# Runs after each release is published, by hand for any tag, and when the smoke test changes.
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag to test (for example v0.3.1), or latest"
+        required: true
+        default: latest
+  pull_request:
+    paths:
+      - .github/workflows/release-smoke.yml
+      - tools/ci/release-smoke.ps1
+      - apps/desktop/e2e/release-smoke.mjs
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-smoke-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  smoke:
+    name: Published installer, boost and revert (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-2025, windows-2022]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: apps/desktop/package-lock.json
+      - name: npm ci (Playwright drives the installed app; no browser download)
+        working-directory: apps/desktop
+        run: npm ci
+      - name: Download, verify, install, boost, revert, uninstall
+        shell: pwsh
+        env:
+          OTX_ALLOW_SYSTEM_CHANGES: "1"
+          TAG: ${{ github.event.release.tag_name || inputs.tag || 'latest' }}
+        run: ./tools/ci/release-smoke.ps1 -Tag $env:TAG -Out smoke
+      - name: Upload screenshots and Core logs
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release-smoke-${{ matrix.os }}
+          path: smoke
+          if-no-files-found: warn
