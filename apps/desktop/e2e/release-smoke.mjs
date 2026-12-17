@@ -69,11 +69,36 @@ await page.reload();
 await page.locator("#boot-splash").waitFor({ state: "detached", timeout: 60_000 });
 
 const shot = (name) => page.screenshot({ path: join(out, `${name}.png`) });
-const badge = async () => ((await page.locator("body").innerText()).match(/Core[:\s]+([^\n]+)/i) ?? [])[1]?.trim() ?? "(no Core badge found)";
+/** The Core badge's own text: an element whose whole text is one of the badge labels. */
+const BADGE_LABELS = [
+  "Checking…",
+  "Connected · Safe Mode",
+  "Connected · developer console",
+  "Connected",
+  "Not running",
+  "Untrusted pipe: not connected",
+  "Refused by the Core",
+  "OTX needs to be repaired or restarted",
+  "Error",
+];
+const badge = () =>
+  page.evaluate((labels) => {
+    for (const el of document.querySelectorAll("body *")) {
+      if (el.children.length) continue;
+      const text = (el.textContent ?? "").trim();
+      if (labels.includes(text)) return text;
+    }
+    return "(no Core badge found)";
+  }, BADGE_LABELS);
 const connected = (b) => /^connected/i.test(b);
 
 // 1. The Core service accepts the installed app.
 for (let i = 0; i < 60 && !connected(await badge()); i++) await sleep(1000);
+if ((await badge()) === "(no Core badge found)") {
+  // Not on this page: Settings always shows it.
+  await page.getByRole("navigation", { name: "Main" }).getByRole("button", { name: /^General Settings/ }).click();
+  for (let i = 0; i < 10 && !connected(await badge()); i++) await sleep(1000);
+}
 if (!connected(await badge())) {
   await shot("00-core-not-connected");
   throw new Error(`the app did not connect to the Core: badge says "${await badge()}"`);
